@@ -87,6 +87,27 @@ func TestDailyCalendarMarksUnscheduledAndFutureDates(t *testing.T) {
 	}
 }
 
+func TestDailyCalendarHonorsSavedCompletionForFutureSchedule(t *testing.T) {
+	h := openDailyCalendar(t)
+	m, ok := MissionFor("2026-12-10")
+	if !ok {
+		t.Fatal("expected authored Dec 10 mission")
+	}
+	p := LoadProgress(h.h)
+	p.Levels[m.Level.ID] = LevelProgress{Stars: 1, Score: 123}
+	p.Save(h.h)
+	h.g.Load(SceneDaily, nil)
+	h.frames(2, engine.Input{})
+	h.click(dailyDayPoint(10).X, dailyDayPoint(10).Y)
+	h.frames(1, engine.Input{})
+	if text := sceneText(h); !strings.Contains(text, "Completed") || !strings.Contains(text, "Replay opens on its date.") {
+		t.Fatalf("future saved completion is inconsistent: %s", text)
+	}
+	if !h.button("Play mission").Disabled {
+		t.Fatal("future mission replay should remain locked until its scheduled date")
+	}
+}
+
 func TestDailyCalendarEmptyLaunchStateKeepsProgress(t *testing.T) {
 	h := openDailyCalendar(t)
 	original := Missions

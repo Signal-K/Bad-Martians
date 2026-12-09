@@ -119,14 +119,18 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 			r.Text("No mission scheduled", 640, 154, 20, colInk, engine.AlignLeft)
 			r.Text("There is no authored daily mission", 640, 188, sizeSmall, colMuted, engine.AlignLeft)
 			r.Text("for this date.", 640, 208, sizeSmall, colMuted, engine.AlignLeft)
-		case selected > today:
-			r.Text("Scheduled", 640, 154, 20, colInk, engine.AlignLeft)
-			r.Text("This mission opens on its date.", 640, 188, sizeSmall, colMuted, engine.AlignLeft)
 		case prog.Levels[m.Level.ID].Stars > 0:
 			r.Text("Completed", 640, 154, 20, colGood, engine.AlignLeft)
 			r.Text(clip(m.Title, 28), 640, 190, sizeBody, colInk, engine.AlignLeft)
 			r.Text(fmt.Sprintf("%d stars · best score %d", prog.Levels[m.Level.ID].Stars, prog.Levels[m.Level.ID].Score), 640, 220, sizeSmall, colMuted, engine.AlignLeft)
-			r.Text("You can play it again.", 640, 250, sizeSmall, colMuted, engine.AlignLeft)
+			if selected > today {
+				r.Text("Replay opens on its date.", 640, 250, sizeSmall, colMuted, engine.AlignLeft)
+			} else {
+				r.Text("You can play it again.", 640, 250, sizeSmall, colMuted, engine.AlignLeft)
+			}
+		case selected > today:
+			r.Text("Scheduled", 640, 154, 20, colInk, engine.AlignLeft)
+			r.Text("This mission opens on its date.", 640, 188, sizeSmall, colMuted, engine.AlignLeft)
 		default:
 			r.Text("Not completed", 640, 154, 20, colWarn, engine.AlignLeft)
 			r.Text(clip(m.Title, 28), 640, 190, sizeBody, colInk, engine.AlignLeft)
