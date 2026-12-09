@@ -15,6 +15,9 @@ concurrency:
 
 jobs:
   build:
+    # Pull requests get the path-selected Component tests workflow. Keep this
+    # check name present as skipped so it stays green where it is required.
+    if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
