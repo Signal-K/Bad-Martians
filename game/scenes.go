@@ -17,6 +17,8 @@ const (
 	SceneStyle  = "style"
 	// SceneAccount shows sync state, username, daily history and the leaderboard.
 	SceneAccount = "account"
+	// SceneDaily shows the authored daily schedule and the player's results.
+	SceneDaily = "daily"
 	// SceneBriefing hands out an expedition's kit before its first mission.
 	SceneBriefing = "briefing"
 )
@@ -77,6 +79,10 @@ func Setup(g *engine.Game) {
 		Name: SceneAccount, Title: "Account", Type: engine.TypeMenu, Layout: LayoutCenter,
 		Fixture: func(*engine.Game) any { return nil },
 	}, accountScene)
+	g.RegisterScene(engine.SceneMeta{
+		Name: SceneDaily, Title: "Daily Missions", Type: engine.TypeMenu, Layout: LayoutCenter,
+		Fixture: func(*engine.Game) any { return nil },
+	}, dailyScene)
 	g.RegisterScene(engine.SceneMeta{
 		Name: SceneStyle, Title: "Style sheet", Type: engine.TypeDebug, Layout: LayoutCenter,
 		Fixture: func(*engine.Game) any { return nil },

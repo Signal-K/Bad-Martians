@@ -320,34 +320,8 @@ func mapScene(g *engine.Game, _ any) *engine.Scene {
 		ex.Icon = IconRover
 	}
 	if tier >= TierLearning {
-		if m, ok, next := CurrentMission(); ok || next != nil {
-			label := "Daily mission"
-			if !ok {
-				m, label = *next, "Coming "+next.Date
-			}
-			dm := AddButton(s, 320, 466, 316, 60, label, func() {
-				Track(g.Host, EvDailyStarted, map[string]any{"date": m.Date, "level": m.Level.ID})
-				g.Load(SceneBuild, NewSessionFor(g.Host, BuildLevel(m.Level)))
-			}).Pin(0, 1)
-			dm.Disabled = !ok
-			dm.Custom = func(b *Button, r engine.Renderer) {
-				fill, ink, sub, line := colTile, colInk, colMuted, colInk
-				switch {
-				case b.Disabled:
-					line, ink, sub = colMuted.Alpha(90), colMuted.Alpha(120), colMuted.Alpha(100)
-				case b.Held:
-					fill, ink, sub = colInk, colTile, colTile
-				}
-				r.Rect(b.X, b.Y, b.W, b.H, fill, true)
-				outline(r, b.X, b.Y, b.W, b.H, line)
-				r.Text(label, b.X+14, b.Y+8, sizeSmall, colNeon, engine.AlignLeft)
-				r.Text(m.Title, b.X+14, b.Y+28, 18, ink, engine.AlignLeft)
-				r.Text(fmt.Sprintf("+%d build credits", m.Reward.Credits), b.X+b.W-14, b.Y+8, sizeSmall, sub, engine.AlignRight)
-				if m.FreeRetry > 0 && !prog.ClaimedMissions[m.Date] {
-					r.Text(fmt.Sprintf("+%d free retry on win", m.FreeRetry), b.X+b.W-14, b.Y+34, 11, sub, engine.AlignRight)
-				}
-			}
-		}
+		dm := AddButton(s, 320, 466, 316, 60, "Daily Missions", func() { g.Load(SceneDaily, nil) }).Pin(0, 1)
+		dm.Icon = IconRight
 	}
 	// Shape school and the style sheet are archived for the first release (MAR):
 	// their scenes and tests stay, but nothing on the map opens them.

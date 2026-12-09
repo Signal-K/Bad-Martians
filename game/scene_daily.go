@@ -1,0 +1,160 @@
+package game
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/signal-k/haphazard-martians/engine"
+)
+
+// dailyScene is a calendar over the authored schedule. It does not create
+// entries for gaps: only mission files produce scheduled dates.
+func dailyScene(g *engine.Game, arg any) *engine.Scene {
+	s := newScene()
+	prog := LoadProgress(g.Host)
+	today := Today()
+	month, err := time.Parse("2006-01", today[:7])
+	if err != nil {
+		month = time.Now()
+	}
+	if requested, ok := arg.(time.Time); ok {
+		month = requested
+	}
+	selected := month.Format("2006-01") + "-01"
+	if month.Format("2006-01") == today[:7] {
+		selected = today
+	}
+	dateAt := func(n int) string { return month.AddDate(0, 0, n).Format("2006-01-02") }
+	missionAt := func(date string) (Mission, bool) { return MissionFor(date) }
+
+	AddDraw(s, 0, func(_ engine.Camera, r engine.Renderer) { drawBackdrop(r) })
+	AddDrawAt(s, 9, 0, -1, func(_ engine.Camera, r engine.Renderer) {
+		r.Text("DAILY MISSIONS", 28, 13, sizeTitle, colInk, engine.AlignLeft)
+		r.Text("The schedule and your saved results", 28, 51, sizeBody, colMuted, engine.AlignLeft)
+	})
+
+	AddButton(s, 474, 102, 48, 48, "‹", func() {
+		g.Load(SceneDaily, month.AddDate(0, -1, 0))
+	})
+	AddDraw(s, 2, func(_ engine.Camera, r engine.Renderer) {
+		r.Text(month.Format("January 2006"), 310, 106, 23, colInk, engine.AlignCenter)
+	})
+	AddButton(s, 548, 102, 48, 48, "›", func() {
+		g.Load(SceneDaily, month.AddDate(0, 1, 0))
+	})
+
+	const gx, gy, cw, ch, gap = 28.0, 164.0, 78.0, 48.0, 4.0
+	weekdays := []string{"MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"}
+	for col, name := range weekdays {
+		col, name := col, name
+		AddDraw(s, 2, func(_ engine.Camera, r engine.Renderer) {
+			r.Text(name, gx+float64(col)*(cw+gap)+cw/2, gy-20, 11, colMuted, engine.AlignCenter)
+		})
+	}
+	first := time.Date(month.Year(), month.Month(), 1, 0, 0, 0, 0, month.Location())
+	offset := (int(first.Weekday()) + 6) % 7 // Monday first
+	days := first.AddDate(0, 1, -1).Day()
+	monthHasMissions := false
+	for _, m := range Missions {
+		if m.Date[:7] == month.Format("2006-01") {
+			monthHasMissions = true
+			break
+		}
+	}
+	for d := 1; d <= days; d++ {
+		d := d
+		idx := offset + d - 1
+		x := gx + float64(idx%7)*(cw+gap)
+		y := gy + float64(idx/7)*(ch+gap)
+		date := dateAt(d - 1)
+		m, scheduled := missionAt(date)
+		won := scheduled && prog.Levels[m.Level.ID].Stars > 0
+		b := AddButton(s, x, y, cw, ch, fmt.Sprint(d), func() { selected = date })
+		b.Custom = func(b *Button, r engine.Renderer) {
+			fill, line, ink := colTile.Alpha(210), colInk.Alpha(75), colInk
+			if date == today {
+				line = colNeon
+			}
+			if date == selected {
+				fill, line = colNeon.Alpha(65), colNeon
+			}
+			if scheduled && won {
+				fill = colGood.Alpha(42)
+			}
+			if scheduled && date > today {
+				fill = colMuted.Alpha(34)
+			}
+			if b.Held {
+				fill = colInk.Alpha(90)
+			}
+			r.Rect(b.X, b.Y, b.W, b.H, fill, true)
+			outline(r, b.X, b.Y, b.W, b.H, line)
+			r.Text(fmt.Sprint(d), b.X+8, b.Y+5, 16, ink, engine.AlignLeft)
+			if scheduled {
+				dot := colWarn
+				if won {
+					dot = colGood
+				} else if date > today {
+					dot = colMuted
+				}
+				r.Circle(engine.V(b.X+b.W-12, b.Y+b.H-12), 4, dot, true)
+			}
+		}
+	}
+	if !monthHasMissions {
+		AddDraw(s, 3, func(_ engine.Camera, r engine.Renderer) {
+			r.Rect(gx, gy, 570, 316, colSpace.Alpha(170), true)
+			r.Text("No daily missions are scheduled this month.", gx+285, gy+138, sizeBody, colMuted, engine.AlignCenter)
+			r.Text("Dates without a marker have no mission.", gx+285, gy+168, sizeSmall, colMuted, engine.AlignCenter)
+		})
+	}
+
+	AddDraw(s, 2, func(_ engine.Camera, r engine.Renderer) {
+		r.Rect(620, 98, 312, 362, colTile.Alpha(225), true)
+		outline(r, 620, 98, 312, 362, colInk.Alpha(90))
+		r.Text(selected, 640, 115, sizeSmall, colNeon, engine.AlignLeft)
+		m, ok := missionAt(selected)
+		switch {
+		case !ok:
+			r.Text("No mission scheduled", 640, 154, 20, colInk, engine.AlignLeft)
+			r.Text("There is no authored daily mission", 640, 188, sizeSmall, colMuted, engine.AlignLeft)
+			r.Text("for this date.", 640, 208, sizeSmall, colMuted, engine.AlignLeft)
+		case selected > today:
+			r.Text("Scheduled", 640, 154, 20, colInk, engine.AlignLeft)
+			r.Text("This mission opens on its date.", 640, 188, sizeSmall, colMuted, engine.AlignLeft)
+		case prog.Levels[m.Level.ID].Stars > 0:
+			r.Text("Completed", 640, 154, 20, colGood, engine.AlignLeft)
+			r.Text(clip(m.Title, 28), 640, 190, sizeBody, colInk, engine.AlignLeft)
+			r.Text(fmt.Sprintf("%d stars · best score %d", prog.Levels[m.Level.ID].Stars, prog.Levels[m.Level.ID].Score), 640, 220, sizeSmall, colMuted, engine.AlignLeft)
+			r.Text("You can play it again.", 640, 250, sizeSmall, colMuted, engine.AlignLeft)
+		default:
+			r.Text("Not completed", 640, 154, 20, colWarn, engine.AlignLeft)
+			r.Text(clip(m.Title, 28), 640, 190, sizeBody, colInk, engine.AlignLeft)
+			r.Text("This scheduled mission is still open.", 640, 220, sizeSmall, colMuted, engine.AlignLeft)
+		}
+	})
+	play := AddButton(s, 640, 390, 272, 52, "Play mission", func() {
+		m, ok := missionAt(selected)
+		if !ok || selected > today {
+			return
+		}
+		Track(g.Host, EvDailyStarted, map[string]any{"date": m.Date, "level": m.Level.ID})
+		g.Load(SceneBuild, NewSessionFor(g.Host, BuildLevel(m.Level)))
+	})
+	play.Primary = true
+	addBack(s, func() { g.Load(SceneMap, nil) })
+	AddDraw(s, 2, func(_ engine.Camera, r engine.Renderer) {
+		r.Circle(engine.V(646, 475), 5, colGood, true)
+		r.Text("Completed", 657, 468, 11, colMuted, engine.AlignLeft)
+		r.Circle(engine.V(749, 475), 5, colWarn, true)
+		r.Text("Open", 760, 468, 11, colMuted, engine.AlignLeft)
+		r.Circle(engine.V(827, 475), 5, colMuted, true)
+		r.Text("Upcoming", 838, 468, 11, colMuted, engine.AlignLeft)
+		r.Text("No dot = no mission", 640, 500, 11, colMuted, engine.AlignLeft)
+	})
+	s.OnUpdate = func(float64) {
+		_, ok := missionAt(selected)
+		play.Disabled = !ok || selected > today
+	}
+	return s
+}

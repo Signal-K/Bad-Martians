@@ -1,0 +1,116 @@
+package game
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/signal-k/haphazard-martians/engine"
+)
+
+func openDailyCalendar(t *testing.T) *harness {
+	t.Helper()
+	old := Today
+	Today = func() string { return "2026-12-09" }
+	t.Cleanup(func() { Today = old })
+	h := newHarness(t)
+	h.unlockAll()
+	h.g.Load(SceneMap, nil)
+	h.frames(2, engine.Input{})
+	h.clickButton("Daily Missions")
+	if h.g.Scene().Name != SceneDaily {
+		t.Fatalf("Daily Missions entry opened %q", h.g.Scene().Name)
+	}
+	return h
+}
+
+func dailyDayPoint(day int) engine.Vec2 {
+	// December 2026 starts on Tuesday; the calendar uses Monday-first weeks.
+	idx := 1 + day - 1
+	return engine.V(28+float64(idx%7)*82+39, 164+float64(idx/7)*52+24)
+}
+
+func sceneText(h *harness) string {
+	r := &textR{}
+	h.g.Draw(r)
+	return strings.Join(r.texts, "\n")
+}
+
+func TestDailyCalendarDistinguishesMissionStatesAndOpensScheduledMission(t *testing.T) {
+	h := openDailyCalendar(t)
+	// Dec 8 is scheduled and still open; Dec 7 has a saved completion.
+	m, ok := MissionFor("2026-12-07")
+	if !ok {
+		t.Fatal("expected authored Dec 7 mission")
+	}
+	p := LoadProgress(h.h)
+	p.Levels[m.Level.ID] = LevelProgress{Stars: 2, Score: 321}
+	p.Save(h.h)
+
+	h.click(dailyDayPoint(8).X, dailyDayPoint(8).Y)
+	h.frames(1, engine.Input{})
+	if !strings.Contains(sceneText(h), "Not completed") || h.button("Play mission").Disabled {
+		t.Fatal("scheduled incomplete mission should be clearly open")
+	}
+	h.clickButton("Play mission")
+	if h.g.Scene().Name != SceneBuild || h.g.Scene().Name == SceneDaily {
+		t.Fatalf("scheduled mission did not open its build scene: %s", h.g.Scene().Name)
+	}
+	// Return through the calendar entry and inspect the saved completed result.
+	h.g.Load(SceneMap, nil)
+	h.frames(2, engine.Input{})
+	h.clickButton("Daily Missions")
+	h.click(dailyDayPoint(7).X, dailyDayPoint(7).Y)
+	h.frames(1, engine.Input{})
+	text := sceneText(h)
+	if !strings.Contains(text, "Completed") || !strings.Contains(text, "2 stars · best score 321") {
+		t.Fatalf("saved completion is missing from its date: %s", text)
+	}
+	if h.button("Play mission").Disabled {
+		t.Fatal("completed authored mission should remain replayable")
+	}
+}
+
+func TestDailyCalendarMarksUnscheduledAndFutureDates(t *testing.T) {
+	h := openDailyCalendar(t)
+	h.click(dailyDayPoint(22).X, dailyDayPoint(22).Y)
+	h.frames(1, engine.Input{})
+	if text := sceneText(h); !strings.Contains(text, "No mission scheduled") || !strings.Contains(text, "No dot = no mission") {
+		t.Fatalf("unscheduled date is unclear: %s", text)
+	}
+	if !h.button("Play mission").Disabled {
+		t.Fatal("unscheduled date should not open a mission")
+	}
+	h.click(dailyDayPoint(10).X, dailyDayPoint(10).Y)
+	h.frames(1, engine.Input{})
+	if text := sceneText(h); !strings.Contains(text, "Scheduled") || h.button("Play mission").Disabled == false {
+		t.Fatalf("future scheduled mission should be visible but locked: %s", text)
+	}
+}
+
+func TestDailyCalendarEmptyLaunchStateKeepsProgress(t *testing.T) {
+	h := openDailyCalendar(t)
+	original := Missions
+	Missions = nil
+	t.Cleanup(func() { Missions = original })
+	h.g.Load(SceneDaily, nil)
+	h.frames(2, engine.Input{})
+	text := sceneText(h)
+	if !strings.Contains(text, "No daily missions are scheduled this month.") || !strings.Contains(text, "Dates without a marker have no mission.") {
+		t.Fatalf("empty schedule state missing: %s", text)
+	}
+	if got := LoadProgress(h.h).Levels[LevelDefs[0].ID].Stars; got == 0 {
+		t.Fatal("opening an empty calendar changed saved campaign progress")
+	}
+}
+
+func TestDailyCalendarMonthNavigationShowsRealEmptyMonth(t *testing.T) {
+	h := openDailyCalendar(t)
+	h.clickButton("›")
+	if h.g.Scene().Name != SceneDaily {
+		t.Fatalf("next month opened %q", h.g.Scene().Name)
+	}
+	text := sceneText(h)
+	if !strings.Contains(text, "January 2027") || !strings.Contains(text, "No daily missions are scheduled this month.") {
+		t.Fatalf("month navigation did not show the empty January schedule: %s", text)
+	}
+}
