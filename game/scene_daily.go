@@ -7,8 +7,8 @@ import (
 	"github.com/signal-k/haphazard-martians/engine"
 )
 
-// dailyScene is a calendar over the authored schedule. It does not create
-// entries for gaps: only mission files produce scheduled dates.
+// dailyScene shows the deterministic preset rotation before the authored schedule,
+// then only real authored entries.
 func dailyScene(g *engine.Game, arg any) *engine.Scene {
 	s := newScene()
 	prog := LoadProgress(g.Host)
@@ -25,7 +25,7 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 		selected = today
 	}
 	dateAt := func(n int) string { return month.AddDate(0, 0, n).Format("2006-01-02") }
-	missionAt := func(date string) (Mission, bool) { return MissionFor(date) }
+	missionAt := func(date string) (Mission, bool) { return DailyMissionFor(date) }
 
 	AddDraw(s, 0, func(_ engine.Camera, r engine.Renderer) { drawBackdrop(r) })
 	AddDrawAt(s, 9, 0, -1, func(_ engine.Camera, r engine.Renderer) {
@@ -33,13 +33,13 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 		r.Text("The schedule and your saved results", 28, 51, sizeBody, colMuted, engine.AlignLeft)
 	})
 
-	AddButton(s, 474, 102, 48, 48, "‹", func() {
+	AddButton(s, 424, 84, 40, 40, "‹", func() {
 		g.Load(SceneDaily, month.AddDate(0, -1, 0))
 	})
 	AddDraw(s, 2, func(_ engine.Camera, r engine.Renderer) {
 		r.Text(month.Format("January 2006"), 310, 106, 23, colInk, engine.AlignCenter)
 	})
-	AddButton(s, 548, 102, 48, 48, "›", func() {
+	AddButton(s, 472, 84, 40, 40, "›", func() {
 		g.Load(SceneDaily, month.AddDate(0, 1, 0))
 	})
 
@@ -55,8 +55,8 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 	offset := (int(first.Weekday()) + 6) % 7 // Monday first
 	days := first.AddDate(0, 1, -1).Day()
 	monthHasMissions := false
-	for _, m := range Missions {
-		if m.Date[:7] == month.Format("2006-01") {
+	for d := 1; d <= days; d++ {
+		if _, ok := missionAt(dateAt(d - 1)); ok {
 			monthHasMissions = true
 			break
 		}
@@ -117,7 +117,7 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 		switch {
 		case !ok:
 			r.Text("No mission scheduled", 640, 154, 20, colInk, engine.AlignLeft)
-			r.Text("There is no authored daily mission", 640, 188, sizeSmall, colMuted, engine.AlignLeft)
+			r.Text("No daily mission is scheduled", 640, 188, sizeSmall, colMuted, engine.AlignLeft)
 			r.Text("for this date.", 640, 208, sizeSmall, colMuted, engine.AlignLeft)
 		case prog.Levels[m.Level.ID].Stars > 0:
 			r.Text("Completed", 640, 154, 20, colGood, engine.AlignLeft)

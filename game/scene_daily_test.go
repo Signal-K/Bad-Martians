@@ -1,8 +1,10 @@
 package game
 
 import (
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/signal-k/haphazard-martians/engine"
 )
@@ -38,9 +40,9 @@ func sceneText(h *harness) string {
 func TestDailyCalendarDistinguishesMissionStatesAndOpensScheduledMission(t *testing.T) {
 	h := openDailyCalendar(t)
 	// Dec 8 is scheduled and still open; Dec 7 has a saved completion.
-	m, ok := MissionFor("2026-12-07")
+	m, ok := DailyMissionFor("2026-12-07")
 	if !ok {
-		t.Fatal("expected authored Dec 7 mission")
+		t.Fatal("expected Dec 7 preset mission")
 	}
 	p := LoadProgress(h.h)
 	p.Levels[m.Level.ID] = LevelProgress{Stars: 2, Score: 321}
@@ -54,6 +56,16 @@ func TestDailyCalendarDistinguishesMissionStatesAndOpensScheduledMission(t *test
 	h.clickButton("Play mission")
 	if h.g.Scene().Name != SceneBuild || h.g.Scene().Name == SceneDaily {
 		t.Fatalf("scheduled mission did not open its build scene: %s", h.g.Scene().Name)
+	}
+	want, _ := DailyMissionFor("2026-12-08")
+	foundStart := false
+	for _, event := range h.h.Events {
+		if event.Name == "track" && strings.Contains(string(event.Payload), EvDailyStarted) && strings.Contains(string(event.Payload), fmt.Sprintf("\"level\":%d", want.Level.ID)) {
+			foundStart = true
+		}
+	}
+	if !foundStart {
+		t.Fatalf("play entry did not start the selected date's stable mission ID %d", want.Level.ID)
 	}
 	// Return through the calendar entry and inspect the saved completed result.
 	h.g.Load(SceneMap, nil)
@@ -89,9 +101,9 @@ func TestDailyCalendarMarksUnscheduledAndFutureDates(t *testing.T) {
 
 func TestDailyCalendarHonorsSavedCompletionForFutureSchedule(t *testing.T) {
 	h := openDailyCalendar(t)
-	m, ok := MissionFor("2026-12-10")
+	m, ok := DailyMissionFor("2026-12-10")
 	if !ok {
-		t.Fatal("expected authored Dec 10 mission")
+		t.Fatal("expected Dec 10 preset mission")
 	}
 	p := LoadProgress(h.h)
 	p.Levels[m.Level.ID] = LevelProgress{Stars: 1, Score: 123}
@@ -113,7 +125,7 @@ func TestDailyCalendarEmptyLaunchStateKeepsProgress(t *testing.T) {
 	original := Missions
 	Missions = nil
 	t.Cleanup(func() { Missions = original })
-	h.g.Load(SceneDaily, nil)
+	h.g.Load(SceneDaily, time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC))
 	h.frames(2, engine.Input{})
 	text := sceneText(h)
 	if !strings.Contains(text, "No daily missions are scheduled this month.") || !strings.Contains(text, "Dates without a marker have no mission.") {
@@ -133,5 +145,28 @@ func TestDailyCalendarMonthNavigationShowsRealEmptyMonth(t *testing.T) {
 	text := sceneText(h)
 	if !strings.Contains(text, "January 2027") || !strings.Contains(text, "No daily missions are scheduled this month.") {
 		t.Fatalf("month navigation did not show the empty January schedule: %s", text)
+	}
+}
+
+func TestDailyMissionBoundaryRotationAndReloadStability(t *testing.T) {
+	before, ok := DailyMissionFor("2026-12-10")
+	if !ok || before.Title == "" || before.Level.ID < 100_000_000 {
+		t.Fatalf("Dec 10 should resolve to a date-specific preset: %+v %v", before, ok)
+	}
+	again, ok := DailyMissionFor("2026-12-10")
+	if !ok || again.Level.ID != before.Level.ID || again.Level.Name != before.Level.Name {
+		t.Fatalf("same date changed after re-resolving: %+v then %+v", before, again)
+	}
+	authored, ok := DailyMissionFor("2026-12-11")
+	if !ok || authored.Title != "Rescue" {
+		t.Fatalf("Dec 11 must resolve to its authored mission: %+v %v", authored, ok)
+	}
+	if _, ok := DailyMissionFor("2026-12-22"); ok {
+		t.Fatal("a post-boundary date without an authored file must remain unscheduled")
+	}
+	first, _ := DailyMissionFor("2026-12-01")
+	second, _ := DailyMissionFor("2026-12-02")
+	if first.Level.Name == second.Level.Name {
+		t.Fatalf("adjacent preset dates should rotate: %q", first.Level.Name)
 	}
 }
