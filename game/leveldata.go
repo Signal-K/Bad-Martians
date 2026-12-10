@@ -11,31 +11,43 @@ import (
 	"time"
 )
 
-//go:embed data/levels/*.json data/missions/*.json
+//go:embed data/levels/*.json data/missions/*.json data/daily_rotation/*.json
 var dataFS embed.FS
 
 // Biomes are the terrain families a level can declare.
 var Biomes = []string{"plains", "dunes", "boulders", "ridge", "crater", "ice"}
 
 type levelFile struct {
-	ID       int                `json:"id"`
-	Name     string             `json:"name"`
-	Blurb    string             `json:"blurb"`
-	Biome    string             `json:"biome"`
-	Body     string             `json:"body,omitempty"`
-	Length   float64            `json:"length"`
-	Seed     uint64             `json:"seed"`
-	Credits  int                `json:"credits"`
-	Par      float64            `json:"par"`
-	Hill     float64            `json:"hill"`
-	Traction float64            `json:"traction"`
-	Mix      map[string]float64 `json:"mix"`
-	Gaps     int                `json:"gaps,omitempty"`
-	GapWidth float64            `json:"gap_width,omitempty"`
-	MaxWidth int                `json:"max_width,omitempty"`
-	MaxParts int                `json:"max_parts,omitempty"`
-	MaxMotor int                `json:"max_motors,omitempty"`
-	Ramps    []rampFile         `json:"ramps,omitempty"`
+	ID             int                  `json:"id"`
+	Name           string               `json:"name"`
+	Blurb          string               `json:"blurb"`
+	Biome          string               `json:"biome"`
+	Body           string               `json:"body,omitempty"`
+	Gravity        float64              `json:"gravity,omitempty"`
+	Length         float64              `json:"length"`
+	Seed           uint64               `json:"seed"`
+	Credits        int                  `json:"credits"`
+	Par            float64              `json:"par"`
+	Hill           float64              `json:"hill"`
+	Traction       float64              `json:"traction"`
+	Mix            map[string]float64   `json:"mix"`
+	Gaps           int                  `json:"gaps,omitempty"`
+	GapWidth       float64              `json:"gap_width,omitempty"`
+	MaxWidth       int                  `json:"max_width,omitempty"`
+	MaxParts       int                  `json:"max_parts,omitempty"`
+	MaxMotor       int                  `json:"max_motors,omitempty"`
+	StuntsRequired int                  `json:"stunts_required,omitempty"`
+	Ramps          []rampFile           `json:"ramps,omitempty"`
+	Features       []terrainFeatureFile `json:"features,omitempty"`
+}
+
+type terrainFeatureFile struct {
+	Type     string  `json:"type"`
+	At       float64 `json:"at"`
+	Width    float64 `json:"width"`
+	Height   float64 `json:"height"`
+	Friction float64 `json:"friction,omitempty"`
+	Drag     float64 `json:"drag,omitempty"`
 }
 
 // rampFile is a launch ramp in a level file (see Ramp).
@@ -63,51 +75,42 @@ type Mission struct {
 
 // DailyAuthoredStart is the first date whose calendar entry must come from a
 // hand-authored mission file. Earlier dates use a deterministic rotation of
-// existing campaign presets; they do not imply that a mission was authored or
-// completed on that historical date.
+// five reusable terrain designs; they do not imply a historical completion.
 const DailyAuthoredStart = "2026-12-11"
 
-// dailyPresetLevelIDs is an intentional, varied rotation through the existing
-// playable campaign courses. Keeping IDs here makes the rotation stable if
-// campaign files are later reordered or new courses are added.
-var dailyPresetLevelIDs = []int{
-	1, 4, 8, 12, 3, 17, 6, 14, 2, 11, 19, 5, 22, 9, 16, 7, 20, 13, 10, 23, 15, 18, 21,
-}
+// DailyRotationAnchor makes the five designs land in the requested order for
+// Dec 6–10, 2026, and keeps every earlier date deterministic as well.
+const DailyRotationAnchor = "2026-12-06"
 
 // DailyMissionFor is the shared calendar/play resolver. Before the authored
-// schedule begins, it rotates through existing playable presets and gives
+// schedule begins, it rotates through five authored terrain missions and gives
 // each date its own stable progress ID. From the boundary onward only a real
 // authored entry is returned; gaps remain unscheduled.
 func DailyMissionFor(date string) (Mission, bool) {
-	if _, err := time.Parse("2006-01-02", date); err != nil {
+	day, err := time.Parse("2006-01-02", date)
+	if err != nil {
 		return Mission{}, false
 	}
 	if date >= DailyAuthoredStart {
 		return MissionFor(date)
 	}
-	day, _ := time.Parse("2006-01-02", date)
-	idx := int(day.Unix()/86400) % len(dailyPresetLevelIDs)
+	anchor, _ := time.Parse("2006-01-02", DailyRotationAnchor)
+	idx := int(day.Sub(anchor)/(24*time.Hour)) % len(DailyRotations)
 	if idx < 0 {
-		idx += len(dailyPresetLevelIDs)
+		idx += len(DailyRotations)
 	}
-	baseID := dailyPresetLevelIDs[idx]
-	for _, def := range LevelDefs {
-		if def.ID != baseID {
-			continue
+	m := DailyRotations[idx]
+	m.Date = date
+	// YYYYMMDD-derived IDs keep save records unique by date and stable across
+	// reloads while preserving each player's existing daily completion state.
+	dateID := 0
+	for _, c := range date {
+		if c != '-' {
+			dateID = dateID*10 + int(c-'0')
 		}
-		// YYYYMMDD-derived IDs are unique per date and outside campaign IDs,
-		// so historical daily results cannot inherit campaign completions.
-		dateID := 0
-		for _, c := range date {
-			if c != '-' {
-				dateID = dateID*10 + int(c-'0')
-			}
-		}
-		dateID += 100_000_000
-		def.ID = dateID
-		return Mission{Date: date, Title: "Daily preset · " + def.Name, Story: "A rotating daily run using an existing course preset.", Level: def}, true
 	}
-	return Mission{}, false
+	m.Level.ID = dateID + 100_000_000
+	return m, true
 }
 
 type missionFile struct {
@@ -115,6 +118,14 @@ type missionFile struct {
 	Title  string    `json:"title"`
 	Story  string    `json:"story"`
 	Reward Reward    `json:"reward"`
+	Level  levelFile `json:"level"`
+}
+
+type dailyRotationFile struct {
+	Slot   int       `json:"slot"`
+	Title  string    `json:"title"`
+	Story  string    `json:"story"`
+	Reward Reward    `json:"reward,omitempty"`
 	Level  levelFile `json:"level"`
 }
 
@@ -165,7 +176,8 @@ func strictJSON(data []byte, v any) error {
 func (f levelFile) def() (LevelDef, error) {
 	d := LevelDef{ID: f.ID, Name: f.Name, Blurb: f.Blurb, Biome: f.Biome, Body: f.Body, Length: f.Length,
 		Seed: f.Seed, Credits: f.Credits, Par: f.Par, Hill: f.Hill, Traction: f.Traction,
-		Gaps: f.Gaps, GapWidth: f.GapWidth, MaxWidth: f.MaxWidth, MaxParts: f.MaxParts, MaxMotor: f.MaxMotor}
+		Gaps: f.Gaps, GapWidth: f.GapWidth, MaxWidth: f.MaxWidth, MaxParts: f.MaxParts, MaxMotor: f.MaxMotor,
+		Gravity: f.Gravity, StuntsRequired: f.StuntsRequired}
 	if err := f.addRamps(&d); err != nil {
 		return d, err
 	}
@@ -182,6 +194,10 @@ func (f levelFile) def() (LevelDef, error) {
 		return d, fmt.Errorf("level %d: par must be positive", f.ID)
 	case f.Hill < 0 || f.Hill > 8:
 		return d, fmt.Errorf("level %d: hill %.1f outside 0..8 m", f.ID, f.Hill)
+	case f.Gravity < 0 || f.Gravity > 12:
+		return d, fmt.Errorf("level %d: gravity %.1f outside 0..12 m/s²", f.ID, f.Gravity)
+	case f.StuntsRequired < 0 || f.StuntsRequired > 12:
+		return d, fmt.Errorf("level %d: stunts_required %d outside 0..12", f.ID, f.StuntsRequired)
 	}
 	switch {
 	case f.Gaps < 0 || f.Gaps > 6:
@@ -225,6 +241,38 @@ func (f levelFile) def() (LevelDef, error) {
 	}
 	if total <= 0 {
 		return d, fmt.Errorf("level %d: mix needs at least one positive weight", f.ID)
+	}
+	if len(f.Features) > 16 {
+		return d, fmt.Errorf("level %d: at most 16 terrain features", f.ID)
+	}
+	for i, feature := range f.Features {
+		if _, known := terrainFeatureProfiles[feature.Type]; !known {
+			return d, fmt.Errorf("level %d feature %d: unknown type %q", f.ID, i+1, feature.Type)
+		}
+		if feature.At < 0.1 || feature.At > 0.9 {
+			return d, fmt.Errorf("level %d feature %d: at %.2f must be between 0.1 and 0.9", f.ID, i+1, feature.At)
+		}
+		if feature.Width < 5 || feature.Width > 60 || feature.Width > f.Length*0.8 {
+			return d, fmt.Errorf("level %d feature %d: width %.1f outside 5..min(60, 80%% level length)", f.ID, i+1, feature.Width)
+		}
+		if feature.Height < 0.2 || feature.Height > 8 {
+			return d, fmt.Errorf("level %d feature %d: height %.1f outside 0.2..8 m", f.ID, i+1, feature.Height)
+		}
+		friction, drag := feature.Friction, feature.Drag
+		if feature.Type == "quicksand" {
+			if friction == 0 {
+				friction = 0.38
+			}
+			if drag == 0 {
+				drag = 2.0
+			}
+			if friction < 0.1 || friction > 1.5 || drag < 0.1 || drag > 6 {
+				return d, fmt.Errorf("level %d feature %d: quicksand friction must be 0.1..1.5 and drag 0.1..6", f.ID, i+1)
+			}
+		} else if friction != 0 || drag != 0 {
+			return d, fmt.Errorf("level %d feature %d: friction and drag can only be set on quicksand", f.ID, i+1)
+		}
+		d.Features = append(d.Features, TerrainFeature{Type: feature.Type, At: feature.At, Width: feature.Width, Height: feature.Height, Friction: friction, Drag: drag})
 	}
 	return d, nil
 }
@@ -356,7 +404,54 @@ func (d LevelDef) Difficulty() float64 {
 	return 0.6*d.Obstacle() + 0.25*length + 0.15*slip
 }
 
-func mustLoad() ([]LevelDef, []Mission) {
+func loadDailyRotation(fsys fs.FS) ([]Mission, error) {
+	names, err := fs.Glob(fsys, "data/daily_rotation/*.json")
+	if err != nil || len(names) != 5 {
+		return nil, fmt.Errorf("daily rotation needs exactly five mission files")
+	}
+	type slotMission struct {
+		slot    int
+		mission Mission
+	}
+	loaded := make([]slotMission, 0, len(names))
+	seenSlots, seenIDs := map[int]bool{}, map[int]bool{}
+	for _, name := range names {
+		b, err := fs.ReadFile(fsys, name)
+		if err != nil {
+			return nil, err
+		}
+		var f dailyRotationFile
+		if err := strictJSON(b, &f); err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		if f.Slot < 1 || f.Slot > 5 || seenSlots[f.Slot] {
+			return nil, fmt.Errorf("%s: rotation slot must be unique and from 1 to 5", name)
+		}
+		if strings.TrimSpace(f.Title) == "" || strings.TrimSpace(f.Story) == "" {
+			return nil, fmt.Errorf("%s: title and story are required", name)
+		}
+		if f.Reward.Credits < 0 || f.Reward.FreeRetry < 0 || f.Reward.Credits > 50 || f.Reward.FreeRetry > 5 {
+			return nil, fmt.Errorf("%s: reward out of range: %+v", name, f.Reward)
+		}
+		def, err := f.Level.def()
+		if err != nil {
+			return nil, fmt.Errorf("%s level: %w", name, err)
+		}
+		if def.ID < 200 || seenIDs[def.ID] {
+			return nil, fmt.Errorf("%s: daily rotation level ids must be unique and at least 200", name)
+		}
+		seenSlots[f.Slot], seenIDs[def.ID] = true, true
+		loaded = append(loaded, slotMission{slot: f.Slot, mission: Mission{Title: f.Title, Story: f.Story, Reward: f.Reward, Level: def}})
+	}
+	sort.Slice(loaded, func(i, j int) bool { return loaded[i].slot < loaded[j].slot })
+	missions := make([]Mission, len(loaded))
+	for i := range loaded {
+		missions[i] = loaded[i].mission
+	}
+	return missions, nil
+}
+
+func mustLoad() ([]LevelDef, []Mission, []Mission) {
 	defs, err := LoadLevels(dataFS)
 	if err != nil {
 		panic("levels: " + err.Error())
@@ -365,12 +460,16 @@ func mustLoad() ([]LevelDef, []Mission) {
 	if err != nil {
 		panic("missions: " + err.Error())
 	}
-	return defs, ms
+	rotation, err := loadDailyRotation(dataFS)
+	if err != nil {
+		panic("daily rotation: " + err.Error())
+	}
+	return defs, ms, rotation
 }
 
 // LevelDefs is the campaign, loaded from data/levels at startup. Missions are
 // the dated, hand-authored extras from data/missions.
-var LevelDefs, Missions = mustLoad()
+var LevelDefs, Missions, DailyRotations = mustLoad()
 
 // Ramp limits, so a typo cannot make an impossible or unfair jump.
 const (

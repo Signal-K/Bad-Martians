@@ -276,8 +276,10 @@ func (r *Run) Step(dt, throttle float64) {
 
 	c := r.Rover.Center()
 	if m := r.Rover.Mast(); m != nil && m.Pos.X >= r.Level.GoalX {
-		r.Outcome = Won
-		return
+		if r.Level.StuntsRequired == 0 || r.Stunts.Count() >= r.Level.StuntsRequired {
+			r.Outcome = Won
+			return
+		}
 	}
 	if r.inCrevasse(c) || c.Y < r.Level.Terrain.HeightAt(c.X)-12 {
 		r.Outcome = Fell

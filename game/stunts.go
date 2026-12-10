@@ -115,6 +115,10 @@ func (s *Stunts) Take() []Stunt {
 	return out
 }
 
+// Count is the number of individually awarded tricks. A multi-flip jump and
+// each completed wheelie second are counted as their own stunt events.
+func (s *Stunts) Count() int { return len(s.Awarded) }
+
 // WheelieNow is how long the current wheelie has lasted, 0 when there is none.
 func (s *Stunts) WheelieNow() float64 { return s.wheelie }
 

@@ -272,7 +272,7 @@ func TestDailyCalendarShowsOpenMissionState(t *testing.T) {
 	r := &textR{}
 	h.g.Draw(r)
 	text := strings.Join(r.texts, "\n")
-	if !strings.Contains(text, "Not completed") || !strings.Contains(text, "Daily preset") {
+	if !strings.Contains(text, "Not completed") || !strings.Contains(text, "Crater Country") {
 		t.Fatalf("daily calendar hides today's scheduled mission: %s", text)
 	}
 }

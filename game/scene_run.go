@@ -77,7 +77,9 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 		name := runName()
 		r.Text(name, 146, 62, sizeSmall, colInk, engine.AlignLeft)
 		r.Text(state, 146+textW(name, sizeSmall)+14, 62, sizeSmall, sc, engine.AlignLeft)
-		if run.Stunts.Points > 0 {
+		if lvl.StuntsRequired > 0 {
+			r.Text(fmt.Sprintf("Stunts %d/%d · +%d", run.Stunts.Count(), lvl.StuntsRequired, run.Stunts.Points), 830, 62, sizeSmall, colChipLt, engine.AlignRight)
+		} else if run.Stunts.Points > 0 {
 			r.Text(fmt.Sprintf("Stunts +%d", run.Stunts.Points), 830, 62, sizeSmall, colChipLt, engine.AlignRight)
 		}
 	})
