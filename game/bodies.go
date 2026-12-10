@@ -29,7 +29,8 @@ type Body struct {
 	// Earth's Moon hangs Earth in its sky where Mars's moons hang Mars.
 	Earth bool
 	// Orbits is true for Mars's moons, drawn on orbits around Mars on the map.
-	Orbits bool
+	Orbits   bool
+	DenseSky bool // thick gold atmosphere instead of Mars's dusty open sky
 }
 
 // Bodies lists the worlds a level may declare in its "body" field.
@@ -46,6 +47,9 @@ var Bodies = map[string]*Body{
 	// by ground, not by pull.
 	"moon": {Key: "moon", Name: "The Moon", Gravity: 1.62, Tint: engine.RGB(158, 156, 152), TintMix: 0.7,
 		Airless: true, Earth: true, MarsSize: 46, Ridges: [3]engine.Color{engine.RGB(118, 116, 114), engine.RGB(98, 96, 95), engine.RGB(78, 77, 76)}},
+	// Venus's dense amber clouds and dark basalt are intentionally distinct
+	// from Mars; it supplies the rotation's high-mass setting.
+	"venus": {Key: "venus", Name: "Venus", Gravity: 8.87, Tint: engine.RGB(190, 155, 82), TintMix: 0.68, DenseSky: true},
 }
 
 // BodyOf returns the level's body, Mars when it declares none.

@@ -40,8 +40,8 @@ func TestReusableTerrainFeaturesAndGravity(t *testing.T) {
 		}
 	}
 	heavy := BuildLevel(DailyRotations[0].Level)
-	if got := NewWorldFor(heavy.LevelDef).Gravity.Y; got != -5.6 {
-		t.Errorf("high gravity world uses %.2f, want -5.6", got)
+	if got := NewWorldFor(heavy.LevelDef).Gravity.Y; got != -8.87 || BodyOf(heavy.LevelDef).Key != "venus" {
+		t.Errorf("high gravity world uses %q at %.2f, want Venus at -8.87", BodyOf(heavy.LevelDef).Key, got)
 	}
 	soft := BuildLevel(DailyRotations[3].Level)
 	x := soft.Length * 0.56
@@ -50,6 +50,23 @@ func TestReusableTerrainFeaturesAndGravity(t *testing.T) {
 	}
 	if got := soft.Terrain.MaterialAt(x); got.Drag <= Classes[Sand].Mat.Drag {
 		t.Fatalf("soft-sand drag %.2f should exceed regular sand %.2f", got.Drag, Classes[Sand].Mat.Drag)
+	}
+}
+
+func TestDailyLocationPalettesAreDistinctInGame(t *testing.T) {
+	seen := map[engine.Color]string{}
+	for _, m := range DailyRotations {
+		color := groundAt(m.Level)
+		if prior, duplicate := seen[color]; duplicate && prior != m.Level.Biome {
+			t.Fatalf("%s and %s biomes share the same surface palette", prior, m.Level.Biome)
+		}
+		seen[color] = m.Level.Biome
+	}
+	if len(seen) < 4 {
+		t.Fatalf("daily locations should expose four distinct biome palettes, got %d", len(seen))
+	}
+	if BodyOf(DailyRotations[0].Level).Key == "mars" {
+		t.Fatal("high-mass daily location must be visually distinct from Mars")
 	}
 }
 

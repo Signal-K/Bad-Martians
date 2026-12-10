@@ -37,6 +37,15 @@ func sceneText(h *harness) string {
 	return strings.Join(r.texts, "\n")
 }
 
+func (h *harness) hasButton(label string) bool {
+	for _, o := range h.g.Scene().Objects {
+		if b, ok := engine.Get[*Button](o); ok && b.Label == label {
+			return true
+		}
+	}
+	return false
+}
+
 func TestDailyCalendarDistinguishesMissionStatesAndOpensScheduledMission(t *testing.T) {
 	h := openDailyCalendar(t)
 	// Dec 8 is scheduled and still open; Dec 7 has a saved completion.
@@ -54,10 +63,17 @@ func TestDailyCalendarDistinguishesMissionStatesAndOpensScheduledMission(t *test
 		t.Fatal("scheduled incomplete mission should be clearly open")
 	}
 	h.clickButton("Play mission")
-	if h.g.Scene().Name != SceneBuild || h.g.Scene().Name == SceneDaily {
-		t.Fatalf("scheduled mission did not open its build scene: %s", h.g.Scene().Name)
+	if h.g.Scene().Name != SceneDailyBriefing {
+		t.Fatalf("scheduled mission did not open its briefing: %s", h.g.Scene().Name)
 	}
 	want, _ := DailyMissionFor("2026-12-08")
+	if !strings.Contains(sceneText(h), "Objective") || !strings.Contains(sceneText(h), "Location") || !strings.Contains(sceneText(h), "Rule / hazard") {
+		t.Fatalf("daily briefing omitted mission plan: %s", sceneText(h))
+	}
+	h.clickButton("Start Mission")
+	if h.g.Scene().Name != SceneBuild {
+		t.Fatalf("briefing did not open rover bay: %s", h.g.Scene().Name)
+	}
 	foundStart := false
 	for _, event := range h.h.Events {
 		if event.Name == "track" && strings.Contains(string(event.Payload), EvDailyStarted) && strings.Contains(string(event.Payload), fmt.Sprintf("\"level\":%d", want.Level.ID)) {
@@ -79,6 +95,71 @@ func TestDailyCalendarDistinguishesMissionStatesAndOpensScheduledMission(t *test
 	}
 	if h.button("Play mission").Disabled {
 		t.Fatal("completed authored mission should remain replayable")
+	}
+}
+
+func TestDailyResultReturnsToCalendarAndDoesNotOfferNextMission(t *testing.T) {
+	h := openDailyCalendar(t)
+	m, _ := DailyMissionFor("2026-12-09")
+	ses := NewSessionFor(h.g.Host, BuildLevel(m.Level))
+	ses.Design, ses.DailyDate = StarterDesign(), m.Date
+	h.g.Load(SceneResult, &ResultArg{Session: ses, Outcome: Fell, DailyDate: m.Date})
+	h.frames(2, engine.Input{})
+	if h.g.Scene().Name != SceneResult {
+		t.Fatal("result scene did not open")
+	}
+	if h.hasButton("Next mission") {
+		t.Fatal("daily result offered a next mission")
+	}
+	if !h.hasButton("Retry Daily Mission") {
+		t.Fatal("failed daily result needs a same-day retry")
+	}
+	h.clickButton("Retry Daily Mission")
+	if h.g.Scene().Name != SceneDailyBriefing {
+		t.Fatalf("retry opened %q", h.g.Scene().Name)
+	}
+	win := &ResultArg{Session: ses, Outcome: Won, Stars: 1, DailyDate: m.Date}
+	h.g.Load(SceneResult, win)
+	h.frames(2, engine.Input{})
+	if LoadProgress(h.h).Levels[m.Level.ID].Stars == 0 {
+		t.Fatal("daily completion was not recorded against its date-specific level ID")
+	}
+	if win.Salvaged != "" {
+		t.Fatal("daily mission awarded campaign salvage without a next mission")
+	}
+	if h.hasButton("Next mission") || h.hasButton("Retry Daily Mission") {
+		t.Fatal("completed daily should only return to calendar")
+	}
+	h.clickButton("Back to Daily Missions")
+	if h.g.Scene().Name != SceneDaily {
+		t.Fatalf("daily result back opened %q", h.g.Scene().Name)
+	}
+}
+
+func TestAuthoredDailyMissionGetsBriefingAfterCutoff(t *testing.T) {
+	old := Today
+	Today = func() string { return DailyAuthoredStart }
+	t.Cleanup(func() { Today = old })
+	h := newHarness(t)
+	h.unlockAll()
+	h.g.Load(SceneMap, nil)
+	h.frames(2, engine.Input{})
+	h.clickButton("Daily Missions")
+	m, ok := DailyMissionFor(DailyAuthoredStart)
+	if !ok {
+		t.Fatal("authored boundary date should have a scheduled mission")
+	}
+	h.clickButton("Play mission")
+	if h.g.Scene().Name != SceneDailyBriefing {
+		t.Fatalf("authored date opened %q instead of the daily briefing", h.g.Scene().Name)
+	}
+	text := sceneText(h)
+	if !strings.Contains(text, m.Title) || !strings.Contains(text, "Location") || !strings.Contains(text, "Objective") {
+		t.Fatalf("authored briefing omitted its mission context: %s", text)
+	}
+	h.clickButton("Start Mission")
+	if h.g.Scene().Name != SceneBuild {
+		t.Fatalf("authored briefing did not start the rover bay: %s", h.g.Scene().Name)
 	}
 }
 

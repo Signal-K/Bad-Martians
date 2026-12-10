@@ -29,7 +29,7 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 	AddDraw(s, 0, func(cam engine.Camera, r engine.Renderer) {
 		drawSky(r, cam.Pos.X, BodyOf(lvl.LevelDef))
 		t := lvl.Terrain
-		drawTerrain(r, cam, t, BodyOf(lvl.LevelDef))
+		drawTerrain(r, cam, t, lvl.LevelDef)
 		if ghost != nil {
 			ghost.Draw(r, cam, run.Time)
 		}

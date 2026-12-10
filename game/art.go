@@ -247,6 +247,25 @@ func drawSky(r engine.Renderer, camX float64, body *Body) {
 		drawMoonSky(r, camX, body)
 		return
 	}
+	if body != nil && body.DenseSky {
+		top, mid, hor := engine.RGB(74, 58, 44), engine.RGB(160, 121, 65), engine.RGB(220, 181, 112)
+		for i := 0; i < 36; i++ {
+			t := float64(i) / 35
+			c := lerpColor(top, mid, math.Min(1, t*1.5))
+			if t > 0.62 {
+				c = lerpColor(mid, hor, (t-0.62)/0.38)
+			}
+			r.Rect(viewL(), ScreenH*float64(i)/36, viewR()-viewL(), ScreenH/36+1, c, true)
+		}
+		r.Rect(viewL(), viewT(), viewR()-viewL(), -viewT()+1, top, true)
+		sun := engine.V(890-camX*0.28, 140)
+		r.Circle(sun, 54, engine.RGB(244, 203, 127).Alpha(25), true)
+		r.Circle(sun, 28, engine.RGB(238, 206, 145).Alpha(130), true)
+		ridge(r, camX, 0.07, func(wx float64) float64 { return 306 + 26*math.Sin(wx*0.006) + 14*math.Sin(wx*0.019+1) }, engine.RGB(112, 88, 58))
+		ridge(r, camX, 0.17, func(wx float64) float64 { return 350 + 20*math.Sin(wx*0.012+2) + 10*math.Sin(wx*0.027) }, engine.RGB(82, 68, 50))
+		ridge(r, camX, 0.36, func(wx float64) float64 { return 390 + 15*math.Sin(wx*0.018) + 8*math.Sin(wx*0.041+1) }, engine.RGB(58, 52, 43))
+		return
+	}
 	top, mid, hor := engine.RGB(96, 62, 70), engine.RGB(170, 108, 92), engine.RGB(240, 192, 148)
 	const bands = 36
 	for i := 0; i < bands; i++ {
@@ -321,10 +340,20 @@ var depthShade = []struct {
 // pebble bed, packed soil and rock (see Ground), a lit rim, and pebbles,
 // ripples, cracks or boulders by class. Decoration is seeded by sample index,
 // so it holds still as you drive.
-func drawTerrain(r engine.Renderer, cam engine.Camera, t *physics.Terrain, body *Body) {
+func drawTerrain(r engine.Renderer, cam engine.Camera, t *physics.Terrain, def LevelDef) {
 	g := GroundOf(t)
-	// KES-490: a moon's ground is the same cross-section, tinted to its own colours.
+	body := BodyOf(def)
+	// Surface colour comes from the reusable biome profile, then the world
+	// applies its own tint. This keeps the same terrain engine readable across
+	// different locations instead of giving every Mars biome one surface.
+	biome, ok := biomeGround[def.Biome]
+	if !ok {
+		biome = biomeGround["plains"]
+	}
 	pebbleCol, packedCol, rockCol := body.ground(colPebbleBed), body.ground(colPacked), body.ground(colRock)
+	biome = body.ground(biome)
+	pebbleCol = lerpColor(pebbleCol, biome, 0.42)
+	packedCol = lerpColor(packedCol, biome, 0.24)
 	half := (cam.Screen.X/2+engine.Overscan.X)/cam.Zoom + 1
 	i0 := int((cam.Pos.X-half-t.X0)/t.DX) - 1
 	i1 := int((cam.Pos.X+half-t.X0)/t.DX) + 1
@@ -348,7 +377,7 @@ func drawTerrain(r engine.Renderer, cam engine.Camera, t *physics.Terrain, body 
 		a := cam.ToScreen(engine.V(t.X0+float64(i)*t.DX, t.H[ja]))
 		b := cam.ToScreen(engine.V(t.X0+float64(i+1)*t.DX, t.H[jb]))
 		ca, cb := g.Crust[ja], g.Crust[jb]
-		crust := body.ground(lerpColor(ca, cb, 0.5))
+		crust := lerpColor(body.ground(lerpColor(ca, cb, 0.5)), biome, 0.7)
 		band(a, b, 0, 0, g.CrustD[ja], g.CrustD[jb], crust)
 		band(a, b, g.CrustD[ja], g.CrustD[jb], g.PebD[ja], g.PebD[jb], lerpColor(pebbleCol, crust, 0.2))
 		band(a, b, g.PebD[ja], g.PebD[jb], g.RockD[ja], g.RockD[jb], lerpColor(packedCol, crust, 0.12))

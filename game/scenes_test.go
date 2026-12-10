@@ -253,13 +253,17 @@ func TestDailyMissionOpensWithReward(t *testing.T) {
 		t.Fatalf("expected daily calendar, got %s", h.g.Scene().Name)
 	}
 	h.clickButton("Play mission") // today's authored daily remains available
-	if h.g.Scene().Name != SceneBuild {
-		t.Fatalf("expected build, got %s", h.g.Scene().Name)
+	if h.g.Scene().Name != SceneDailyBriefing {
+		t.Fatalf("expected daily briefing, got %s", h.g.Scene().Name)
 	}
 	m, _, _ := CurrentMission()
 	ses := NewSessionFor(h.g.Host, BuildLevel(m.Level))
 	if want := m.Level.Credits + m.Reward.Credits; ses.Budget() != want {
 		t.Fatalf("budget %d, want %d", ses.Budget(), want)
+	}
+	h.clickButton("Start Mission")
+	if h.g.Scene().Name != SceneBuild {
+		t.Fatalf("expected build after briefing, got %s", h.g.Scene().Name)
 	}
 }
 

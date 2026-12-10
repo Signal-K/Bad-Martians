@@ -20,7 +20,8 @@ const (
 	// SceneDaily shows the authored daily schedule and the player's results.
 	SceneDaily = "daily"
 	// SceneBriefing hands out an expedition's kit before its first mission.
-	SceneBriefing = "briefing"
+	SceneBriefing      = "briefing"
+	SceneDailyBriefing = "daily-briefing"
 )
 
 // FixtureLevel is the level the build, launch and drive fixtures open on. Hosts set it from
@@ -71,6 +72,10 @@ func Setup(g *engine.Game) {
 		Name: SceneBriefing, Title: "Expedition briefing", Type: engine.TypeMenu, Layout: LayoutCenter,
 		Fixture: func(*engine.Game) any { return NewExpedition() },
 	}, briefingScene)
+	g.RegisterScene(engine.SceneMeta{
+		Name: SceneDailyBriefing, Title: "Daily mission briefing", Type: engine.TypeMenu, Layout: LayoutCenter,
+		Fixture: func(*engine.Game) any { m, _ := DailyMissionFor(Today()); return DailyBriefingArg{Mission: m} },
+	}, dailyBriefingScene)
 	g.RegisterScene(engine.SceneMeta{
 		Name: SceneTravel, Title: "Travel to the next site", Type: engine.TypeTravel, Layout: LayoutTravel,
 		Fixture: func(*engine.Game) any { e := NewExpedition(); e.Index = 1; e.Rover = StarterDesign(); return e },

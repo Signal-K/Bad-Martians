@@ -143,7 +143,7 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 			return
 		}
 		Track(g.Host, EvDailyStarted, map[string]any{"date": m.Date, "level": m.Level.ID})
-		g.Load(SceneBuild, NewSessionFor(g.Host, BuildLevel(m.Level)))
+		g.Load(SceneDailyBriefing, DailyBriefingArg{Mission: m})
 	})
 	play.Primary = true
 	addBack(s, func() { g.Load(SceneMap, nil) })
