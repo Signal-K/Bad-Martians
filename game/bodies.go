@@ -7,9 +7,9 @@ import (
 	"github.com/signal-k/haphazard-martians/physics"
 )
 
-// Body is the world a level is set on (KES-490): Mars, or one of its moons.
-// It sets the gravity the drive runs under, the sky, and a tint over the
-// ground's colours. Mars is the default and leaves everything as it was.
+// Body is the world a level is set on. It sets the gravity the drive runs
+// under, the sky, and a tint over the ground's colours. Mars is the default
+// and leaves everything as it was.
 type Body struct {
 	Key, Name string
 	// Gravity in m/s². The moons' real gravity (millimetres per second²) would
