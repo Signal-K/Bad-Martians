@@ -34,6 +34,7 @@ clean:
 # Browser-rendered scene coverage; install Playwright and Chromium first.
 visual-test: wasm
 	node tests/visual/scenes.cjs
+	node tests/visual/daily-flow.cjs
 
 # Headless balance playtest of the expedition economy (KES-517, KES-518).
 # Override numbers to compare: make playtest ARGS="-start 20,24,36 -par 0,2,4"

@@ -9,21 +9,22 @@ import (
 )
 
 type ResultArg struct {
-	Session  *Session
-	Outcome  Outcome
-	Stars    int
-	Time     float64
-	Samples  int
-	Total    int
-	Score    Score
-	Distance float64 // metres of the course covered
-	TopSpeed float64 // m/s
-	MaxAir   float64 // longest jump, seconds
-	Stunts   *Stunts // tricks from the drive; shown, not scored
-	Damaged  bool    // a frame or the mast hit the ground during the drive
-	Ghost    *Ghost  // this run's recording, kept if it is the level's best
-	Recorded bool    // progress saved and run event sent (set on first show)
-	Inputs   string  // recorded stick inputs, sent with a win so the server can replay it
+	Session   *Session
+	DailyDate string
+	Outcome   Outcome
+	Stars     int
+	Time      float64
+	Samples   int
+	Total     int
+	Score     Score
+	Distance  float64 // metres of the course covered
+	TopSpeed  float64 // m/s
+	MaxAir    float64 // longest jump, seconds
+	Stunts    *Stunts // tricks from the drive; shown, not scored
+	Damaged   bool    // a frame or the mast hit the ground during the drive
+	Ghost     *Ghost  // this run's recording, kept if it is the level's best
+	Recorded  bool    // progress saved and run event sent (set on first show)
+	Inputs    string  // recorded stick inputs, sent with a win so the server can replay it
 
 	Cause Cause // why a failed run failed
 
@@ -52,6 +53,9 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 		return lessonResult(g, ra)
 	}
 	lvl := ses.Level
+	if ra.DailyDate == "" && ses.DailyDate != "" {
+		ra.DailyDate = ses.DailyDate
+	}
 	s := newScene()
 
 	prog := LoadProgress(g.Host)
@@ -93,11 +97,12 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 			"cost": ses.Design.Cost(), "design": design, "rover": ses.Name, "damaged": ra.Damaged,
 			"distance": math.Round(ra.Distance*10) / 10, "progress": math.Round(ra.Distance/math.Max(1, lvl.GoalX-lvl.StartX)*100) / 100,
 			"body": BodyOf(lvl.LevelDef).Key, "par": lvl.Par, "lesson": ses.Lesson, "expedition": ses.Exp != nil,
+			"daily_date": ra.DailyDate,
 		})
 		g.Host.Emit("run", payload)
 		won := ra.Outcome == Won
 		ra.Name = ses.Name
-		if k, ok := SalvagePart(ses.Design); ok && won && !ra.Damaged && (ses.Exp == nil || ExpeditionSalvage) {
+		if k, ok := SalvagePart(ses.Design); ok && won && !ra.Damaged && ra.DailyDate == "" && (ses.Exp == nil || ExpeditionSalvage) {
 			ra.Salvaged = k
 		}
 		if !won { // the rover stays out there; the next one is named after it
@@ -150,6 +155,8 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 			r.Text(fmt.Sprintf("Earned %d free expedition retry", ra.AwardedRetries), 596, 88, sizeSmall, colGood, engine.AlignLeft)
 		}
 		switch {
+		case ra.DailyDate != "":
+			// A daily mission has no onward campaign salvage reward.
 		case ra.Salvaged != "" && exp != nil:
 			if !exp.Done {
 				r.Text(fmt.Sprintf("No damage: salvaged a %s for credits.", partName(ra.Salvaged)), 28, 88, sizeSmall, colGood, engine.AlignLeft)
@@ -222,6 +229,8 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 			r.Text("Expedition complete!", 596, 240, sizeSmall, colGood, engine.AlignLeft)
 		} else if exp != nil && exp.Failed {
 			r.Text("Not enough credits to continue.", 596, 240, sizeSmall, colWarn, engine.AlignLeft)
+		} else if ra.Outcome == Won && ra.DailyDate != "" {
+			r.Text("Daily mission complete.", 596, 240, sizeSmall, colGood, engine.AlignLeft)
 		} else if ra.Outcome == Won {
 			r.Text("Ready for the next mission.", 596, 240, sizeSmall, colGood, engine.AlignLeft)
 		} else {
@@ -274,6 +283,21 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 		})
 		next.Primary, next.Icon = true, IconRight
 		next.Disabled = ra.Outcome != Won && !exp.Over()
+		return s
+	}
+	if ra.DailyDate != "" {
+		back := AddButton(s, 640, 470, 296, 60, "Back to Daily Missions", func() {
+			g.Load(SceneDaily, nil)
+		})
+		back.Primary, back.Icon = true, IconBack
+		if ra.Outcome != Won {
+			retryDaily := AddButton(s, 340, 470, 300, 60, "Retry Daily Mission", func() {
+				if m, ok := DailyMissionFor(ra.DailyDate); ok {
+					g.Load(SceneDailyBriefing, DailyBriefingArg{Mission: m})
+				}
+			})
+			retryDaily.Icon = IconRetry
+		}
 		return s
 	}
 	retry := AddButton(s, 100, 470, 220, 60, "Retry", func() { g.Load(SceneBuild, ses) })

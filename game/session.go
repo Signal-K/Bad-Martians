@@ -11,16 +11,17 @@ import (
 
 // Session is the data that travels between scenes for one attempt at a level.
 type Session struct {
-	Level   *Level
-	Labels  map[int]Class // segment index -> player's review label
-	Design  Design
-	emitted map[int]Class // labels already sent to the host
-	Reward  int           // extra parts credits from a mission's reward
-	Exp     *Expedition   // set when this attempt is part of an expedition
-	Tut     *Tutorial     // first-time guided build and drive; nil when off
-	Name    string        // the rover's name, given at launch
-	Spare   Kind          // part salvaged on the mission before: its credits add to the budget
-	Lesson  int           // 1-based Shape school lesson; 0 outside the school
+	Level     *Level
+	Labels    map[int]Class // segment index -> player's review label
+	Design    Design
+	emitted   map[int]Class // labels already sent to the host
+	Reward    int           // extra parts credits from a mission's reward
+	Exp       *Expedition   // set when this attempt is part of an expedition
+	Tut       *Tutorial     // first-time guided build and drive; nil when off
+	Name      string        // the rover's name, given at launch
+	Spare     Kind          // part salvaged on the mission before: its credits add to the budget
+	Lesson    int           // 1-based Shape school lesson; 0 outside the school
+	DailyDate string        // YYYY-MM-DD when this attempt came from the daily calendar
 
 	// Last is why the last drive failed, shown in the bay with the parts to
 	// blame (LastCells) until the player changes the design it was about.

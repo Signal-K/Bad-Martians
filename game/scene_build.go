@@ -274,7 +274,7 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 	// sky and ground: the same art as the drive
 	AddDraw(s, 0, func(_ engine.Camera, r engine.Renderer) {
 		drawSky(r, 0, BodyOf(lvl.LevelDef))
-		drawTerrain(r, cam, lvl.Terrain, BodyOf(lvl.LevelDef))
+		drawTerrain(r, cam, lvl.Terrain, lvl.LevelDef)
 		drawGantry(r, cam, lvl.Terrain, testing)
 		if !testing { // shadows of the parts on the grid
 			var pos []engine.Vec2
