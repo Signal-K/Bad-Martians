@@ -80,7 +80,7 @@ func Setup(g *engine.Game) {
 		Fixture: func(*engine.Game) any { return nil },
 	}, accountScene)
 	g.RegisterScene(engine.SceneMeta{
-		Name: SceneDaily, Title: "Daily Missions", Type: engine.TypeMenu, Layout: LayoutCenter,
+		Name: SceneDaily, Title: "Daily Missions", Type: engine.TypeMenu, Layout: LayoutDaily,
 		Fixture: func(*engine.Game) any { return nil },
 	}, dailyScene)
 	g.RegisterScene(engine.SceneMeta{

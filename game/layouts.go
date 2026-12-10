@@ -16,6 +16,16 @@ var (
 		"title": {X: 0, Y: 0, W: ScreenW, H: 100},
 		"main":  {X: 0, Y: 100, W: ScreenW, H: 440},
 	}}
+	// LayoutDaily gives month navigation its own touch region between the title
+	// and weekday row, while keeping the calendar, detail panel, and back action
+	// inside clear screen regions.
+	LayoutDaily = engine.Layout{Name: "daily", Regions: map[string]engine.Rect{
+		"title":    {X: 0, Y: 0, W: ScreenW, H: 80},
+		"month":    {X: 416, Y: 80, W: 112, H: 48},
+		"calendar": {X: 20, Y: 150, W: 590, H: 380},
+		"detail":   {X: 620, Y: 98, W: 312, H: 362},
+		"back":     {X: 0, Y: 460, W: 620, H: 80},
+	}}
 	// LayoutMap: the Mars map. A slim top bar, the planet and its places, and a
 	// panel along the bottom that describes the chosen place.
 	LayoutMap = engine.Layout{Name: "map", Regions: map[string]engine.Rect{
