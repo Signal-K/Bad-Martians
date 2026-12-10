@@ -61,6 +61,55 @@ type Mission struct {
 	Level LevelDef
 }
 
+// DailyAuthoredStart is the first date whose calendar entry must come from a
+// hand-authored mission file. Earlier dates use a deterministic rotation of
+// existing campaign presets; they do not imply that a mission was authored or
+// completed on that historical date.
+const DailyAuthoredStart = "2026-12-11"
+
+// dailyPresetLevelIDs is an intentional, varied rotation through the existing
+// playable campaign courses. Keeping IDs here makes the rotation stable if
+// campaign files are later reordered or new courses are added.
+var dailyPresetLevelIDs = []int{
+	1, 4, 8, 12, 3, 17, 6, 14, 2, 11, 19, 5, 22, 9, 16, 7, 20, 13, 10, 23, 15, 18, 21,
+}
+
+// DailyMissionFor is the shared calendar/play resolver. Before the authored
+// schedule begins, it rotates through existing playable presets and gives
+// each date its own stable progress ID. From the boundary onward only a real
+// authored entry is returned; gaps remain unscheduled.
+func DailyMissionFor(date string) (Mission, bool) {
+	if _, err := time.Parse("2006-01-02", date); err != nil {
+		return Mission{}, false
+	}
+	if date >= DailyAuthoredStart {
+		return MissionFor(date)
+	}
+	day, _ := time.Parse("2006-01-02", date)
+	idx := int(day.Unix()/86400) % len(dailyPresetLevelIDs)
+	if idx < 0 {
+		idx += len(dailyPresetLevelIDs)
+	}
+	baseID := dailyPresetLevelIDs[idx]
+	for _, def := range LevelDefs {
+		if def.ID != baseID {
+			continue
+		}
+		// YYYYMMDD-derived IDs are unique per date and outside campaign IDs,
+		// so historical daily results cannot inherit campaign completions.
+		dateID := 0
+		for _, c := range date {
+			if c != '-' {
+				dateID = dateID*10 + int(c-'0')
+			}
+		}
+		dateID += 100_000_000
+		def.ID = dateID
+		return Mission{Date: date, Title: "Daily preset · " + def.Name, Story: "A rotating daily run using an existing course preset.", Level: def}, true
+	}
+	return Mission{}, false
+}
+
 type missionFile struct {
 	Date   string    `json:"date"`
 	Title  string    `json:"title"`

@@ -66,7 +66,7 @@ func TestMapHidesLaterSystemsUntilEarned(t *testing.T) {
 	r := &textR{}
 	h.g.Draw(r)
 	text := strings.Join(r.texts, "\n")
-	for _, hidden := range []string{"Daily mission", "Expedition", "Account", "stars", "Travelled"} {
+	for _, hidden := range []string{"Daily Missions", "Expedition", "Account", "stars", "Travelled"} {
 		if strings.Contains(text, hidden) {
 			t.Errorf("a new player's map shows %q", hidden)
 		}
@@ -77,7 +77,7 @@ func TestMapHidesLaterSystemsUntilEarned(t *testing.T) {
 	r = &textR{}
 	h.g.Draw(r)
 	text = strings.Join(r.texts, "\n")
-	for _, shown := range []string{"Daily mission", "stars", "Account"} {
+	for _, shown := range []string{"Daily Missions", "stars", "Account"} {
 		if !strings.Contains(text, shown) {
 			t.Errorf("an experienced player's map hides %q", shown)
 		}

@@ -248,7 +248,11 @@ func TestDailyMissionOpensWithReward(t *testing.T) {
 	h.unlockAll()
 	h.g.Load(SceneMap, nil)
 	h.frames(2, engine.Input{})
-	h.clickButton("Daily mission") // not locked behind the campaign
+	h.clickButton("Daily Missions")
+	if h.g.Scene().Name != SceneDaily {
+		t.Fatalf("expected daily calendar, got %s", h.g.Scene().Name)
+	}
+	h.clickButton("Play mission") // today's authored daily remains available
 	if h.g.Scene().Name != SceneBuild {
 		t.Fatalf("expected build, got %s", h.g.Scene().Name)
 	}
@@ -259,16 +263,17 @@ func TestDailyMissionOpensWithReward(t *testing.T) {
 	}
 }
 
-func TestDailyMissionOnlyAdvertisesAvailableRewards(t *testing.T) {
+func TestDailyCalendarShowsOpenMissionState(t *testing.T) {
 	h := newHarness(t)
 	h.unlockAll()
 	h.g.Load(SceneMap, nil)
 	h.frames(2, engine.Input{})
+	h.clickButton("Daily Missions")
 	r := &textR{}
 	h.g.Draw(r)
 	text := strings.Join(r.texts, "\n")
-	if !strings.Contains(text, "free retry on win") || !strings.Contains(text, "build credits") {
-		t.Fatalf("daily card hides available rewards: %s", text)
+	if !strings.Contains(text, "Not completed") || !strings.Contains(text, "Daily preset") {
+		t.Fatalf("daily calendar hides today's scheduled mission: %s", text)
 	}
 }
 
