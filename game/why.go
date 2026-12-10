@@ -86,7 +86,8 @@ func (r *Run) pose() pose {
 		if b.Wheel {
 			p.slope = math.Max(p.slope, math.Atan2(t.HeightAt(x+0.3)-t.HeightAt(x-0.3), 0.6)*180/math.Pi)
 		}
-		if !b.Motor && r.Level.Segments[r.Level.SegmentAt(x)].Class == Sand {
+		class := r.Level.TerrainClassAt(x)
+		if !b.Motor && class == Sand {
 			p.sandParts++
 		}
 		// a driven wheel whose rim moves much faster than the rover is slipping

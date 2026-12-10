@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"math"
 
 	"github.com/signal-k/haphazard-martians/engine"
@@ -21,7 +22,8 @@ type LevelDef struct {
 	Name     string
 	Blurb    string
 	Biome    string
-	Body     string // "mars" (or empty), "phobos", "deimos" or "moon" (KES-490)
+	Body     string  // "mars" (or empty), "phobos", "deimos" or "moon" (KES-490)
+	Gravity  float64 // optional per-level surface gravity override, m/s²
 	Length   float64
 	Seed     uint64
 	Credits  int     // base parts budget
@@ -31,15 +33,56 @@ type LevelDef struct {
 	Mix      [NumClasses]float64
 
 	// Rules that ask for a particular kind of rover. Zero means no rule.
-	Gaps     int     // crevasses across the course: a short rover drops in
-	GapWidth float64 // metres; 2.5 when Gaps is set and this is zero
-	MaxWidth int     // columns of the bay the lander can carry: a long rover will not fit
-	MaxParts int     // parts the lander can carry
-	MaxMotor int     // motor wheels the lander's power can drive
+	Gaps           int     // crevasses across the course: a short rover drops in
+	GapWidth       float64 // metres; 2.5 when Gaps is set and this is zero
+	MaxWidth       int     // columns of the bay the lander can carry: a long rover will not fit
+	MaxParts       int     // parts the lander can carry
+	MaxMotor       int     // motor wheels the lander's power can drive
+	StuntsRequired int     // countable landed stunts required before the finish can win
 
 	// Ramps are launch ramps for stunts, added after every other terrain
 	// feature so a level without them is unchanged (see Ramp).
-	Ramps []Ramp
+	Ramps    []Ramp
+	Features []TerrainFeature
+}
+
+// TerrainFeature is a reusable terrain-engine profile placed by level data.
+// At is the feature center as a fraction of the level length; Width and Height
+// are metres. Type selects a validated profile from terrainFeatureProfiles.
+type TerrainFeature struct {
+	Type     string
+	At       float64
+	Width    float64
+	Height   float64
+	Friction float64
+	Drag     float64
+}
+
+// terrainFeatureProfiles is the reusable terrain-engine vocabulary. Profiles
+// are deterministic functions over the feature's normalized [-1,1] span;
+// levels choose and place these types through validated JSON data.
+var terrainFeatureProfiles = map[string]func(float64, float64) float64{
+	"crater": func(t, depth float64) float64 {
+		u := math.Abs(t)
+		bowl := -depth * (1 - smooth(u))
+		rim := depth * 0.16 * bump((u-0.86)*7)
+		return bowl + rim
+	},
+	"dune": func(t, height float64) float64 {
+		u := math.Abs(t)
+		return height * (1 - smooth(u)) * (1 - 0.12*t)
+	},
+	"bank": func(t, height float64) float64 {
+		// A quick uphill approach and longer downhill shoulder make a
+		// traversable berm instead of another symmetric dune.
+		if t < 0 {
+			return height * (1 - smooth(math.Abs(t))) * 0.94
+		}
+		return height * (1 - smooth(t)) * (1 + 0.28*t)
+	},
+	"quicksand": func(t, depth float64) float64 {
+		return -depth * (1 - smooth(math.Abs(t)))
+	},
 }
 
 // Ramp is a launch ramp: the ground climbs Rise metres over Run metres from a
@@ -201,6 +244,21 @@ func BuildLevel(def LevelDef) *Level {
 			}
 		}
 	}
+	// Reusable, data-driven surface profiles are composed after the seeded base
+	// terrain. Existing levels without Features retain their exact heightfield.
+	for _, feature := range def.Features {
+		profile := terrainFeatureProfiles[feature.Type]
+		center := def.Length * feature.At
+		half := feature.Width / 2
+		for i := range h {
+			x := -terrainPad + float64(i)*terrainDX
+			if math.Abs(x-center) > half {
+				continue
+			}
+			u := math.Abs(x-center) / half
+			h[i] += profile(u, feature.Height)
+		}
+	}
 
 	// Crevasses: evenly spaced, after all random draws so they never shift the
 	// rest of the level. The floor is far below the rim, so a rover that drops
@@ -269,7 +327,18 @@ func BuildLevel(def LevelDef) *Level {
 			mats[i].Friction *= def.Traction
 		}
 	}
-	L.Terrain = &physics.Terrain{X0: -terrainPad, DX: terrainDX, H: h, Seg: seg, Materials: mats}
+	var zones []physics.MaterialZone
+	for _, feature := range def.Features {
+		if feature.Type != "quicksand" {
+			continue
+		}
+		zones = append(zones, physics.MaterialZone{
+			X0:       def.Length*feature.At - feature.Width/2,
+			X1:       def.Length*feature.At + feature.Width/2,
+			Material: physics.Material{Friction: feature.Friction * def.Traction, Drag: feature.Drag},
+		})
+	}
+	L.Terrain = &physics.Terrain{X0: -terrainPad, DX: terrainDX, H: h, Seg: seg, Materials: mats, Zones: zones}
 
 	// Samples hang at different heights: the high one rewards a taller rover.
 	for i, f := range []float64{0.3, 0.55, 0.8} {
@@ -290,6 +359,15 @@ func GetLevel(id int) *Level {
 			return BuildLevel(m.Level)
 		}
 	}
+	if id >= 100_000_000 {
+		date := fmt.Sprintf("%08d", id-100_000_000)
+		if len(date) == 8 {
+			date = date[:4] + "-" + date[4:6] + "-" + date[6:]
+			if m, ok := DailyMissionFor(date); ok && m.Level.ID == id {
+				return BuildLevel(m.Level)
+			}
+		}
+	}
 	return nil
 }
 
@@ -301,6 +379,17 @@ func (l *Level) SegmentAt(x float64) int {
 		}
 	}
 	return len(l.Segments) - 1
+}
+
+// TerrainClassAt includes localized material features such as quicksand while
+// leaving the broader review segments intact.
+func (l *Level) TerrainClassAt(x float64) Class {
+	for _, feature := range l.Features {
+		if feature.Type == "quicksand" && math.Abs(x-l.Length*feature.At) <= feature.Width/2 {
+			return Sand
+		}
+	}
+	return l.Segments[l.SegmentAt(x)].Class
 }
 
 // InGap reports whether x is over a crevasse.

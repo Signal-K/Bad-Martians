@@ -1,0 +1,25 @@
+{
+  "slot": 2,
+  "title": "Four-Stunt Run",
+  "story": "Land four stunts before the finish. Each clean ramp offers a chance to flip or earn airtime.",
+  "level": {
+    "id": 202,
+    "name": "Ramp Circuit",
+    "blurb": "Four separated launch ramps with room to land.",
+    "biome": "ridge",
+    "length": 180,
+    "seed": 1802,
+    "credits": 40,
+    "par": 48,
+    "hill": 0.45,
+    "traction": 1.0,
+    "stunts_required": 4,
+    "mix": { "soil": 3, "bedrock": 3, "sand": 1 },
+    "ramps": [
+      { "at": 0.15, "rise": 1.8, "run": 8, "fall": 5 },
+      { "at": 0.34, "rise": 1.8, "run": 8, "fall": 5 },
+      { "at": 0.53, "rise": 1.8, "run": 8, "fall": 5 },
+      { "at": 0.72, "rise": 1.8, "run": 8, "fall": 5 }
+    ]
+  }
+}

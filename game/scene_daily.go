@@ -7,7 +7,7 @@ import (
 	"github.com/signal-k/haphazard-martians/engine"
 )
 
-// dailyScene shows the deterministic preset rotation before the authored schedule,
+// dailyScene shows the deterministic five-map terrain rotation before the authored schedule,
 // then only real authored entries.
 func dailyScene(g *engine.Game, arg any) *engine.Scene {
 	s := newScene()

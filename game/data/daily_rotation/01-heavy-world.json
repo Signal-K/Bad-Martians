@@ -1,0 +1,24 @@
+{
+  "slot": 1,
+  "title": "Heavyworld Run",
+  "story": "A routine survey across a high-gravity plain. Keep the rover steady over the rolling ground.",
+  "level": {
+    "id": 201,
+    "name": "High-Mass Plain",
+    "blurb": "Broad, familiar ground under a stronger pull.",
+    "biome": "plains",
+    "body": "mars",
+    "gravity": 5.6,
+    "length": 125,
+    "seed": 1801,
+    "credits": 40,
+    "par": 34,
+    "hill": 0.8,
+    "traction": 1.0,
+    "mix": { "soil": 3, "bedrock": 2, "sand": 1 },
+    "features": [
+      { "type": "bank", "at": 0.34, "width": 20, "height": 1.0 },
+      { "type": "dune", "at": 0.72, "width": 17, "height": 0.8 }
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "slot": 4,
+  "title": "Soft-Sand Crossing",
+  "story": "Cross a deep sand drift. Keep the powered wheels moving; the soft basin slows every part that touches it.",
+  "level": {
+    "id": 204,
+    "name": "Soft-Sand Crossing",
+    "blurb": "A shallow basin of soft sand interrupts otherwise firm ground.",
+    "biome": "dunes",
+    "length": 125,
+    "seed": 1804,
+    "credits": 40,
+    "par": 38,
+    "hill": 0.55,
+    "traction": 1.0,
+    "mix": { "soil": 3, "bedrock": 2, "sand": 1 },
+    "features": [
+      { "type": "dune", "at": 0.25, "width": 21, "height": 1.0 },
+      { "type": "quicksand", "at": 0.56, "width": 13, "height": 0.75, "friction": 0.38, "drag": 2.0 },
+      { "type": "dune", "at": 0.82, "width": 20, "height": 1.1 }
+    ]
+  }
+}

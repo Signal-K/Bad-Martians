@@ -60,7 +60,11 @@ func BodyOf(d LevelDef) *Body {
 func NewWorldFor(d LevelDef) *physics.World {
 	w := physics.NewWorld()
 	b := BodyOf(d)
-	w.Gravity = physics.V(0, -b.Gravity)
+	gravity := b.Gravity
+	if d.Gravity > 0 {
+		gravity = d.Gravity
+	}
+	w.Gravity = physics.V(0, -gravity)
 	w.Grip = b.Grip
 	return w
 }

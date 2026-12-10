@@ -22,12 +22,20 @@ type Material struct {
 	Drag     float64 // 1/s velocity damping while in contact (sand sinking)
 }
 
+// MaterialZone overlays a reusable local surface material without changing
+// the geological segment labels underneath it.
+type MaterialZone struct {
+	X0, X1   float64
+	Material Material
+}
+
 // Terrain is a uniformly sampled heightfield; segment i spans H[i]..H[i+1].
 type Terrain struct {
 	X0, DX    float64
 	H         []float64
 	Seg       []uint8 // material index per segment (len(H)-1)
 	Materials []Material
+	Zones     []MaterialZone // localized surfaces, such as quicksand
 }
 
 func (t *Terrain) Len() int     { return len(t.H) }
@@ -49,6 +57,12 @@ func (t *Terrain) HeightAt(x float64) float64 {
 
 // MaterialAt returns the material under x.
 func (t *Terrain) MaterialAt(x float64) Material {
+	for i := len(t.Zones) - 1; i >= 0; i-- {
+		z := t.Zones[i]
+		if x >= z.X0 && x < z.X1 {
+			return z.Material
+		}
+	}
 	i := int((x - t.X0) / t.DX)
 	if i < 0 {
 		i = 0
@@ -245,6 +259,13 @@ func (w *World) collide(h float64) {
 			continue
 		}
 		mat := t.Materials[t.Seg[seg]]
+		for i := len(t.Zones) - 1; i >= 0; i-- {
+			z := t.Zones[i]
+			if b.Pos.X >= z.X0 && b.Pos.X < z.X1 {
+				mat = z.Material
+				break
+			}
+		}
 		b.OnGround, b.Ground = true, mat
 		b.Pos = b.Pos.Add(n.Mul(d))
 
