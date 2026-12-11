@@ -1,6 +1,6 @@
 // Offline shell: cache-first for the game's static files (refreshed in the
 // background), network-only for the PocketBase API.
-const CACHE = 'haphazard-martians-v1'; // scripts/build-dist.sh stamps the build id here
+const CACHE = 'haphazard-martians-scene-docks-v2'; // bump when replacing the editor shell or WASM
 // No 'index.html': Cloudflare's static assets 307 it to '/', and './' is the same page.
 const SHELL = ['./', 'config.js', 'host.js', 'progress-sync.js', 'wasm_exec.js', 'game.wasm', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 

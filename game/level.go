@@ -3,7 +3,9 @@ package game
 import (
 	"fmt"
 	"math"
+	"sync"
 
+	takeon "github.com/Signal-K/takeon-go"
 	"github.com/signal-k/haphazard-martians/engine"
 	"github.com/signal-k/haphazard-martians/physics"
 )
@@ -149,6 +151,62 @@ const (
 	terrainPad = 12.0
 )
 
+type takeonProfileKey struct {
+	seed               uint64
+	body               string
+	roughness, craters uint64
+}
+
+var takeonProfiles sync.Map // takeonProfileKey → []float64
+
+// takeonHeightProfile samples a central transect from TakeOn's canonical
+// voxel terrain and scales it to this side-scrolling course's hill amplitude.
+func takeonHeightProfile(def LevelDef) []float64 {
+	bodyID := def.Body
+	if bodyID != "moon" && bodyID != "mars" {
+		bodyID = "mars"
+	}
+	body, err := takeon.GetBody(bodyID)
+	if err != nil {
+		return nil
+	}
+	configured := *body
+	configured.Terrain.Roughness = math.Max(0.1, math.Min(0.95, 0.2+def.Hill*0.09))
+	configured.Terrain.Craters = 0
+	switch def.Biome {
+	case "crater":
+		configured.Terrain.Craters = 5
+	case "boulders":
+		configured.Terrain.Craters = 2
+	case "ice":
+		configured.Terrain.Craters = 1
+	}
+	key := takeonProfileKey{seed: def.Seed, body: bodyID, roughness: math.Float64bits(configured.Terrain.Roughness), craters: math.Float64bits(configured.Terrain.Craters)}
+	if cached, ok := takeonProfiles.Load(key); ok {
+		return cached.([]float64)
+	}
+	world, err := takeon.GenerateTerrain(&configured, int64(def.Seed))
+	if err != nil {
+		return nil
+	}
+	row := world.Size / 2
+	profile := make([]float64, world.Size)
+	lo, hi := math.Inf(1), math.Inf(-1)
+	for x := range profile {
+		profile[x] = float64(world.Height(x, row))
+		lo = math.Min(lo, profile[x])
+		hi = math.Max(hi, profile[x])
+	}
+	if hi > lo {
+		mid := (hi + lo) / 2
+		for i := range profile {
+			profile[i] = (profile[i] - mid) / (hi - lo) * 2 * def.Hill
+		}
+	}
+	actual, _ := takeonProfiles.LoadOrStore(key, profile)
+	return actual.([]float64)
+}
+
 // bump is a Gaussian-like hill (about exp(-d²)) built from multiplications
 // only. math.Exp has a different implementation on amd64 than on wasm, which
 // made the same level differ in its last bits between platforms; this does not.
@@ -216,11 +274,18 @@ func BuildLevel(def LevelDef) *Level {
 	// Heightfield.
 	n := int(span/terrainDX) + 1
 	h := make([]float64, n)
-	p1, p2, p3 := r.rangef(0, 6.28), r.rangef(0, 6.28), r.rangef(0, 6.28)
+	profile := takeonHeightProfile(def)
 	for i := range h {
 		x := -terrainPad + float64(i)*terrainDX
-		ramp := smooth((x-12)/22) * (1 - smooth((x-(def.Length-18))/14))
-		h[i] = ramp * def.Hill * (math.Sin(x*0.07+p1) + 0.5*math.Sin(x*0.13+p2) + 0.25*math.Sin(x*0.29+p3))
+		courseX := math.Max(0, math.Min(def.Length, x))
+		envelope := smooth((x-12)/22) * (1 - smooth((x-(def.Length-18))/14))
+		if len(profile) > 1 {
+			at := courseX / def.Length * float64(len(profile)-1)
+			lo := int(at)
+			hi := min(len(profile)-1, lo+1)
+			f := at - float64(lo)
+			h[i] = envelope * (profile[lo]*(1-f) + profile[hi]*f)
+		}
 	}
 	// Class-specific micro-relief, added on top (never in the safe ends).
 	for _, s := range L.Segments {

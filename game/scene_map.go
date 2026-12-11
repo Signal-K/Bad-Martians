@@ -302,6 +302,8 @@ func mapScene(g *engine.Game, _ any) *engine.Scene {
 	})
 	ent := AddButton(s, ScreenW-24-220, mapPanel+16, 220, 64, "Enter chapter", func() { enter(sel) }).Pin(0, 1)
 	ent.Primary, ent.Icon = true, IconRight
+	tool := AddButton(s, ScreenW-132, 10, 108, 38, "Level editor", func() { g.Load(SceneLevelEditor, nil) }).Pin(1, -1)
+	tool.Icon = IconGear
 
 	// other ways to play, along the bottom
 	if tier >= TierFull { // the expedition's one-budget economy comes last
