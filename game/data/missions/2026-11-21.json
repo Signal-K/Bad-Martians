@@ -7,19 +7,52 @@
     "free_retry": 1
   },
   "level": {
+    "schema_version": 1,
+    "physics_version": 1,
     "id": 102,
     "name": "Stake Line",
     "blurb": "Gentle soil with a few hard patches.",
-    "biome": "plains",
-    "length": 90,
-    "seed": 811,
-    "credits": 14,
-    "par": 16,
-    "hill": 1.2,
-    "traction": 1.0,
-    "mix": {
-      "soil": 4,
-      "bedrock": 1
+    "theme": {
+      "biome": "plains"
+    },
+    "rules": {
+      "credits": 14,
+      "par": 16,
+      "parts_kit": {
+        "frame": 10,
+        "wheel": 5,
+        "motor": 4,
+        "grip_motor": 3,
+        "mast": 1
+      }
+    },
+    "world": {
+      "length": 90,
+      "generator": {
+        "seed": 811,
+        "hill": 1.2,
+        "traction": 1.0,
+        "mix": {
+          "soil": 4,
+          "bedrock": 1
+        }
+      }
+    },
+    "markers": {
+      "samples": [
+        {
+          "at": 0.3,
+          "height": 1.0
+        },
+        {
+          "at": 0.55,
+          "height": 1.2
+        },
+        {
+          "at": 0.8,
+          "height": 1.0
+        }
+      ]
     }
   }
 }

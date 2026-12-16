@@ -81,6 +81,7 @@ func TestSceneTypesAndLayoutsAreDistinctAndUsed(t *testing.T) {
 		SceneMap: engine.TypeMenu, SceneMenu: engine.TypeMenu, SceneBuild: engine.TypeBuild, SceneLaunch: engine.TypeBuild, SceneRun: engine.TypePlay,
 		SceneResult: engine.TypeResults, SceneStyle: engine.TypeDebug,
 		SceneBriefing: engine.TypeMenu, SceneAccount: engine.TypeMenu, SceneDaily: engine.TypeMenu, SceneTravel: engine.TypeTravel,
+		SceneLevelEditor: engine.TypeSandbox,
 	}
 	for _, m := range g.Scenes() {
 		if want[m.Name] != m.Type {

@@ -3,9 +3,7 @@ package game
 import (
 	"fmt"
 	"math"
-	"sync"
 
-	takeon "github.com/Signal-K/takeon-go"
 	"github.com/signal-k/haphazard-martians/engine"
 	"github.com/signal-k/haphazard-martians/physics"
 )
@@ -35,17 +33,39 @@ type LevelDef struct {
 	Mix      [NumClasses]float64
 
 	// Rules that ask for a particular kind of rover. Zero means no rule.
-	Gaps           int     // crevasses across the course: a short rover drops in
-	GapWidth       float64 // metres; 2.5 when Gaps is set and this is zero
-	MaxWidth       int     // columns of the bay the lander can carry: a long rover will not fit
-	MaxParts       int     // parts the lander can carry
-	MaxMotor       int     // motor wheels the lander's power can drive
-	StuntsRequired int     // countable landed stunts required before the finish can win
+	Gaps           []Gap // crevasses across the course: a short rover drops in
+	MaxWidth       int   // columns of the bay the lander can carry: a long rover will not fit
+	MaxParts       int   // parts the lander can carry
+	MaxMotor       int   // motor wheels the lander's power can drive
+	StuntsRequired int   // countable landed stunts required before the finish can win
+
+	// Kit is the mission's parts kit: each offered part and how many the
+	// lander carries. A nil kit offers every part without a per-part count;
+	// otherwise a missing or zero part is not offered.
+	Kit map[Kind]int
 
 	// Ramps are launch ramps for stunts, added after every other terrain
 	// feature so a level without them is unchanged (see Ramp).
 	Ramps    []Ramp
 	Features []TerrainFeature
+
+	// SamplePoints are optional authored sample positions along the course.
+	// When empty, the level gets three low samples along the driving line.
+	SamplePoints []SamplePoint
+}
+
+// SamplePoint is one authored sample: At is its position as a fraction of the
+// level length, and Height is how far it floats above the terrain in metres.
+type SamplePoint struct {
+	At     float64 `json:"at"`
+	Height float64 `json:"height"`
+}
+
+// Gap is one crevasse: At is its left rim as a fraction of the level length,
+// and Width is its span in metres.
+type Gap struct {
+	At    float64
+	Width float64
 }
 
 // TerrainFeature is a reusable terrain-engine profile placed by level data.
@@ -136,6 +156,37 @@ func (d LevelDef) BayWidth() int {
 	return GridW
 }
 
+// Offers reports whether the mission kit offers part k.
+func (d LevelDef) Offers(k Kind) bool {
+	if _, ok := PartOf(k); !ok {
+		return false
+	}
+	if d.Kit == nil {
+		return true
+	}
+	return d.Kit[k] > 0
+}
+
+// PartLimit is how many of part k the mission kit carries, or -1 when the
+// mission has no per-part kit.
+func (d LevelDef) PartLimit(k Kind) int {
+	if d.Kit == nil {
+		return -1
+	}
+	return d.Kit[k]
+}
+
+// KitParts is the mission's offered parts in tray order.
+func (d LevelDef) KitParts() []Kind {
+	out := make([]Kind, 0, len(Parts))
+	for _, p := range Parts {
+		if d.Offers(p.Kind) {
+			out = append(out, p.Kind)
+		}
+	}
+	return out
+}
+
 type Level struct {
 	LevelDef
 	Terrain  *physics.Terrain
@@ -150,62 +201,6 @@ const (
 	terrainDX  = 0.5
 	terrainPad = 12.0
 )
-
-type takeonProfileKey struct {
-	seed               uint64
-	body               string
-	roughness, craters uint64
-}
-
-var takeonProfiles sync.Map // takeonProfileKey → []float64
-
-// takeonHeightProfile samples a central transect from TakeOn's canonical
-// voxel terrain and scales it to this side-scrolling course's hill amplitude.
-func takeonHeightProfile(def LevelDef) []float64 {
-	bodyID := def.Body
-	if bodyID != "moon" && bodyID != "mars" {
-		bodyID = "mars"
-	}
-	body, err := takeon.GetBody(bodyID)
-	if err != nil {
-		return nil
-	}
-	configured := *body
-	configured.Terrain.Roughness = math.Max(0.1, math.Min(0.95, 0.2+def.Hill*0.09))
-	configured.Terrain.Craters = 0
-	switch def.Biome {
-	case "crater":
-		configured.Terrain.Craters = 5
-	case "boulders":
-		configured.Terrain.Craters = 2
-	case "ice":
-		configured.Terrain.Craters = 1
-	}
-	key := takeonProfileKey{seed: def.Seed, body: bodyID, roughness: math.Float64bits(configured.Terrain.Roughness), craters: math.Float64bits(configured.Terrain.Craters)}
-	if cached, ok := takeonProfiles.Load(key); ok {
-		return cached.([]float64)
-	}
-	world, err := takeon.GenerateTerrain(&configured, int64(def.Seed))
-	if err != nil {
-		return nil
-	}
-	row := world.Size / 2
-	profile := make([]float64, world.Size)
-	lo, hi := math.Inf(1), math.Inf(-1)
-	for x := range profile {
-		profile[x] = float64(world.Height(x, row))
-		lo = math.Min(lo, profile[x])
-		hi = math.Max(hi, profile[x])
-	}
-	if hi > lo {
-		mid := (hi + lo) / 2
-		for i := range profile {
-			profile[i] = (profile[i] - mid) / (hi - lo) * 2 * def.Hill
-		}
-	}
-	actual, _ := takeonProfiles.LoadOrStore(key, profile)
-	return actual.([]float64)
-}
 
 // bump is a Gaussian-like hill (about exp(-d²)) built from multiplications
 // only. math.Exp has a different implementation on amd64 than on wasm, which
@@ -274,18 +269,11 @@ func BuildLevel(def LevelDef) *Level {
 	// Heightfield.
 	n := int(span/terrainDX) + 1
 	h := make([]float64, n)
-	profile := takeonHeightProfile(def)
+	p1, p2, p3 := r.rangef(0, 6.28), r.rangef(0, 6.28), r.rangef(0, 6.28)
 	for i := range h {
 		x := -terrainPad + float64(i)*terrainDX
-		courseX := math.Max(0, math.Min(def.Length, x))
-		envelope := smooth((x-12)/22) * (1 - smooth((x-(def.Length-18))/14))
-		if len(profile) > 1 {
-			at := courseX / def.Length * float64(len(profile)-1)
-			lo := int(at)
-			hi := min(len(profile)-1, lo+1)
-			f := at - float64(lo)
-			h[i] = envelope * (profile[lo]*(1-f) + profile[hi]*f)
-		}
+		ramp := smooth((x-12)/22) * (1 - smooth((x-(def.Length-18))/14))
+		h[i] = ramp * def.Hill * (math.Sin(x*0.07+p1) + 0.5*math.Sin(x*0.13+p2) + 0.25*math.Sin(x*0.29+p3))
 	}
 	// Class-specific micro-relief, added on top (never in the safe ends).
 	for _, s := range L.Segments {
@@ -325,40 +313,30 @@ func BuildLevel(def LevelDef) *Level {
 		}
 	}
 
-	// Crevasses: evenly spaced, after all random draws so they never shift the
-	// rest of the level. The floor is far below the rim, so a rover that drops
-	// in is lost.
-	if def.Gaps > 0 {
-		w := def.GapWidth
-		if w <= 0 {
-			w = 2.5
+	// Crevasses: explicit authored spans, after all random draws so they never
+	// shift the rest of the level. The floor is far below the rim, so a rover
+	// that drops in is lost.
+	for _, gap := range def.Gaps {
+		x0, x1 := gapSpan(def, gap)
+		rim := 0.0
+		for i := range h {
+			x := -terrainPad + float64(i)*terrainDX
+			if x > x0-terrainDX/2 && x < x0+terrainDX/2 {
+				rim = h[i]
+			}
 		}
-		for k := 0; k < def.Gaps; k++ {
-			x0 := math.Round(def.Length*(0.25+0.55*float64(k)/math.Max(1, float64(def.Gaps-1)))/terrainDX) * terrainDX
-			if def.Gaps == 1 {
-				x0 = math.Round(def.Length*0.5/terrainDX) * terrainDX
+		for i := range h { // a flat shelf each side, blended into the hills
+			x := -terrainPad + float64(i)*terrainDX
+			d := math.Max(x0-x, x-x1)
+			switch {
+			case x > x0 && x < x1:
+				h[i] = rim - 30
+			case d < 10:
+				k := 1 - smooth((d-6)/4)
+				h[i] = h[i]*(1-k) + rim*k
 			}
-			x1 := x0 + w
-			rim := 0.0
-			for i := range h {
-				x := -terrainPad + float64(i)*terrainDX
-				if x > x0-terrainDX/2 && x < x0+terrainDX/2 {
-					rim = h[i]
-				}
-			}
-			for i := range h { // a flat shelf each side, blended into the hills
-				x := -terrainPad + float64(i)*terrainDX
-				d := math.Max(x0-x, x-x1)
-				switch {
-				case x > x0 && x < x1:
-					h[i] = rim - 30
-				case d < 10:
-					k := 1 - smooth((d-6)/4)
-					h[i] = h[i]*(1-k) + rim*k
-				}
-			}
-			L.Gaps = append(L.Gaps, [2]float64{x0, x1})
 		}
+		L.Gaps = append(L.Gaps, [2]float64{x0, x1})
 	}
 
 	// Launch ramps go last, on top of everything else, so adding one never
@@ -405,10 +383,16 @@ func BuildLevel(def LevelDef) *Level {
 	}
 	L.Terrain = &physics.Terrain{X0: -terrainPad, DX: terrainDX, H: h, Seg: seg, Materials: mats, Zones: zones}
 
-	// Samples hang at different heights: the high one rewards a taller rover.
-	for i, f := range []float64{0.3, 0.55, 0.8} {
-		x := def.Length * f
-		L.Samples = append(L.Samples, engine.V(x, L.Terrain.HeightAt(x)+[]float64{1.4, 3.2, 1.4}[i]))
+	// Default samples sit low along the driving line, where any rover body
+	// can collect them. A level can author different points when height or
+	// placement is the point of the mission.
+	points := def.SamplePoints
+	if len(points) == 0 {
+		points = []SamplePoint{{0.3, 1.0}, {0.55, 1.2}, {0.8, 1.0}}
+	}
+	for _, p := range points {
+		x := def.Length * p.At
+		L.Samples = append(L.Samples, engine.V(x, L.Terrain.HeightAt(x)+p.Height))
 	}
 	return L
 }

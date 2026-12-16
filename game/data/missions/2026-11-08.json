@@ -7,21 +7,53 @@
     "free_retry": 1
   },
   "level": {
+    "schema_version": 1,
+    "physics_version": 1,
     "id": 101,
     "name": "Dune Rescue",
     "blurb": "Soft drifts all the way. Mind your grip.",
-    "biome": "dunes",
-    "length": 100,
-    "seed": 707,
-    "credits": 13,
-    "par": 22,
-    "hill": 1.5,
-    "traction": 1.0,
-    "mix": {
-      "soil": 3,
-      "bedrock": 2,
-      "sand": 4,
-      "big_rock": 0
+    "theme": {
+      "biome": "dunes"
+    },
+    "rules": {
+      "credits": 13,
+      "par": 22,
+      "parts_kit": {
+        "frame": 10,
+        "wheel": 5,
+        "motor": 4,
+        "grip_motor": 3,
+        "mast": 1
+      }
+    },
+    "world": {
+      "length": 100,
+      "generator": {
+        "seed": 707,
+        "hill": 1.5,
+        "traction": 1.0,
+        "mix": {
+          "soil": 3,
+          "bedrock": 2,
+          "sand": 4
+        }
+      }
+    },
+    "markers": {
+      "samples": [
+        {
+          "at": 0.3,
+          "height": 1.0
+        },
+        {
+          "at": 0.55,
+          "height": 1.2
+        },
+        {
+          "at": 0.8,
+          "height": 1.0
+        }
+      ]
     }
   }
 }

@@ -23,6 +23,11 @@ under-par reward, `-no-salvage` turns off salvage credits, `-n` sets the
 number of expeditions, `-designs` the pool size, and `-seed` everything else.
 The same flags always give the same report.
 
+`-campaign` runs the same generated rover pool over every campaign level,
+authored daily mission and rotation map, and prints one row per level with
+legal designs, win and under-par rates, cheapest winning rover and fastest win.
+For example: `go run ./cmd/playtest -campaign -designs 60 -out docs/playtest/campaign-balance.md`.
+
 Limits: bots are not people. The planner knows every result in advance, and
 the tinkerer's learning rate is a guess. Use it to compare numbers against
 each other, not to predict real completion rates; once real runs reach

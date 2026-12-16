@@ -18,9 +18,32 @@
     return progress;
   }
 
+  // Three independent star objectives: Finish=1, Goal=2, Par=4. Runs made
+  // before rules_version 2 stored only a coupled star count; map those stars
+  // to their equivalent bits. A missing/invalid bit mask on a current run is
+  // not replaced by stars, because the same star count can now mean different
+  // objectives.
+  const legacyBits = (stars) => stars >= 3 ? 7 : stars >= 2 ? 3 : stars >= 1 ? 1 : 0;
+  const bitCount = (bits) => ((bits & 1) ? 1 : 0) + ((bits & 2) ? 1 : 0) + ((bits & 4) ? 1 : 0);
+  function runBits(run) {
+    const version = Number(run.rules_version) || 0;
+    const bits = (Number(run.objectives) || 0) & 7;
+    return version >= 2 ? bits : legacyBits(Number(run.stars) || 0);
+  }
   async function hydrateProgress(fetchPage, localProgress) {
     const progress = cloneProgress(localProgress);
     const before = JSON.stringify(progress);
+    // Migrate local legacy saves the same way Go's LoadProgress does.
+    if ((Number(progress.rules_version) || 0) < 2) {
+      for (const level of Object.values(progress.levels)) {
+        if (!level || typeof level !== 'object') continue;
+        const bits = (Number(level.objectives) || 0) & 7;
+        if (bits === 0 && (Number(level.stars) || 0) > 0) {
+          level.objectives = legacyBits(Number(level.stars) || 0);
+          level.stars = Math.max(Number(level.stars) || 0, bitCount(level.objectives));
+        }
+      }
+    }
     let page = 1;
     let totalPages = 1;
     do {
@@ -33,10 +56,12 @@
         const key = String(level);
         const current = progress.levels[key] && typeof progress.levels[key] === 'object'
           ? progress.levels[key] : {};
-        const stars = Number(run.stars) || 0;
         const time = Number(run.time) || 0;
         const score = Number(run.score) || 0;
-        if (stars > (Number(current.stars) || 0)) current.stars = stars;
+        const bits = ((Number(current.objectives) || 0) & 7) | runBits(run);
+        const stars = Math.max(Number(current.stars) || 0, Number(run.stars) || 0, bitCount(bits));
+        current.objectives = bits;
+        current.stars = stars;
         if (stars > 0 && time > 0 && (!(Number(current.best) > 0) || time < Number(current.best))) current.best = time;
         if (score > (Number(current.score) || 0)) current.score = score;
         progress.levels[key] = current;

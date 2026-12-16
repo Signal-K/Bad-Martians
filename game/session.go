@@ -3,6 +3,7 @@ package game
 import (
 	"encoding/json"
 	"fmt"
+	"math/bits"
 	"sort"
 	"strings"
 
@@ -21,6 +22,7 @@ type Session struct {
 	Name    string        // the rover's name, given at launch
 	Spare   Kind          // part salvaged on the mission before: its credits add to the budget
 	Lesson  int           // 1-based Shape school lesson; 0 outside the school
+	Editor  *editorArg    // set when this attempt is an editor playtest
 
 	// Last is why the last drive failed, shown in the bay with the parts to
 	// blame (LastCells) until the player changes the design it was about.
@@ -111,9 +113,16 @@ func (s *Session) SpareCredits() int {
 	return p.Cost
 }
 
-// CanAdd enforces both the credit budget and mission part limits.
+// CanAdd enforces the credit budget, the mission kit and the lander's part
+// and power limits.
 func (s *Session) CanAdd(k Kind) int {
 	n := CanAdd(s.Design, k, s.Budget())
+	if !s.Level.Offers(k) {
+		return 0
+	}
+	if limit := s.Level.PartLimit(k); limit >= 0 && k != KMast {
+		n = min(n, max(0, limit-countPart(s.Design, k)))
+	}
 	if m := s.Level.MaxParts; m > 0 {
 		n = min(n, max(0, m-len(s.Design.Cells)))
 	}
@@ -187,10 +196,21 @@ func (s *Session) SubmitLabels(h engine.Host) {
 	prog.Save(h)
 }
 
+// RulesVersion is the current star and objective rules. Older saves are
+// migrated when they load: earned stars become equivalent objective bits.
+const RulesVersion = 2
+
+// NormalizeObjectives keeps only the three defined objective bits.
+func NormalizeObjectives(mask int) int { return mask & (StarFinish | StarGoal | StarPar) }
+
+// StarCount is how many independent star objectives a bit mask earns.
+func StarCount(mask int) int { return bits.OnesCount(uint(NormalizeObjectives(mask))) }
+
 type LevelProgress struct {
-	Stars int     `json:"stars"`
-	Best  float64 `json:"best"`  // fastest winning time
-	Score int     `json:"score"` // best score
+	Stars      int     `json:"stars"`
+	Best       float64 `json:"best"`                 // fastest winning time
+	Score      int     `json:"score"`                // best score
+	Objectives int     `json:"objectives,omitempty"` // earned StarFinish, StarGoal, StarPar bits
 }
 
 // Progress is the player's saved campaign state.
@@ -202,6 +222,61 @@ type Progress struct {
 	Launched        int             `json:"launched"` // rovers sent out; picks the next suggested name
 	FreeRetries     int             `json:"free_retries,omitempty"`
 	ClaimedMissions map[string]bool `json:"claimed_missions,omitempty"`
+	UnlockedParts   []Kind          `json:"unlocked_parts,omitempty"` // part keys owned, in Parts order
+	RulesVersion    int             `json:"rules_version,omitempty"`
+}
+
+var starterPartKinds = []Kind{KFrame, KWheel, KMotor, KMast}
+
+// HasPart reports whether the player owns part k. The four starter parts are
+// always owned; missions lend other parts through their kits until unlocked.
+func (p *Progress) HasPart(k Kind) bool {
+	if _, ok := PartOf(k); !ok {
+		return false
+	}
+	for _, base := range starterPartKinds {
+		if k == base {
+			return true
+		}
+	}
+	if p != nil {
+		for _, u := range p.UnlockedParts {
+			if u == k {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// UnlockPart records a newly owned part key and reports whether it was new.
+func (p *Progress) UnlockPart(k Kind) bool {
+	if p == nil || p.HasPart(k) {
+		return false
+	}
+	if _, ok := PartOf(k); !ok {
+		return false
+	}
+	p.UnlockedParts = append(p.UnlockedParts, k)
+	return true
+}
+
+func (p *Progress) normalizeUnlocked() {
+	set := map[Kind]bool{}
+	for _, k := range starterPartKinds {
+		set[k] = true
+	}
+	for _, k := range p.UnlockedParts {
+		if _, ok := PartOf(k); ok {
+			set[k] = true
+		}
+	}
+	p.UnlockedParts = p.UnlockedParts[:0]
+	for _, part := range Parts {
+		if set[part.Kind] {
+			p.UnlockedParts = append(p.UnlockedParts, part.Kind)
+		}
+	}
 }
 
 const progressKey = "hm.progress"
@@ -217,10 +292,26 @@ func LoadProgress(h engine.Host) *Progress {
 			p.Labels = map[int]map[int]int{}
 		}
 	}
+	legacy := p.RulesVersion < RulesVersion
+	for id, lp := range p.Levels {
+		if legacy && lp.Objectives == 0 && lp.Stars > 0 {
+			lp.Objectives = LegacyObjectives(lp.Stars)
+		}
+		lp.Objectives = NormalizeObjectives(lp.Objectives)
+		if lp.Objectives > 0 {
+			lp.Stars = max(lp.Stars, StarCount(lp.Objectives))
+		}
+		p.Levels[id] = lp
+	}
+	if legacy {
+		p.RulesVersion = RulesVersion
+	}
+	p.normalizeUnlocked()
 	return p
 }
 
 func (p *Progress) Save(h engine.Host) {
+	p.RulesVersion = RulesVersion
 	b, _ := json.Marshal(p)
 	h.Save(progressKey, b)
 }
@@ -229,13 +320,22 @@ func (p *Progress) Unlocked(id int) bool {
 	return id == LevelDefs[0].ID || p.Levels[id-1].Stars >= 1
 }
 
-// Record keeps the best stars, time and score.
-func (p *Progress) Record(id, stars int, t float64, score int) {
+// RecordRun keeps the best objective bits, stars, time and score. Objective
+// bits are unioned across attempts, and the saved star count includes every
+// objective earned on any attempt.
+func (p *Progress) RecordRun(id, stars, objectives int, t float64, score int) {
 	cur := p.Levels[id]
-	if stars > cur.Stars {
+	bits := NormalizeObjectives(objectives)
+	if cur.Objectives == 0 && cur.Stars > 0 {
+		bits |= LegacyObjectives(cur.Stars)
+	}
+	if bits != 0 {
+		cur.Objectives = NormalizeObjectives(cur.Objectives | bits)
+		cur.Stars = max(cur.Stars, StarCount(cur.Objectives), stars)
+	} else if stars > cur.Stars {
 		cur.Stars = stars
 	}
-	if stars > 0 && (cur.Best == 0 || t < cur.Best) {
+	if cur.Stars > 0 && (cur.Best == 0 || t < cur.Best) {
 		cur.Best = t
 	}
 	if score > cur.Score {
@@ -256,8 +356,8 @@ func (d *Design) Span() int {
 	return hi - lo + 1
 }
 
-// RuleProblems is what breaks a level's lander rules: the bay width and the
-// parts it can carry and the motors its power can drive.
+// RuleProblems is what breaks a level's lander rules: the bay width, the
+// mission kit, the parts it can carry and the motors its power can drive.
 func RuleProblems(def LevelDef, d Design) []string {
 	var errs []string
 	if w := def.BayWidth(); w < GridW {
@@ -265,6 +365,20 @@ func RuleProblems(def LevelDef, d Design) []string {
 			if c.X >= w {
 				errs = append(errs, fmt.Sprintf("The lander bay is only %d columns wide", w))
 				break
+			}
+		}
+	}
+	if def.Kit != nil {
+		for _, p := range Parts {
+			n := countPart(d, p.Kind)
+			if n == 0 {
+				continue
+			}
+			limit := def.Kit[p.Kind]
+			if limit <= 0 {
+				errs = append(errs, fmt.Sprintf("%s is not in this lander kit", p.Name))
+			} else if n > limit {
+				errs = append(errs, fmt.Sprintf("Lander kit has %d %s; this rover has %d", limit, partNoun(p.Kind, limit), n))
 			}
 		}
 	}
@@ -277,6 +391,16 @@ func RuleProblems(def LevelDef, d Design) []string {
 	return errs
 }
 
+func countPart(d Design, k Kind) int {
+	n := 0
+	for _, c := range d.Cells {
+		if c.K == k {
+			n++
+		}
+	}
+	return n
+}
+
 func motorCount(d Design) int {
 	n := 0
 	for _, c := range d.Cells {
@@ -285,6 +409,22 @@ func motorCount(d Design) int {
 		}
 	}
 	return n
+}
+
+// KitLine is the mission's parts kit for the mission card, or "".
+func KitLine(def LevelDef) string {
+	if def.Kit == nil {
+		return ""
+	}
+	var p []string
+	for _, k := range def.KitParts() {
+		n := def.Kit[k]
+		p = append(p, fmt.Sprintf("%d %s", n, partNoun(k, n)))
+	}
+	if len(p) == 0 {
+		return ""
+	}
+	return "Kit: " + strings.Join(p, " · ")
 }
 
 // RuleLine is the level's lander rules for the build screen, or "".
@@ -299,16 +439,16 @@ func RuleLine(def LevelDef) string {
 	if w := def.BayWidth(); w < GridW {
 		p = append(p, fmt.Sprintf("bay %d columns wide", w))
 	}
-	if def.Gaps > 0 {
-		w := def.GapWidth
+	if len(def.Gaps) > 0 {
+		w := def.Gaps[0].Width
 		if w <= 0 {
 			w = 2.5
 		}
 		n := "crevasse"
-		if def.Gaps > 1 {
+		if len(def.Gaps) > 1 {
 			n = "crevasses"
 		}
-		p = append(p, fmt.Sprintf("%d %s %.1f m wide", def.Gaps, n, w))
+		p = append(p, fmt.Sprintf("%d %s %.1f m wide", len(def.Gaps), n, w))
 	}
 	if len(p) == 0 {
 		return ""

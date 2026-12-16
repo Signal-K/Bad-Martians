@@ -3,22 +3,79 @@
   "title": "Crater Country",
   "story": "Survey the old impact basin. Follow the ridges and keep the rover moving across the crater floors.",
   "level": {
+    "schema_version": 1,
+    "physics_version": 1,
     "id": 203,
     "name": "Crater Country",
     "blurb": "A rolling route through several shallow impact bowls.",
-    "biome": "crater",
-    "length": 150,
-    "seed": 1803,
-    "credits": 40,
-    "par": 42,
-    "hill": 0.55,
-    "traction": 1.0,
-    "mix": { "soil": 2, "bedrock": 2, "big_rock": 1 },
-    "features": [
-      { "type": "crater", "at": 0.20, "width": 16, "height": 1.7 },
-      { "type": "crater", "at": 0.40, "width": 17, "height": 1.8 },
-      { "type": "crater", "at": 0.61, "width": 16, "height": 1.6 },
-      { "type": "crater", "at": 0.81, "width": 15, "height": 1.6 }
-    ]
+    "theme": {
+      "biome": "crater"
+    },
+    "rules": {
+      "credits": 40,
+      "par": 42,
+      "parts_kit": {
+        "frame": 10,
+        "wheel": 5,
+        "motor": 4,
+        "grip_motor": 3,
+        "mast": 1
+      }
+    },
+    "world": {
+      "length": 150,
+      "generator": {
+        "seed": 1803,
+        "hill": 0.55,
+        "traction": 1.0,
+        "mix": {
+          "soil": 2,
+          "bedrock": 2,
+          "big_rock": 1
+        }
+      },
+      "features": [
+        {
+          "type": "crater",
+          "at": 0.2,
+          "width": 16,
+          "height": 1.7
+        },
+        {
+          "type": "crater",
+          "at": 0.4,
+          "width": 17,
+          "height": 1.8
+        },
+        {
+          "type": "crater",
+          "at": 0.61,
+          "width": 16,
+          "height": 1.6
+        },
+        {
+          "type": "crater",
+          "at": 0.81,
+          "width": 15,
+          "height": 1.6
+        }
+      ]
+    },
+    "markers": {
+      "samples": [
+        {
+          "at": 0.3,
+          "height": 1.0
+        },
+        {
+          "at": 0.55,
+          "height": 1.2
+        },
+        {
+          "at": 0.8,
+          "height": 1.0
+        }
+      ]
+    }
   }
 }

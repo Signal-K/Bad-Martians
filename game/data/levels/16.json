@@ -1,18 +1,51 @@
 {
+  "schema_version": 1,
+  "physics_version": 1,
   "id": 16,
   "name": "Knife Ridge",
   "blurb": "Steep sandy rock, and a bay four columns wide.",
-  "biome": "ridge",
-  "length": 120,
-  "seed": 536,
-  "credits": 34,
-  "par": 29,
-  "hill": 4.0,
-  "traction": 1.0,
-  "mix": {
-    "bedrock": 2,
-    "sand": 2,
-    "big_rock": 1
+  "theme": {
+    "biome": "ridge"
   },
-  "max_width": 4
+  "rules": {
+    "credits": 34,
+    "par": 29,
+    "parts_kit": {
+      "frame": 8,
+      "wheel": 4,
+      "motor": 4,
+      "grip_motor": 3,
+      "mast": 1
+    },
+    "max_width": 4
+  },
+  "world": {
+    "length": 120,
+    "generator": {
+      "seed": 536,
+      "hill": 4.0,
+      "traction": 1.0,
+      "mix": {
+        "bedrock": 2,
+        "sand": 2,
+        "big_rock": 1
+      }
+    }
+  },
+  "markers": {
+    "samples": [
+      {
+        "at": 0.3,
+        "height": 1.0
+      },
+      {
+        "at": 0.55,
+        "height": 1.2
+      },
+      {
+        "at": 0.8,
+        "height": 1.0
+      }
+    ]
+  }
 }

@@ -1,0 +1,59 @@
+{
+  "date": "2026-12-23",
+  "title": "Dust devil",
+  "story": "A dust devil crossed the track. The dunes beyond are soft and uneven.",
+  "reward": {
+    "credits": 4,
+    "free_retry": 1
+  },
+  "level": {
+    "schema_version": 1,
+    "physics_version": 1,
+    "id": 134,
+    "name": "Dust Devil",
+    "blurb": "Soft dunes and a tricky ridge.",
+    "theme": {
+      "biome": "dunes"
+    },
+    "rules": {
+      "credits": 34,
+      "par": 22,
+      "parts_kit": {
+        "frame": 10,
+        "wheel": 5,
+        "motor": 4,
+        "grip_motor": 3,
+        "mast": 1
+      }
+    },
+    "world": {
+      "length": 110,
+      "generator": {
+        "seed": 902,
+        "hill": 2.0,
+        "traction": 1.0,
+        "mix": {
+          "sand": 4,
+          "soil": 2,
+          "bedrock": 1
+        }
+      }
+    },
+    "markers": {
+      "samples": [
+        {
+          "at": 0.3,
+          "height": 1.0
+        },
+        {
+          "at": 0.55,
+          "height": 1.2
+        },
+        {
+          "at": 0.8,
+          "height": 1.0
+        }
+      ]
+    }
+  }
+}

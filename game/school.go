@@ -72,13 +72,17 @@ var Lessons = []Lesson{
 		Level:  schoolLevel(802, "Brace it", 22, 40),
 	},
 	{
-		Title:      "Reach high",
-		Teach:      "The middle sample floats high. Raise the mast to reach it.",
-		Pass:       "A taller rover reaches the high samples.",
-		Fail:       "Collect all three samples. Stand the mast on a frame.",
-		Broken:     StarterDesign(),
-		Fixed:      design(Cell{0, 0, KWheel}, Cell{1, 0, KFrame}, Cell{2, 0, KFrame}, Cell{3, 0, KMotor}, Cell{1, 1, KFrame}, Cell{2, 1, KFrame}, Cell{2, 2, KMast}),
-		Level:      schoolLevel(803, "Reach high", 14, 40),
+		Title:  "Reach high",
+		Teach:  "The middle sample floats high. Stack frames to reach it.",
+		Pass:   "A taller body reaches the high sample.",
+		Fail:   "Collect all three samples. Put a frame under the mast and raise it.",
+		Broken: StarterDesign(),
+		Fixed:  design(Cell{0, 0, KWheel}, Cell{1, 0, KFrame}, Cell{2, 0, KFrame}, Cell{3, 0, KMotor}, Cell{1, 1, KFrame}, Cell{2, 1, KFrame}, Cell{2, 2, KFrame}, Cell{2, 3, KMast}),
+		Level: func() LevelDef {
+			l := schoolLevel(803, "Reach high", 14, 40)
+			l.SamplePoints = []SamplePoint{{0.3, 1.0}, {0.55, 3.2}, {0.8, 1.0}}
+			return l
+		}(),
 		AllSamples: true,
 	},
 }

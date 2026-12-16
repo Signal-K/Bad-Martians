@@ -50,9 +50,13 @@ produce for that, the design must be legal and cost what it says, and a player i
 limited to 20 runs a minute. The sim is bit-identical on every platform, so a
 browser's drive replays exactly on the server (`make test-wasm` checks it).
 The standalone server registers it; the shared Star Sailors backend must call
-`runcheck.Register(app)` and run this repo's migrations (4 adds `hm_runs.inputs`),
-or production keeps accepting any score. Deploy the game build first: a
-cached older client sends wins without inputs, which the server refuses.
+`runcheck.Register(app)` and run this repo's migrations (4 adds `hm_runs.inputs`;
+5 adds `hm_runs.objectives` and `hm_runs.rules_version`), or production keeps
+accepting any score. Deploy the game build first: a cached older client sends
+wins without inputs or the current rules version, which the server refuses.
+
+The three stars are independent: one for finishing, one for collecting every
+sample (and landing required stunts), and one for finishing under par time.
 
 ## Layout
 

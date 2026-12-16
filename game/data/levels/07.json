@@ -1,18 +1,51 @@
 {
+  "schema_version": 1,
+  "physics_version": 1,
   "id": 7,
   "name": "Low Power",
   "blurb": "The batteries can drive one motor wheel. Let the others roll.",
-  "biome": "plains",
-  "length": 100,
-  "seed": 237,
-  "credits": 28,
-  "par": 23,
-  "hill": 1.5,
-  "traction": 1.0,
-  "mix": {
-    "soil": 3,
-    "bedrock": 3,
-    "sand": 1
+  "theme": {
+    "biome": "plains"
   },
-  "max_motors": 1
+  "rules": {
+    "credits": 28,
+    "par": 23,
+    "parts_kit": {
+      "frame": 8,
+      "wheel": 4,
+      "motor": 1,
+      "grip_motor": 1,
+      "mast": 1
+    },
+    "max_motors": 1
+  },
+  "world": {
+    "length": 100,
+    "generator": {
+      "seed": 237,
+      "hill": 1.5,
+      "traction": 1.0,
+      "mix": {
+        "soil": 3,
+        "bedrock": 3,
+        "sand": 1
+      }
+    }
+  },
+  "markers": {
+    "samples": [
+      {
+        "at": 0.3,
+        "height": 1.0
+      },
+      {
+        "at": 0.55,
+        "height": 1.2
+      },
+      {
+        "at": 0.8,
+        "height": 1.0
+      }
+    ]
+  }
 }

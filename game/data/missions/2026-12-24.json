@@ -1,0 +1,58 @@
+{
+  "date": "2026-12-24",
+  "title": "Frozen track",
+  "story": "The track froze overnight. Bring a rover that can hold the ice.",
+  "reward": {
+    "credits": 4,
+    "free_retry": 1
+  },
+  "level": {
+    "schema_version": 1,
+    "physics_version": 1,
+    "id": 135,
+    "name": "Frozen Track",
+    "blurb": "Low grip all the way. Watch the wheels.",
+    "theme": {
+      "biome": "ice"
+    },
+    "rules": {
+      "credits": 32,
+      "par": 22,
+      "parts_kit": {
+        "frame": 10,
+        "wheel": 5,
+        "motor": 4,
+        "grip_motor": 3,
+        "mast": 1
+      }
+    },
+    "world": {
+      "length": 115,
+      "generator": {
+        "seed": 903,
+        "hill": 1.6,
+        "traction": 0.6,
+        "mix": {
+          "soil": 2,
+          "bedrock": 3
+        }
+      }
+    },
+    "markers": {
+      "samples": [
+        {
+          "at": 0.3,
+          "height": 1.0
+        },
+        {
+          "at": 0.55,
+          "height": 1.2
+        },
+        {
+          "at": 0.8,
+          "height": 1.0
+        }
+      ]
+    }
+  }
+}

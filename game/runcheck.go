@@ -8,15 +8,17 @@ import (
 
 // RunClaim is what a client says about one finished attempt (the hm_runs record).
 type RunClaim struct {
-	Level   int
-	Won     bool
-	Stars   int
-	Samples int
-	Score   int
-	Cost    int
-	Time    float64
-	Design  json.RawMessage // [{x, y, k}, ...]
-	Inputs  string          // recorded stick inputs (InputRecorder.Encode); required to claim a win
+	Level        int
+	Won          bool
+	Stars        int
+	Objectives   int // StarFinish, StarGoal, StarPar bits
+	RulesVersion int
+	Samples      int
+	Score        int
+	Cost         int
+	Time         float64
+	Design       json.RawMessage // [{x, y, k}, ...]
+	Inputs       string          // recorded stick inputs (InputRecorder.Encode); required to claim a win
 }
 
 // CheckRun is the server-side sanity check for a submitted run (MAR-62). It
@@ -33,14 +35,23 @@ func CheckRun(c RunClaim) string {
 	if l == nil {
 		return fmt.Sprintf("unknown level %d", c.Level)
 	}
+	if c.RulesVersion != RulesVersion {
+		return fmt.Sprintf("rules version %d, this server needs %d", c.RulesVersion, RulesVersion)
+	}
 	if c.Stars < 0 || c.Stars > 3 {
 		return "stars out of range"
+	}
+	if c.Objectives != NormalizeObjectives(c.Objectives) {
+		return "objectives out of range"
+	}
+	if StarCount(c.Objectives) != c.Stars {
+		return fmt.Sprintf("%d stars do not match objectives %d", c.Stars, c.Objectives)
 	}
 	if c.Samples < 0 || c.Samples > len(l.Samples) {
 		return fmt.Sprintf("%d samples, level has %d", c.Samples, len(l.Samples))
 	}
 	if !c.Won {
-		if c.Score != 0 || c.Stars != 0 {
+		if c.Score != 0 || c.Stars != 0 || c.Objectives != 0 {
 			return "a lost run scores nothing"
 		}
 	} else {
@@ -72,8 +83,8 @@ func CheckRun(c RunClaim) string {
 	if d.Cost() != c.Cost {
 		return fmt.Sprintf("design costs %d, claimed %d", d.Cost(), c.Cost)
 	}
-	if l.MaxParts > 0 && len(d.Cells) > l.MaxParts {
-		return fmt.Sprintf("%d parts, lander carries %d", len(d.Cells), l.MaxParts)
+	if probs := RuleProblems(l.LevelDef, d); len(probs) > 0 {
+		return "illegal design: " + probs[0]
 	}
 	if c.Won {
 		run, err := Replay(l, d, c.Inputs)
@@ -85,6 +96,8 @@ func CheckRun(c RunClaim) string {
 			return "the recorded drive does not reach the finish"
 		case run.SamplesGot() != c.Samples:
 			return fmt.Sprintf("the recorded drive collects %d samples, claimed %d", run.SamplesGot(), c.Samples)
+		case run.Objectives() != c.Objectives:
+			return fmt.Sprintf("the recorded drive earns objectives %d, claimed %d", run.Objectives(), c.Objectives)
 		case run.Stars() != c.Stars:
 			return fmt.Sprintf("the recorded drive earns %d stars, claimed %d", run.Stars(), c.Stars)
 		case math.Abs(run.Time-c.Time) > 0.051: // sent rounded to 0.1 s

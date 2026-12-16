@@ -84,7 +84,10 @@ func TestDailyCalendarDistinguishesMissionStatesAndOpensScheduledMission(t *test
 
 func TestDailyCalendarMarksUnscheduledAndFutureDates(t *testing.T) {
 	h := openDailyCalendar(t)
-	h.click(dailyDayPoint(22).X, dailyDayPoint(22).Y)
+	// January 2027 has no missions yet. January 2 is a Saturday, in the
+	// sixth column of the Monday-first calendar.
+	h.clickButton("›")
+	h.click(28+5*82+39, 164+24)
 	h.frames(1, engine.Input{})
 	if text := sceneText(h); !strings.Contains(text, "No mission scheduled") || !strings.Contains(text, "No dot = no mission") {
 		t.Fatalf("unscheduled date is unclear: %s", text)
@@ -92,6 +95,8 @@ func TestDailyCalendarMarksUnscheduledAndFutureDates(t *testing.T) {
 	if !h.button("Play mission").Disabled {
 		t.Fatal("unscheduled date should not open a mission")
 	}
+	h.g.Load(SceneDaily, nil)
+	h.frames(2, engine.Input{})
 	h.click(dailyDayPoint(10).X, dailyDayPoint(10).Y)
 	h.frames(1, engine.Input{})
 	if text := sceneText(h); !strings.Contains(text, "Scheduled") || h.button("Play mission").Disabled == false {
@@ -161,7 +166,7 @@ func TestDailyMissionBoundaryRotationAndReloadStability(t *testing.T) {
 	if !ok || authored.Title != "Rescue" {
 		t.Fatalf("Dec 11 must resolve to its authored mission: %+v %v", authored, ok)
 	}
-	if _, ok := DailyMissionFor("2026-12-22"); ok {
+	if _, ok := DailyMissionFor("2027-01-01"); ok {
 		t.Fatal("a post-boundary date without an authored file must remain unscheduled")
 	}
 	first, _ := DailyMissionFor("2026-12-01")

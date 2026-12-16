@@ -39,7 +39,7 @@ func TestFirstOpenSkipsToBuild(t *testing.T) {
 func TestFirstOpenEndsOnFirstWin(t *testing.T) {
 	h := engine.NewMemHost()
 	p := LoadProgress(h)
-	p.Record(LevelDefs[0].ID, 1, 30, 100)
+	p.RecordRun(LevelDefs[0].ID, 1, LegacyObjectives(1), 30, 100)
 	p.Save(h)
 	if FirstOpen(h) {
 		t.Fatal("a player with a win is not on a first open")

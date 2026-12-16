@@ -7,19 +7,52 @@
     "free_retry": 1
   },
   "level": {
+    "schema_version": 1,
+    "physics_version": 1,
     "id": 107,
     "name": "Drift Watch",
     "blurb": "Soft sand most of the way. Bring motors.",
-    "biome": "dunes",
-    "length": 100,
-    "seed": 816,
-    "credits": 30,
-    "par": 22,
-    "hill": 1.6,
-    "traction": 1.0,
-    "mix": {
-      "sand": 4,
-      "soil": 2
+    "theme": {
+      "biome": "dunes"
+    },
+    "rules": {
+      "credits": 30,
+      "par": 22,
+      "parts_kit": {
+        "frame": 10,
+        "wheel": 5,
+        "motor": 4,
+        "grip_motor": 3,
+        "mast": 1
+      }
+    },
+    "world": {
+      "length": 100,
+      "generator": {
+        "seed": 816,
+        "hill": 1.6,
+        "traction": 1.0,
+        "mix": {
+          "sand": 4,
+          "soil": 2
+        }
+      }
+    },
+    "markers": {
+      "samples": [
+        {
+          "at": 0.3,
+          "height": 1.0
+        },
+        {
+          "at": 0.55,
+          "height": 1.2
+        },
+        {
+          "at": 0.8,
+          "height": 1.0
+        }
+      ]
     }
   }
 }

@@ -7,20 +7,53 @@
     "free_retry": 1
   },
   "level": {
+    "schema_version": 1,
+    "physics_version": 1,
     "id": 109,
     "name": "Groove Run",
     "blurb": "Phobos: low pull. Every bump is a long hop.",
-    "biome": "crater",
-    "body": "phobos",
-    "length": 110,
-    "seed": 818,
-    "credits": 30,
-    "par": 24,
-    "hill": 2.0,
-    "traction": 1.0,
-    "mix": {
-      "bedrock": 3,
-      "soil": 2
+    "theme": {
+      "body": "phobos",
+      "biome": "crater"
+    },
+    "rules": {
+      "credits": 30,
+      "par": 24,
+      "parts_kit": {
+        "frame": 10,
+        "wheel": 5,
+        "motor": 4,
+        "grip_motor": 3,
+        "mast": 1
+      }
+    },
+    "world": {
+      "length": 110,
+      "generator": {
+        "seed": 818,
+        "hill": 2.0,
+        "traction": 1.0,
+        "mix": {
+          "bedrock": 3,
+          "soil": 2
+        }
+      }
+    },
+    "markers": {
+      "samples": [
+        {
+          "at": 0.3,
+          "height": 1.0
+        },
+        {
+          "at": 0.55,
+          "height": 1.2
+        },
+        {
+          "at": 0.8,
+          "height": 1.0
+        }
+      ]
     }
   }
 }

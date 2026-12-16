@@ -2,6 +2,7 @@ package game
 
 import (
 	"math"
+	"math/bits"
 
 	"github.com/signal-k/haphazard-martians/engine"
 	"github.com/signal-k/haphazard-martians/physics"
@@ -262,24 +263,12 @@ func (r *Run) Step(dt, throttle float64) {
 		r.scraping[i] = hit
 	}
 
-	for i, s := range r.Level.Samples {
-		if r.Got[i] {
-			continue
-		}
-		for _, b := range r.Rover.Bodies {
-			if b.Pos.Sub(s).Len() < sampleRadius+b.Radius {
-				r.Got[i] = true
-				break
-			}
-		}
-	}
+	r.collectSamples()
 
 	c := r.Rover.Center()
-	if m := r.Rover.Mast(); m != nil && m.Pos.X >= r.Level.GoalX {
-		if r.Level.StuntsRequired == 0 || r.Stunts.Count() >= r.Level.StuntsRequired {
-			r.Outcome = Won
-			return
-		}
+	if r.atFinish(c) {
+		r.Outcome = Won
+		return
 	}
 	if r.inCrevasse(c) || c.Y < r.Level.Terrain.HeightAt(c.X)-12 {
 		r.Outcome = Fell
@@ -312,19 +301,85 @@ func (r *Run) inCrevasse(c engine.Vec2) bool {
 // Damaged reports whether any part other than a wheel touched the ground.
 func (r *Run) Damaged() bool { return r.Scrapes > 0 }
 
-// Stars: 1 finish, 2 all samples, 3 under par time (needs all prior).
-func (r *Run) Stars() int {
+// collectSamples checks pickups against the rover's body parts. The mast is
+// the camera, not a hand: raising it must not sweep up samples or buy stars.
+func (r *Run) collectSamples() {
+	for i, s := range r.Level.Samples {
+		if r.Got[i] {
+			continue
+		}
+		for j, b := range r.Rover.Bodies {
+			if j < len(r.Rover.Cells) && r.Rover.Cells[j].K == KMast {
+				continue
+			}
+			if b.Pos.Sub(s).Len() < sampleRadius+b.Radius {
+				r.Got[i] = true
+				break
+			}
+		}
+	}
+}
+
+// atFinish reports whether the rover's body centre has crossed the finish
+// line and any required stunts are done. The mast is only the camera.
+func (r *Run) atFinish(centre engine.Vec2) bool {
+	if centre.X < r.Level.GoalX {
+		return false
+	}
+	return r.Level.StuntsRequired == 0 || r.Stunts.Count() >= r.Level.StuntsRequired
+}
+
+// Star objectives are independent: a fast run earns the par star even when it
+// misses a sample, and a clean run earns the goal star even when it is slow.
+const (
+	StarFinish = 1 << iota // reach the finish
+	StarGoal               // collect every sample and land required stunts
+	StarPar                // finish at or under par time
+)
+
+// GoalComplete reports whether the mission's own goal is met, separate from
+// the finish and par objectives.
+func (r *Run) GoalComplete() bool {
+	if r.SamplesGot() != len(r.Got) {
+		return false
+	}
+	return r.Level.StuntsRequired == 0 || r.Stunts.Count() >= r.Level.StuntsRequired
+}
+
+// Objectives returns the bit mask of independent star objectives earned.
+func (r *Run) Objectives() int {
 	if r.Outcome != Won {
 		return 0
 	}
-	s := 1
-	if r.SamplesGot() == len(r.Got) {
-		s++
-		if r.Time <= r.Level.Par {
-			s++
-		}
+	bits := StarFinish
+	if r.GoalComplete() {
+		bits |= StarGoal
 	}
-	return s
+	if r.Time <= r.Level.Par {
+		bits |= StarPar
+	}
+	return bits
+}
+
+// LegacyObjectives maps a saved star count from the old coupled rules onto
+// the independent objective bits, without granting any new objective.
+func LegacyObjectives(stars int) int {
+	bits := 0
+	if stars >= 1 {
+		bits |= StarFinish
+	}
+	if stars >= 2 {
+		bits |= StarGoal
+	}
+	if stars >= 3 {
+		bits |= StarPar
+	}
+	return bits
+}
+
+// Stars is how many of the independent star objectives the run earned.
+func (r *Run) Stars() int {
+	return bits.OnesCount(uint(r.Objectives()))
 }
 
 func (r *Run) Progress() float64 {

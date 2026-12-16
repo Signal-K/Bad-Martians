@@ -155,28 +155,66 @@ scoring should move server-side before the data is trusted.
 
 ## Levels and missions as data
 
-Levels are JSON files in `game/data/levels/` and daily missions are JSON files in
-`game/data/missions/`. Both are embedded in the binary and validated at startup;
-a bad file fails `go test` with the file name and the reason, and unknown fields
-are errors so typos are caught.
+Levels are JSON files in `game/data/levels/`, daily missions in
+`game/data/missions/`, and the reusable rotation in `game/data/daily_rotation/`.
+All use one versioned level document (`game/leveldoc.go`) with
+`schema_version`, `physics_version`, `id`, `name`, `blurb`, `theme`, `rules`,
+`world` and `markers` sections. `ParseLevel` and `MarshalLevel` are the single
+parser and canonical writer; unknown fields are errors, startup validation runs
+inside `go test`, and the editor, import/export and development tool share the
+same code. `ValidateLevel` is the shared validator: it catches impossible ramps,
+overlapping or out-of-bounds gaps, out-of-bounds features and samples, missing
+objective markers, invalid mixes and unusable parts kits. `LevelHash` hashes the
+gameplay fields (not id, name or blurb) so a cosmetic rename keeps runs valid.
 
-A level declares `biome`, `length`, `seed`, `credits` (parts budget), `par`,
-`hill`, `traction` (multiplies every terrain class's friction) and a `mix` of
-AI4Mars classes. `Obstacle()` and `Difficulty()` give the visible obstacle load
-and a weighted difficulty from those fields. Campaign ids run 1..n without gaps.
-
-Optional lander rules make a level ask for a particular kind of rover:
-`gaps` and `gap_width` cut crevasses across the course (a short rover drops in
-and is lost), `max_width` closes the bay beyond that many columns, `max_parts`
-caps the part count and `max_motors` the motor wheels. The build screen shows
-them and the tray stops at the caps. `TestNoSingleDesignClearsEveryLevel`
-drives a library of rovers over every level and fails if any one of them wins
-more than half the campaign.
+The `world.generator` holds the seed, hill, traction and AI4Mars class mix.
+`Obstacle()` and `Difficulty()` give the visible obstacle load and a weighted
+difficulty from those fields. Campaign ids run 1..n without gaps. Optional lander
+rules live in `rules`: `parts_kit` is the offered part counts, and
+`max_width`, `max_parts`, `max_motors` and `stunts_required` cap the rover.
+Crevasses are authored spans in `world.gaps` (each with `at` and `width`);
+ramps, terrain features and sample markers are authored lists in `world` and
+`markers`. The build screen shows the rules and the tray stops at the caps.
+`TestNoSingleDesignClearsEveryLevel` drives a library of rovers over every
+level and fails if any one of them wins more than half the campaign.
 
 A mission wraps a level (id 100 or more) with a `date`, `title`, `story` and a
 `reward` (`credits`, `free_retry`). `MissionFor("YYYY-MM-DD")` returns the day's
 mission. A test requires the reference rover to beat every shipped mission, so a
 hand-authored mission that is impossible fails before it ships.
+
+To write an edited level back into the repository, export its JSON from the
+level editor and run:
+
+```text
+go run ./cmd/leveltool -in exported-level.json
+go run ./cmd/leveltool -in exported-level.json -update-golden
+```
+
+`leveltool` validates the document with the shared parser, writes canonical JSON
+to `game/data/levels/NN.json`, optionally refreshes the terrain golden hashes in
+`game/run_test.go`, and runs the balance and golden tests.
+
+## The level editor
+
+The level editor (`game/scene_level_editor.go`, `SceneLevelEditor`) is a
+dedicated sandbox scene on `LayoutEditor` with a clean world viewport, a palette
+and scrollable hierarchy on the left, and a scrollable property inspector on the
+right. It edits the same versioned level document and supports:
+
+- palette adds for ramps, gaps, dunes, craters, banks, quicksand and samples;
+- click selection, multi-select, drag with 1 m snap, pan, zoom and grid/marker
+  layers;
+- copy/paste/delete, undo/redo, typed and cyclic inspector fields;
+- save/open visible drafts (autosave after valid edits), export and import the
+  canonical level JSON;
+- a validation panel that calls `ValidateLevel`;
+- Playtest with a legal rover built from the level's kit, and an instant reset
+  that returns to the editor. Playtest runs do not save progress or emit a
+  leaderboard run.
+
+Level tool buttons follow the same layout regions and minimum touch size as the
+rest of the game.
 
 ## The in-game editor
 

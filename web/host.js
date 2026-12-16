@@ -29,7 +29,7 @@
   }
 
   const toRecord = (ev, p) => {
-    if (ev === 'run') return ['hm_runs', { level: p.level, won: p.won, stars: p.stars, time: p.time, samples: p.samples, score: p.score, cost: p.cost, design: p.design, inputs: p.inputs || '' }];
+    if (ev === 'run') return ['hm_runs', { level: p.level, won: p.won, stars: p.stars, objectives: p.objectives || 0, rules_version: p.rules_version || 0, time: p.time, samples: p.samples, score: p.score, cost: p.cost, design: p.design, inputs: p.inputs || '' }];
     if (ev === 'label') return ['hm_labels', { level: p.level, segment: p.segment, x0: p.x0, x1: p.x1, class: p.class, gold: p.gold, correct: p.correct }];
     return null;
   };
@@ -69,17 +69,31 @@
   const readState = (id) => { try { return JSON.parse(LS.get(stateKey(id)) || '{}'); } catch { return {}; } };
   const writeState = (id, state) => LS.set(stateKey(id), JSON.stringify(state));
   const parseProgress = (v) => { try { return JSON.parse(v || '{}') || {}; } catch { return {}; } };
+  // Three independent star objectives: Finish=1, Goal=2, Par=4.
+  const legacyBits = (stars) => stars >= 3 ? 7 : stars >= 2 ? 3 : stars >= 1 ? 1 : 0;
+  const bitCount = (bits) => ((bits & 1) ? 1 : 0) + ((bits & 2) ? 1 : 0) + ((bits & 4) ? 1 : 0);
+  const levelBits = (level) => {
+    const bits = Number(level && level.objectives) || 0;
+    return bits > 0 ? (bits & 7) : legacyBits(Number(level && level.stars) || 0);
+  };
   function mergeProgress(a, b) {
-    const out = { ...a, ...b, levels: { ...(a.levels || {}) }, labels: { ...(a.labels || {}) } };
-    for (const [id, level] of Object.entries(b.levels || {})) {
-      const prev = out.levels[id] || {};
+    const out = { ...a, ...b, levels: {}, labels: { ...(a.labels || {}) } };
+    out.rules_version = Math.max(Number(a.rules_version) || 0, Number(b.rules_version) || 0);
+    // Merge every level from both sides. Legacy star-only levels gain their
+    // equivalent objective bits, so objectives stay consistent at rules 2.
+    const ids = new Set([...Object.keys(a.levels || {}), ...Object.keys(b.levels || {})]);
+    for (const id of ids) {
+      const prev = (a.levels || {})[id] || {};
+      const level = (b.levels || {})[id] || {};
       const times = [prev.best, level.best].filter(n => typeof n === 'number' && n > 0);
-      out.levels[id] = { ...prev, ...level, stars: Math.max(prev.stars || 0, level.stars || 0), score: Math.max(prev.score || 0, level.score || 0), best: times.length ? Math.min(...times) : 0 };
+      const bits = levelBits(prev) | levelBits(level);
+      out.levels[id] = { ...prev, ...level, objectives: bits, stars: Math.max(prev.stars || 0, level.stars || 0, bitCount(bits)), score: Math.max(prev.score || 0, level.score || 0), best: times.length ? Math.min(...times) : 0 };
     }
     for (const [id, labels] of Object.entries(b.labels || {})) out.labels[id] = { ...(out.labels[id] || {}), ...labels };
     out.best_expedition = Math.max(a.best_expedition || 0, b.best_expedition || 0);
     out.launched = Math.max(a.launched || 0, b.launched || 0);
     out.claimed_missions = { ...(a.claimed_missions || {}), ...(b.claimed_missions || {}) };
+    out.unlocked_parts = Array.from(new Set([...(a.unlocked_parts || []), ...(b.unlocked_parts || [])]));
     return out;
   }
   function mergeStates(states) {
@@ -158,7 +172,7 @@
       // Restore those records as well, retaining all newer save fields.
       const queryUser = id.replace(/["\\]/g, '');
       const recovered = await window.HMProgressSync.hydrateProgress(async (page, perPage) => {
-        const query = new URLSearchParams({filter: `user = "${queryUser}"`, page: String(page), perPage: String(perPage), fields: 'level,won,stars,time,score'});
+        const query = new URLSearchParams({filter: `user = "${queryUser}"`, page: String(page), perPage: String(perPage), fields: 'level,won,stars,objectives,rules_version,time,score'});
         return pb('/api/collections/hm_runs/records?' + query);
       }, local['hm.progress']?.value);
       if (!auth || auth.token !== token || owner !== id) return;
@@ -552,6 +566,45 @@
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
 
+  // Download a text file produced by the game (the level editor's Export).
+  function downloadText(name, body) {
+    const url = URL.createObjectURL(new Blob([body], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  // askImport shows a text area for a level editor JSON document. The same
+  // haphazard.text path delivers it to the game as Replace.
+  function askImport(p) {
+    let d = document.getElementById('importdlg');
+    if (!d) {
+      d = document.createElement('dialog');
+      d.id = 'importdlg';
+      d.innerHTML = '<form id="importform"><h2>Import level JSON</h2>' +
+        '<textarea id="importin" spellcheck="false" style="width:100%;min-height:220px;font:12px/1.4 monospace"></textarea>' +
+        '<div class="row"><button type="button" id="importno">Cancel</button>' +
+        '<button type="submit" class="primary">Import</button></div></form>';
+      document.body.appendChild(d);
+      for (const t of ['keydown', 'keyup', 'keypress']) d.addEventListener(t, (e) => e.stopPropagation());
+      const cancel = () => {
+        d.close();
+        if (window.haphazard.text) window.haphazard.text('');
+      };
+      d.querySelector('#importno').addEventListener('click', cancel);
+      d.addEventListener('cancel', (e) => { e.preventDefault(); cancel(); });
+      d.querySelector('#importform').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const v = d.querySelector('#importin').value;
+        d.close();
+        if (window.haphazard.text) window.haphazard.text(v);
+      });
+    }
+    d.querySelector('#importin').value = p.value || '';
+    d.showModal();
+    d.querySelector('#importin').focus();
+  }
+
   // askText shows a real text box over the game, because a phone only opens its
   // keyboard for one. window.prompt is avoided: embedded pages often block it.
   function askText(p) {
@@ -566,7 +619,12 @@
       document.body.appendChild(d);
       // keys typed here belong to the box, not to the game underneath
       for (const t of ['keydown', 'keyup', 'keypress']) d.addEventListener(t, (e) => e.stopPropagation());
-      d.querySelector('#askno').addEventListener('click', () => d.close());
+      const cancel = () => {
+        d.close();
+        if (window.haphazard.text) window.haphazard.text(d.dataset.orig || '');
+      };
+      d.querySelector('#askno').addEventListener('click', cancel);
+      d.addEventListener('cancel', (e) => { e.preventDefault(); cancel(); });
       d.querySelector('#askform').addEventListener('submit', (e) => {
         e.preventDefault();
         const v = d.querySelector('#askin').value;
@@ -577,6 +635,7 @@
     const input = d.querySelector('#askin');
     d.querySelector('#asktitle').textContent = p.title || 'Name';
     input.maxLength = p.max || 40;
+    d.dataset.orig = p.value || '';
     input.value = p.value || '';
     d.showModal();
     input.focus();
@@ -626,7 +685,7 @@
   }
   // The run event already says how a drive ended; analytics gets a lean copy
   // without the design grid.
-  const runProps = (p) => ({ level: p.level, won: p.won, outcome: p.outcome, stars: p.stars, time: p.time, samples: p.samples,
+  const runProps = (p) => ({ level: p.level, won: p.won, outcome: p.outcome, stars: p.stars, objectives: p.objectives, rules_version: p.rules_version, time: p.time, samples: p.samples,
     score: p.score, cost: p.cost, cells: (p.design || []).length, damaged: p.damaged, distance: p.distance, progress: p.progress,
     body: p.body, par: p.par, lesson: p.lesson, expedition: p.expedition });
 
@@ -645,6 +704,8 @@
       if (ev === 'account_sync') { syncProgress(); return; }
       if (ev === 'account_toggle') { if (auth) signOut(); else startSignIn(); return; }
       if (ev === 'prompt') { setTimeout(() => askText(p), 0); return; } // a text field in the game
+      if (ev === 'export_level') { downloadText(p.filename || 'level.json', p.body || ''); return; }
+      if (ev === 'import_level') { setTimeout(() => askImport(p), 0); return; }
       if (DEMO) return; // nothing to send to: progress is already saved locally
       if (ev === 'review') { queueReview(p); return; }
       const rec = toRecord(ev, p);
