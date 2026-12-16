@@ -16,6 +16,8 @@ type Input struct {
 
 	// Editor commands, sent by the host as one-frame edges.
 	ToggleEdit, Pause, Step, Delete bool
+	Cancel                          bool    // Escape closes the current sheet or popover
+	Wheel                           float64 // vertical wheel scroll, positive down
 
 	// Text entry, sent by the host. Typed holds the characters typed this
 	// frame; Backspace and Enter are one-frame edges. Replace, when Replacing

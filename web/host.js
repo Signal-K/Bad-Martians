@@ -581,8 +581,11 @@
     if (!d) {
       d = document.createElement('dialog');
       d.id = 'importdlg';
-      d.innerHTML = '<form id="importform"><h2>Import level JSON</h2>' +
-        '<textarea id="importin" spellcheck="false" style="width:100%;min-height:220px;font:12px/1.4 monospace"></textarea>' +
+      d.className = 'editor-dialog';
+      d.setAttribute('aria-labelledby', 'importtitle');
+      d.innerHTML = '<form id="importform"><h2 id="importtitle">Import level JSON</h2>' +
+        '<p>Paste a level JSON file. This replaces the current draft.</p>' +
+        '<textarea id="importin" aria-label="Level JSON" spellcheck="false" placeholder="Paste level JSON here"></textarea>' +
         '<div class="row"><button type="button" id="importno">Cancel</button>' +
         '<button type="submit" class="primary">Import</button></div></form>';
       document.body.appendChild(d);
@@ -609,11 +612,14 @@
   // keyboard for one. window.prompt is avoided: embedded pages often block it.
   function askText(p) {
     let d = document.getElementById('askdlg');
+    const cls = p.theme === 'editor' ? 'editor-dialog' : '';
     if (!d) {
       d = document.createElement('dialog');
       d.id = 'askdlg';
+      d.className = cls;
+      d.setAttribute('aria-labelledby', 'asktitle');
       d.innerHTML = '<form id="askform"><h2 id="asktitle"></h2>' +
-        '<input id="askin" type="text" autocomplete="off" autocapitalize="words" enterkeyhint="done">' +
+        '<input id="askin" type="text" autocomplete="off" autocapitalize="words" enterkeyhint="done" aria-labelledby="asktitle">' +
         '<div class="row"><button type="button" id="askno">Cancel</button>' +
         '<button type="submit" class="primary">OK</button></div></form>';
       document.body.appendChild(d);
@@ -633,6 +639,7 @@
       });
     }
     const input = d.querySelector('#askin');
+    d.className = cls;
     d.querySelector('#asktitle').textContent = p.title || 'Name';
     input.maxLength = p.max || 40;
     d.dataset.orig = p.value || '';

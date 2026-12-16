@@ -461,6 +461,12 @@ func TestEditorImportAndDraftPlaytestDoesNotCount(t *testing.T) {
 		t.Fatalf("import error not shown:\n%s", text)
 	}
 	h.clickButton("Close validate")
+	// A later manual Validate must not bring the stale import error back.
+	h.clickButton("Validate")
+	if text := sceneDrawText(h); strings.Contains(text, "Import:") || strings.Contains(text, "schema_version") {
+		t.Fatalf("stale import error reappeared:\n%s", text)
+	}
+	h.clickButton("Close validate")
 
 	// Cancelling the import dialog leaves the editor ready for normal edits.
 	editorFile(h, "Import")
@@ -481,7 +487,7 @@ func TestEditorImportAndDraftPlaytestDoesNotCount(t *testing.T) {
 	ses := NewSession(lvl)
 	ses.Design = StarterDesign()
 	ses.Name = "Editor playtest"
-	ses.Editor = &editorArg{Def: def}
+	ses.Editor = &editorArg{Def: def, KeepState: true, ShowGrid: false, ShowMarkers: true, Snap: true, Undo: []LevelDef{cloneDef(def)}}
 	before := len(h.h.Events)
 	h.g.Load(SceneResult, &ResultArg{
 		Session: ses, Outcome: Won, Objectives: StarFinish | StarGoal | StarPar,
@@ -505,6 +511,9 @@ func TestEditorImportAndDraftPlaytestDoesNotCount(t *testing.T) {
 	h.frames(2, engine.Input{})
 	if h.g.Scene().Name != SceneLevelEditor {
 		t.Fatalf("Back to editor scene = %s", h.g.Scene().Name)
+	}
+	if h.button("Grid").Primary || h.button("Undo").Disabled {
+		t.Fatal("Back to editor should keep grid off and undo history")
 	}
 }
 
@@ -545,6 +554,107 @@ func TestEditorFileCloseAndViewPopover(t *testing.T) {
 	h.clickButton("Level")
 	if !h.button("Level").Primary || h.button("Prop name").Hidden {
 		t.Fatal("clicking Level should highlight the row and show level properties")
+	}
+}
+
+func TestEditorSheetsKeyboardAndWheel(t *testing.T) {
+	h := openEditor(t)
+	h.clickButton("File")
+	h.frames(1, engine.Input{Cancel: true})
+	h.frames(1, engine.Input{})
+	if !h.button("Close file").Hidden || h.button("Save").Hidden {
+		t.Fatal("Escape should close the File sheet")
+	}
+	h.clickButton("View")
+	h.frames(1, engine.Input{Cancel: true})
+	h.frames(1, engine.Input{})
+	if !h.button("Grid").Hidden {
+		t.Fatal("Escape should close the View popover")
+	}
+
+	editorFile(h, "Open")
+	h.frames(1, engine.Input{DownKey: true})
+	h.frames(1, engine.Input{})
+	if text := sceneDrawText(h); !strings.Contains(text, "rows 2-8") {
+		t.Fatalf("Down arrow should scroll the Open list one row:\n%s", text)
+	}
+	h.clickButton("Open down")
+	if text := sceneDrawText(h); !strings.Contains(text, "rows 9-15") {
+		t.Fatalf("Open down should scroll a full page:\n%s", text)
+	}
+	h.clickButton("Open up")
+	h.frames(1, engine.Input{Wheel: 120})
+	h.frames(1, engine.Input{})
+	if text := sceneDrawText(h); !strings.Contains(text, "rows 4-10") {
+		t.Fatalf("wheel should scroll the Open list:\n%s", text)
+	}
+	h.frames(1, engine.Input{Cancel: true})
+	h.frames(1, engine.Input{})
+	if !h.button("Close open").Hidden || h.button("Save").Hidden {
+		t.Fatal("Escape should close the Open sheet")
+	}
+}
+
+func TestEditorPlaytestKeepsEditingState(t *testing.T) {
+	h := openEditor(t)
+	h.clickButton("+ Dune")
+	h.clickButton("View")
+	h.clickButton("Grid")
+	h.clickButton("View")
+	if !h.button("Dune 1 (40 m)").Primary || h.button("Grid").Primary {
+		t.Fatal("setup: dune should be selected and grid off")
+	}
+	h.clickButton("Playtest")
+	h.frames(2, engine.Input{})
+	if h.g.Scene().Name != SceneRun {
+		t.Fatalf("Playtest scene = %s", h.g.Scene().Name)
+	}
+	h.clickButton("Abort")
+	h.frames(2, engine.Input{})
+	if h.g.Scene().Name != SceneLevelEditor {
+		t.Fatalf("Abort scene = %s", h.g.Scene().Name)
+	}
+	if h.button("Grid").Primary {
+		t.Fatal("grid off should survive a playtest")
+	}
+	if !h.button("Dune 1 (40 m)").Primary || h.button("Undo").Disabled {
+		t.Fatal("selection and undo history should survive a playtest")
+	}
+	h.clickButton("Undo")
+	if d := editorDraft(t, h, 1); len(d.Features) != 0 {
+		t.Fatalf("undo after playtest left features: %+v", d.Features)
+	}
+}
+
+func TestEditorMultiDragMovesDifferentKinds(t *testing.T) {
+	h := openEditor(t)
+	h.clickButton("+ Dune")
+	h.clickButton("+ Ramp")
+	h.clickButton("Multi")
+	h.clickButton("Dune 1 (40 m)")
+	d := editorDraft(t, h, 1)
+	if len(d.Ramps) != 1 || len(d.Features) != 1 {
+		t.Fatalf("setup: ramps=%d features=%d", len(d.Ramps), len(d.Features))
+	}
+	if text := sceneDrawText(h); !strings.Contains(text, "Dune 1 (+1 more)") {
+		t.Fatalf("inspector should show both selected kinds:\n%s", text)
+	}
+	beforeFoot := d.Ramps[0].Foot(d.Length)
+	lvl := BuildLevel(d)
+	f := d.Features[0]
+	marker := engine.V(d.Length*f.At, lvl.Terrain.HeightAt(d.Length*f.At)+f.Height+0.4)
+	p0 := h.g.Scene().Cam.ToScreen(marker)
+	target := h.g.Scene().Cam.ToScreen(engine.V(d.Length*f.At+10.3, marker.Y))
+	h.frames(1, engine.Input{Pointer: p0, Down: true})
+	h.frames(1, engine.Input{Pointer: target, Down: true})
+	h.frames(1, engine.Input{Pointer: target})
+	h.frames(1, engine.Input{})
+	after := editorDraft(t, h, 1)
+	if math.Abs(after.Features[0].At*after.Length-50) > 1e-6 {
+		t.Fatalf("dune at = %.2f m, want 50 m", after.Features[0].At*after.Length)
+	}
+	if got := after.Ramps[0].Foot(after.Length); math.Abs(got-(beforeFoot+10)) > 1e-6 {
+		t.Fatalf("ramp foot = %.2f m, want %.2f m", got, beforeFoot+10)
 	}
 }
 

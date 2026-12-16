@@ -276,7 +276,7 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 	})
 	addBack(s, func() {
 		if ses.Editor != nil {
-			g.Load(SceneLevelEditor, editorArg{Def: cloneDef(ses.Editor.Def), Cam: ses.Editor.Cam})
+			g.Load(SceneLevelEditor, ses.Editor.returnArg())
 			return
 		}
 		g.Load(SceneMenu, nil)
@@ -289,7 +289,7 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 		})
 		retry.Icon, retry.Primary = IconRetry, ra.Outcome != Won
 		edit := AddButton(s, 730, 470, 206, 60, "Back to editor", func() {
-			g.Load(SceneLevelEditor, editorArg{Def: cloneDef(ses.Editor.Def), Cam: ses.Editor.Cam})
+			g.Load(SceneLevelEditor, ses.Editor.returnArg())
 		})
 		edit.Primary, edit.Icon = true, IconBack
 		return s

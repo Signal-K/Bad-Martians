@@ -30,6 +30,23 @@
   [hidden] { display:none !important; }
   #msg.note { color:var(--dim); }
   dialog .err { min-height:1.2em; margin:8px 0 0; font-size:13px; color:#ff786e; }
+  /* Editor prompts and import box follow the light level-editor palette. */
+  dialog.editor-dialog { background:#fbf7f0; color:#362822; border:1.5px solid #98826f; border-radius:12px;
+    padding:18px 20px 20px; width:min(392px,92vw); box-shadow:0 14px 36px rgba(64,42,28,.3); }
+  dialog.editor-dialog::backdrop { background:rgba(54,40,34,.42); }
+  dialog.editor-dialog h2 { margin:0 0 4px; font-size:17px; color:#ba4d25; }
+  dialog.editor-dialog p { margin:0 0 10px; color:#7d6a5e; font-size:13px; }
+  dialog.editor-dialog input, dialog.editor-dialog textarea { border:1.5px solid #98826f; border-radius:8px;
+    background:#fffdf9; color:#362822; padding:10px 11px; }
+  dialog.editor-dialog textarea { min-height:210px; font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; resize:vertical; }
+  dialog.editor-dialog input:focus, dialog.editor-dialog textarea:focus,
+  dialog.editor-dialog button:focus-visible { outline:2px solid #ba4d25; outline-offset:2px; }
+  dialog.editor-dialog .row { gap:10px; margin-top:14px; }
+  dialog.editor-dialog .row button { min-height:42px; padding:9px 12px; border:1.5px solid #98826f; border-radius:8px;
+    background:#fffdf9; color:#362822; font-weight:600; }
+  dialog.editor-dialog .row button:active { background:#f1e9de; }
+  dialog.editor-dialog .row button.primary { background:#ba4d25; border-color:#ba4d25; color:#fffaf4; }
+  dialog.editor-dialog .row button.primary:active { background:#9c3d1e; }
   #msg { min-height:1.2em; margin-top:10px; font-size:13px; color:#ff786e; }
   /* The game is landscape; on a phone held upright it would be a thin strip. */
   #rotate { position:fixed; inset:0; z-index:20; display:none; place-items:center; text-align:center; padding:24px;

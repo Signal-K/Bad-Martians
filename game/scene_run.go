@@ -124,7 +124,7 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 		}
 		ses.NoteFailure(run)
 		if ses.Editor != nil {
-			g.Load(SceneLevelEditor, editorArg{Def: cloneDef(ses.Editor.Def), Cam: ses.Editor.Cam})
+			g.Load(SceneLevelEditor, ses.Editor.returnArg())
 			return
 		}
 		g.Load(SceneBuild, ses)
