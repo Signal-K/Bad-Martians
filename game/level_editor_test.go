@@ -132,6 +132,12 @@ func editorDraft(t *testing.T, h *harness, id int) LevelDef {
 	return d
 }
 
+func editorFile(h *harness, label string) {
+	h.t.Helper()
+	h.clickButton("File")
+	h.clickButton(label)
+}
+
 func replaceText(h *harness, s string) {
 	h.frames(1, engine.Input{Replacing: true, Replace: s})
 	h.frames(1, engine.Input{})
@@ -188,7 +194,7 @@ func TestEditorEditSaveReloadPlaytestLoop(t *testing.T) {
 	}
 
 	// Export is the canonical level document and parses with the shared parser.
-	h.clickButton("Export")
+	editorFile(h, "Export")
 	payload, ok := lastEvent(h, "export_level")
 	if !ok {
 		t.Fatal("Export emitted no export_level event")
@@ -212,16 +218,16 @@ func TestEditorEditSaveReloadPlaytestLoop(t *testing.T) {
 	}
 
 	// Reload the draft through the visible Open list.
-	h.clickButton("New")
+	editorFile(h, "New")
 	if d = editorDraft(t, h, 1); d.ID != 1 {
 		t.Fatal("New overwrote the old draft")
 	}
-	h.clickButton("Open")
+	editorFile(h, "Open")
 	if !strings.Contains(sceneDrawText(h), "OPEN LEVEL OR SAVED DRAFT") {
 		t.Fatal("Open panel did not draw")
 	}
 	h.clickButton("Open draft 1 Dune Test")
-	h.clickButton("Export")
+	editorFile(h, "Export")
 	payload, _ = lastEvent(h, "export_level")
 	if err := json.Unmarshal(payload, &exp); err != nil {
 		t.Fatal(err)
@@ -258,7 +264,7 @@ func TestEditorEditSaveReloadPlaytestLoop(t *testing.T) {
 	if h.g.Scene().Name != SceneLevelEditor {
 		t.Fatalf("Abort returned to %s", h.g.Scene().Name)
 	}
-	h.clickButton("Export")
+	editorFile(h, "Export")
 	payload, _ = lastEvent(h, "export_level")
 	_ = json.Unmarshal(payload, &exp)
 	back, err := ParseLevel([]byte(exp.Body))
@@ -270,6 +276,14 @@ func TestEditorEditSaveReloadPlaytestLoop(t *testing.T) {
 func TestEditorValidationPanelAndBlocksBadSaves(t *testing.T) {
 	h := openEditor(t)
 	h.clickButton("Level")
+	h.clickButton("Prop credits")
+	replaceText(h, "28") // the host echoes the old value when a prompt is cancelled
+	if !h.button("Undo").Disabled {
+		t.Fatal("a no-op prompt cancel must not add an undo step")
+	}
+	if !strings.Contains(sceneDrawText(h), "No change") {
+		t.Fatal("a no-op prompt cancel should report No change")
+	}
 	h.clickButton("Prop credits")
 	replaceText(h, "2")
 	if h.button("Save").Disabled != true || h.button("Playtest").Disabled != true {
@@ -316,6 +330,9 @@ func TestEditorCopyPasteMultiDeleteAndDragSnap(t *testing.T) {
 	if len(d.SamplePoints) != 4 {
 		t.Fatalf("sample count = %d, want 4", len(d.SamplePoints))
 	}
+	if h.button("Sample 4 (at 0.50)").Hidden {
+		t.Fatal("a new sample must be revealed in the hierarchy")
+	}
 	// A new sample is selected; Copy then Paste adds another shifted copy.
 	h.clickButton("Copy")
 	h.clickButton("Paste")
@@ -323,6 +340,11 @@ func TestEditorCopyPasteMultiDeleteAndDragSnap(t *testing.T) {
 	if len(d.SamplePoints) != 5 {
 		t.Fatalf("after paste sample count = %d, want 5", len(d.SamplePoints))
 	}
+	if h.button("Sample 5 (at 0.55)").Hidden {
+		t.Fatal("a pasted sample must be revealed in the hierarchy")
+	}
+	h.clickButton("List up")
+	h.clickButton("List up")
 	// Multi-select two samples and delete both, then undo.
 	h.clickButton("Multi")
 	h.clickButton("Sample 1 (at 0.30)")
@@ -366,6 +388,9 @@ func TestEditorMultiSelectDragAndClickDeselect(t *testing.T) {
 	h.clickButton("Multi")
 	h.clickButton("Sample 1 (at 0.30)")
 	h.clickButton("Sample 2 (at 0.55)")
+	if text := sceneDrawText(h); !strings.Contains(text, "Sample 2 (+1 more)") {
+		t.Fatalf("multi-select inspector must name the edited object:\n%s", text)
+	}
 
 	lvl := BuildLevel(def)
 	sm := def.SamplePoints[0]
@@ -391,6 +416,9 @@ func TestEditorMultiSelectDragAndClickDeselect(t *testing.T) {
 	h.frames(1, engine.Input{Pointer: p0, Down: true})
 	h.frames(1, engine.Input{Pointer: p0})
 	h.frames(1, engine.Input{})
+	if text := sceneDrawText(h); strings.Contains(text, "Dragging ") || !strings.Contains(text, "Selected Sample 2") {
+		t.Fatalf("a plain click on a selected marker must report the remaining selection, got:\n%s", text)
+	}
 	h.clickButton("Delete")
 	d = editorDraft(t, h, 1)
 	if len(d.SamplePoints) != 2 {
@@ -409,9 +437,9 @@ func TestEditorImportAndDraftPlaytestDoesNotCount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.clickButton("Import")
+	editorFile(h, "Import")
 	replaceText(h, string(raw))
-	h.clickButton("Export")
+	editorFile(h, "Export")
 	payload, ok := lastEvent(h, "export_level")
 	if !ok {
 		t.Fatal("no export after import")
@@ -426,7 +454,7 @@ func TestEditorImportAndDraftPlaytestDoesNotCount(t *testing.T) {
 	}
 
 	// A malformed import keeps the current level and opens the validation panel.
-	h.clickButton("Import")
+	editorFile(h, "Import")
 	replaceText(h, `{"schema_version": 99}`)
 	text := sceneDrawText(h)
 	if !strings.Contains(text, "Import:") || !strings.Contains(text, "schema_version") {
@@ -435,7 +463,7 @@ func TestEditorImportAndDraftPlaytestDoesNotCount(t *testing.T) {
 	h.clickButton("Close validate")
 
 	// Cancelling the import dialog leaves the editor ready for normal edits.
-	h.clickButton("Import")
+	editorFile(h, "Import")
 	replaceText(h, "")
 	if text := sceneDrawText(h); strings.Contains(text, "Import:") {
 		t.Fatalf("cancelled import must not open the validation panel:\n%s", text)
@@ -477,5 +505,64 @@ func TestEditorImportAndDraftPlaytestDoesNotCount(t *testing.T) {
 	h.frames(2, engine.Input{})
 	if h.g.Scene().Name != SceneLevelEditor {
 		t.Fatalf("Back to editor scene = %s", h.g.Scene().Name)
+	}
+}
+
+func TestEditorFileCloseAndViewPopover(t *testing.T) {
+	h := openEditor(t)
+	if !h.button("Grid").Hidden {
+		t.Fatal("view controls should start hidden")
+	}
+	h.clickButton("File")
+	if h.button("Close file").Hidden || !h.button("Save").Hidden {
+		t.Fatal("File sheet should show its actions and hide top-bar controls")
+	}
+	h.clickButton("Close file")
+	if !h.button("Close file").Hidden || h.button("Save").Hidden {
+		t.Fatal("Close file should return to the normal editor")
+	}
+
+	h.clickButton("View")
+	if h.button("Grid").Hidden || h.button("Snap").Hidden {
+		t.Fatal("View should reveal the view controls")
+	}
+	if !h.button("Grid").Primary {
+		t.Fatal("grid should start enabled")
+	}
+	h.clickButton("Grid")
+	if h.button("Grid").Primary {
+		t.Fatal("Grid should toggle off")
+	}
+	h.clickButton("Zoom -")
+	if zoom := h.g.Scene().Cam.Zoom; zoom >= editorDefaultZoom(LevelDefs[0].Length) {
+		t.Fatalf("Zoom - did not zoom out: %.2f", zoom)
+	}
+	h.clickButton("View")
+	if !h.button("Grid").Hidden {
+		t.Fatal("View should close its popover")
+	}
+
+	h.clickButton("Level")
+	if !h.button("Level").Primary || h.button("Prop name").Hidden {
+		t.Fatal("clicking Level should highlight the row and show level properties")
+	}
+}
+
+func TestEditorOpenCentersCameraOnOpenedTerrain(t *testing.T) {
+	h := openEditor(t)
+	editorFile(h, "Open")
+	h.clickButton("Open level 2 Rolling Plains")
+	h.frames(2, engine.Input{})
+	def := cloneDef(LevelDefs[1])
+	lvl := BuildLevel(def)
+	zoom := editorDefaultZoom(def.Length)
+	cx := -2.5 + editorViewW/zoom/2
+	want := engine.V(
+		cx+(ScreenW/2-(editorViewX+editorViewW/2))/zoom,
+		lvl.Terrain.HeightAt(cx)+2+((editorViewY+editorViewH/2)-ScreenH/2)/zoom,
+	)
+	cam := h.g.Scene().Cam
+	if math.Abs(cam.Zoom-zoom) > 1e-9 || math.Abs(cam.Pos.X-want.X) > 1e-6 || math.Abs(cam.Pos.Y-want.Y) > 1e-6 {
+		t.Fatalf("opened level camera = zoom %.3f pos %+v, want zoom %.3f pos %+v", cam.Zoom, cam.Pos, zoom, want)
 	}
 }

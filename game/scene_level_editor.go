@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -22,7 +23,39 @@ const (
 	levelDraftPrefix   = "hm.level_draft_"
 	levelDraftIndexKey = "hm.level_drafts"
 	editorMaxUndo      = 40
+
+	// Symmetric editor chrome: header, two equal docks, and the landscape
+	// between them. Tests and LayoutEditor read the same numbers.
+	editorHeaderH  = 64.0
+	editorDockW    = 192.0
+	editorViewX    = editorDockW
+	editorViewY    = editorHeaderH
+	editorViewW    = ScreenW - 2*editorDockW
+	editorViewH    = ScreenH - editorHeaderH
+	editorHierRows = 4
+	editorPropRows = 6
+	editorOpenRows = 7
+
+	// Floating viewport controls share one geometry for drawing and hit tests.
+	editorViewBtnX = 680.0
+	editorViewBtnY = 76.0
+	editorViewBtnW = 76.0
+	editorViewBtnH = 40.0
+	editorViewPopX = 384.0
+	editorViewPopY = 122.0
+	editorViewPopW = 372.0
+	editorViewPopH = 64.0
+	editorStatusX  = 204.0
+	editorStatusY  = 506.0
+	editorStatusW  = 552.0
+	editorStatusH  = 26.0
 )
+
+// editorDefaultZoom frames a shipped level large enough to read the terrain
+// while keeping START at the left edge of the viewport. Tests use this helper.
+func editorDefaultZoom(length float64) float64 {
+	return math.Max(9, math.Min(16, ScreenW/math.Max(20, length)))
+}
 
 type editorSel struct {
 	Kind  string // "", "gap", "ramp", "feature", "sample"
@@ -58,13 +91,14 @@ type levelEditorState struct {
 	importErr string
 	valid     bool
 
-	showOpen, showValidate bool
-	openScroll, hierScroll int
-	propScroll             int
-	pendingField           string
-	importing              bool
-	showGrid, showMarkers  bool
-	multi, snap            bool
+	showFile, showOpen, showValidate, showView bool
+	openScroll, hierScroll                     int
+	propScroll                                 int
+	pendingField                               string
+	importing                                  bool
+	showGrid, showMarkers                      bool
+	multi, snap                                bool
+	inspectLevel                               bool
 
 	dragging    bool
 	panning     bool
@@ -78,6 +112,7 @@ type levelEditorState struct {
 	hierRows                       []*Button
 	propRows                       []*Button
 	openRows                       []*Button
+	baseButtons                    []*Button // all normal chrome, hidden behind sheets
 	btnSave                        *Button
 	btnExport                      *Button
 	btnPlay                        *Button
@@ -87,9 +122,14 @@ type levelEditorState struct {
 	btnPaste                       *Button
 	btnDelete                      *Button
 	btnMulti                       *Button
+	btnView                        *Button
+	btnZoomOut, btnZoomIn          *Button
 	btnGrid                        *Button
 	btnMarkers                     *Button
 	btnSnap                        *Button
+	btnPropsUp, btnPropsDown       *Button
+	btnNew, btnOpen, btnImport     *Button
+	btnCloseFile                   *Button
 	btnOpenUp, btnOpenDown         *Button
 	btnCloseOpen, btnCloseValidate *Button
 
@@ -234,73 +274,177 @@ func levelEditorScene(g *engine.Game, arg any) *engine.Scene {
 	st.host = g.Host
 	s := newScene()
 
-	viewport := engine.Rect{X: 184, Y: 100, W: 536, H: 440}
+	// A light cream workspace with terracotta accents keeps the editor bright,
+	// legible and clearly separate from the game's dark play scenes.
+	edPanel := engine.RGB(251, 247, 240)
+	edCard := engine.RGB(255, 253, 249)
+	edCardHi := engine.RGB(241, 233, 222)
+	edLine := engine.RGB(219, 206, 190)
+	edLineStrong := engine.RGB(190, 171, 153)
+	edText := engine.RGB(54, 40, 34)
+	edMuted := engine.RGB(125, 106, 94)
+	edInkLight := engine.RGB(255, 251, 245)
+	edAccent := engine.RGB(222, 101, 54)
+	edAccentHi := engine.RGB(186, 77, 37)
+	edSage := engine.RGB(124, 164, 136)
+	edSageSoft := engine.RGB(222, 236, 224)
+	edGood := engine.RGB(50, 126, 82)
+	edWarn := engine.RGB(190, 63, 48)
+	edGold := engine.RGB(204, 156, 56)
+	edLilac := engine.RGB(145, 110, 188)
+	edTeal := engine.RGB(50, 148, 142)
+	edAmber := engine.RGB(208, 136, 66)
+	edSky := engine.RGB(66, 144, 196)
+	edShadow := engine.RGB(64, 42, 28)
+
+	// softRect draws a symmetric chamfered card. All editor chrome uses one
+	// shape language: warm cards with thin clay borders and small corner cuts.
+	softRect := func(r engine.Renderer, x, y, w, h, cut float64, fill, line engine.Color) {
+		if cut > w/2 {
+			cut = w / 2
+		}
+		if cut > h/2 {
+			cut = h / 2
+		}
+		pts := []engine.Vec2{
+			engine.V(x+cut, y), engine.V(x+w-cut, y), engine.V(x+w, y+cut), engine.V(x+w, y+h-cut),
+			engine.V(x+w-cut, y+h), engine.V(x+cut, y+h), engine.V(x, y+h-cut), engine.V(x, y+cut),
+		}
+		r.Poly(pts, fill)
+		if line.A != 0 {
+			for i := range pts {
+				r.Line(pts[i], pts[(i+1)%len(pts)], 1.5, line)
+			}
+		}
+	}
+
+	viewport := engine.Rect{X: editorViewX, Y: editorViewY, W: editorViewW, H: editorViewH}
 	resetCamera := func() {
-		st.cam.Zoom = math.Max(7, math.Min(24, 520/math.Max(20, st.def.Length)))
-		cx := st.def.Length * 0.45
+		st.cam.Zoom = editorDefaultZoom(st.def.Length)
+		cx := -2.5 + editorViewW/st.cam.Zoom/2
 		cy := 2.0
-		if st.level != nil {
-			cy = st.level.Terrain.HeightAt(cx) + 2
+		if lvl := safeBuildLevel(st.def); lvl != nil {
+			st.level = lvl
+			cy = lvl.Terrain.HeightAt(cx) + 2
 		}
 		st.cam.Pos = engine.V(cx+(ScreenW/2-(viewport.X+viewport.W/2))/st.cam.Zoom, cy+((viewport.Y+viewport.H/2)-ScreenH/2)/st.cam.Zoom)
 		st.cam.Screen = engine.V(ScreenW, ScreenH)
 		s.Cam = st.cam
 	}
-	// Small-button chrome: the accessible label stays on Button.Label; the
-	// visual text shrinks to fit the editor dock instead of clipping.
-	drawSmall := func(b *Button, r engine.Renderer, text string) {
-		fill, line, ink := colTile.Alpha(235), colInk, colInk
+
+	// drawButton paints toolbar and list buttons. Active mode toggles use sage;
+	// the main action and the selected list row use terracotta.
+	drawButton := func(b *Button, r engine.Renderer, text string, toggle bool) {
+		fill, line, ink := edCard, edLine, edText
 		switch {
 		case b.Disabled:
-			line, ink = colMuted.Alpha(90), colMuted.Alpha(120)
+			fill, line, ink = edPanel, edLine.Alpha(140), edMuted.Alpha(130)
 		case b.Held:
-			fill, ink = colInk, colTile
+			fill, line, ink = edCardHi, edAccent, edText
+		case b.Primary && toggle:
+			fill, line, ink = edSageSoft, edSage, edText
 		case b.Primary:
-			fill, ink = colNeon, colTile
+			fill, line, ink = edAccent, edAccent, edInkLight
 		}
-		r.Rect(b.X, b.Y, b.W, b.H, fill, true)
-		r.Rect(b.X, b.Y, b.W, b.H, line, false)
-		sz := 12.5
-		for sz > 8 && textW(text, sz) > b.W-8 {
+		softRect(r, b.X, b.Y, b.W, b.H, 6, fill, line)
+		sz := 12.0
+		for sz > 8 && textW(text, sz) > b.W-10 {
 			sz -= 0.5
 		}
-		if textW(text, sz) > b.W-4 {
-			text = clip(text, max(1, int((b.W-4)/(sz*0.6))))
+		if textW(text, sz) > b.W-6 {
+			text = clip(text, max(1, int((b.W-6)/(sz*0.6))))
 		}
 		r.Text(text, b.X+b.W/2, b.Y+b.H/2-sz/2-1, sz, ink, engine.AlignCenter)
 	}
-	edBtn := func(x, y, w, h float64, label string, fn func()) *Button {
+	drawSmall := func(b *Button, r engine.Renderer, text string) { drawButton(b, r, text, false) }
+	edBtnWith := func(x, y, w, h float64, label string, fn func(), custom func(*Button, engine.Renderer)) *Button {
 		b := AddButton(s, x, y, w, h, label, fn)
-		b.Custom = func(btn *Button, r engine.Renderer) { drawSmall(btn, r, btn.Label) }
+		b.Custom = func(btn *Button, r engine.Renderer) { custom(btn, r) }
 		return b
+	}
+	edBtn := func(x, y, w, h float64, label string, fn func()) *Button {
+		return edBtnWith(x, y, w, h, label, fn, func(b *Button, r engine.Renderer) { drawButton(b, r, b.Label, false) })
+	}
+	edToggleBtn := func(x, y, w, h float64, label string, fn func()) *Button {
+		return edBtnWith(x, y, w, h, label, fn, func(b *Button, r engine.Renderer) { drawButton(b, r, b.Label, true) })
+	}
+	drawPaletteButton := func(b *Button, r engine.Renderer, accent engine.Color) {
+		fill, line, ink := edCard, edLine, edText
+		if b.Held {
+			fill, line = edCardHi, edAccent
+		}
+		softRect(r, b.X, b.Y, b.W, b.H, 6, fill, line)
+		sz := 12.0
+		for sz > 9 && textW(b.Label, sz)+18 > b.W-6 {
+			sz -= 0.5
+		}
+		start := b.X + (b.W-(textW(b.Label, sz)+18))/2
+		r.Circle(engine.V(start+4, b.Y+b.H/2), 3.5, accent, true)
+		r.Text(b.Label, start+14, b.Y+b.H/2-sz/2-1, sz, ink, engine.AlignLeft)
+	}
+
+	drawViewButton := func(b *Button, r engine.Renderer) {
+		fill, line, ink := edCard, edLine, edText
+		if b.Held {
+			fill, line, ink = edCardHi, edAccent, edText
+		} else if b.Primary {
+			fill, line, ink = edSageSoft, edSage, edText
+		}
+		softRect(r, b.X, b.Y, b.W, b.H, 6, fill, line)
+		r.Text("View", b.X+b.W/2, b.Y+6, 11.5, ink, engine.AlignCenter)
+		for i, on := range []bool{st.showGrid, st.showMarkers, st.snap} {
+			col := edLineStrong
+			if on {
+				col = edSage
+			}
+			r.Circle(engine.V(b.X+b.W/2-10+float64(i)*10, b.Y+27), 3, col, true)
+		}
+	}
+
+	// Shared sheet chrome: dimmed backdrop, shadow, paper card, title, hint.
+	drawSheet := func(r engine.Renderer, x, y, w, h float64, title, sub string) {
+		r.Rect(0, 0, ScreenW, ScreenH, edShadow.Alpha(86), true)
+		softRect(r, x+4, y+5, w, h, 12, edShadow.Alpha(28), engine.Color{})
+		softRect(r, x, y, w, h, 12, edPanel, edLineStrong)
+		r.Text(title, x+20, y+14, 16, edAccentHi, engine.AlignLeft)
+		r.Text(sub, x+20, y+34, 10.5, edMuted, engine.AlignLeft)
+	}
+
+	// File sheet buttons show a title and a short hint, like a small menu.
+	drawFileAction := func(b *Button, r engine.Renderer, title, sub string) {
+		fill, line := edCard, edLine
+		if b.Held {
+			fill, line = edCardHi, edAccent
+		}
+		softRect(r, b.X, b.Y, b.W, b.H, 8, fill, line)
+		r.Text(title, b.X+16, b.Y+10, 14, edText, engine.AlignLeft)
+		r.Text(sub, b.X+16, b.Y+32, 9.5, edMuted, engine.AlignLeft)
 	}
 
 	// Inspector property text with key/value columns for property rows.
 	drawPropButton := func(b *Button, r engine.Renderer, prop editorProp) {
-		fill, line, ink := colTile.Alpha(235), colInk.Alpha(160), colInk
+		fill, line, ink := edCard, edLine, edText
 		if b.Held {
-			fill, ink = colInk, colTile
+			fill, line, ink = edCardHi, edAccent, edText
+		} else if st.pendingField == prop.Key {
+			line = edAccent
 		}
-		if st.pendingField == prop.Key {
-			line = colNeon
-		}
-		r.Rect(b.X, b.Y, b.W, b.H, fill, true)
-		r.Rect(b.X, b.Y, b.W, b.H, line, false)
+		softRect(r, b.X, b.Y, b.W, b.H, 6, fill, line)
 		label := prop.Label + ":"
 		val := prop.Value
-		sz := 11.5
+		sz := 11.0
 		for sz > 8 && textW(label, sz) > 78 {
 			sz -= 0.5
 		}
-		r.Text(label, b.X+8, b.Y+11, sz, colMuted, engine.AlignLeft)
-		vsz := 12.5
+		r.Text(label, b.X+9, b.Y+10, sz, edMuted, engine.AlignLeft)
+		vsz := 12.0
 		for vsz > 8 && textW(val, vsz) > b.W-92 {
 			vsz -= 0.5
 		}
 		if textW(val, vsz) > b.W-86 {
 			val = clip(val, max(1, int((b.W-86)/(vsz*0.6))))
 		}
-		r.Text(val, b.X+b.W-8, b.Y+11, vsz, ink, engine.AlignRight)
+		r.Text(val, b.X+b.W-9, b.Y+10, vsz, ink, engine.AlignRight)
 	}
 
 	// ---- document operations ----
@@ -313,25 +457,27 @@ func levelEditorScene(g *engine.Game, arg any) *engine.Scene {
 		st.cleanSelection()
 		st.cam.Screen = engine.V(ScreenW, ScreenH)
 		s.Cam = st.cam
+		modal := st.showFile || st.showOpen || st.showValidate
+		hasSel := len(st.selection) > 0
+		showProps := hasSel || st.inspectLevel
 		hier := st.hierarchy()
 		maxH := len(hier) - len(st.hierRows)
 		st.hierScroll = max(0, min(maxH, st.hierScroll))
 		for i, b := range st.hierRows {
 			idx := st.hierScroll + i
-			if idx >= len(hier) {
+			if modal || idx >= len(hier) {
 				b.Hidden = true
 				continue
 			}
 			row := hier[idx]
 			b.Hidden = false
 			b.Label = row.Name
-			b.Primary = st.isSelected(row.Sel) && row.Sel.Kind != ""
-			b.Custom = func(btn *Button, r engine.Renderer) {
-				drawSmall(btn, r, btn.Label)
-				if st.isSelected(row.Sel) {
-					outline(r, btn.X+2, btn.Y+2, btn.W-4, btn.H-4, colChipLt)
-				}
+			if row.Sel.Kind == "" {
+				b.Primary = st.inspectLevel && !hasSel
+			} else {
+				b.Primary = st.isSelected(row.Sel)
 			}
+			b.Custom = func(btn *Button, r engine.Renderer) { drawSmall(btn, r, btn.Label) }
 			sel := row.Sel
 			b.OnClick = func() { st.clickSelect(sel); refresh() }
 		}
@@ -340,7 +486,7 @@ func levelEditorScene(g *engine.Game, arg any) *engine.Scene {
 		st.propScroll = max(0, min(maxP, st.propScroll))
 		for i, b := range st.propRows {
 			idx := st.propScroll + i
-			if idx >= len(props) {
+			if modal || !showProps || idx >= len(props) {
 				b.Hidden = true
 				continue
 			}
@@ -361,9 +507,27 @@ func levelEditorScene(g *engine.Game, arg any) *engine.Scene {
 		st.btnPaste.Disabled = len(st.clipboard) == 0
 		st.btnDelete.Disabled = len(st.selection) == 0
 		st.btnMulti.Primary = st.multi
+		st.btnView.Primary = st.showView
 		st.btnGrid.Primary = st.showGrid
 		st.btnMarkers.Primary = st.showMarkers
 		st.btnSnap.Primary = st.snap
+
+		// Base chrome hides behind sheets so a dialog is the only thing to read.
+		for _, b := range st.baseButtons {
+			b.Hidden = modal
+		}
+		if !modal {
+			for _, b := range []*Button{st.btnZoomOut, st.btnZoomIn, st.btnGrid, st.btnMarkers, st.btnSnap} {
+				b.Hidden = !st.showView
+			}
+			st.btnCopy.Hidden = !hasSel
+			st.btnPaste.Hidden = !hasSel && len(st.clipboard) == 0
+			st.btnDelete.Hidden = !hasSel
+			moreProps := showProps && len(props) > len(st.propRows)
+			st.btnPropsUp.Hidden = !moreProps
+			st.btnPropsDown.Hidden = !moreProps
+		}
+
 		entries := openEntries(g.Host)
 		maxO := len(entries) - len(st.openRows)
 		st.openScroll = max(0, min(maxO, st.openScroll))
@@ -386,6 +550,9 @@ func levelEditorScene(g *engine.Game, arg any) *engine.Scene {
 				refresh()
 			}
 		}
+		for _, b := range []*Button{st.btnNew, st.btnOpen, st.btnImport, st.btnExport, st.btnCloseFile} {
+			b.Hidden = !st.showFile
+		}
 		for _, b := range []*Button{st.btnOpenUp, st.btnOpenDown, st.btnCloseOpen, st.btnCloseValidate} {
 			b.Hidden = true
 		}
@@ -394,6 +561,11 @@ func levelEditorScene(g *engine.Game, arg any) *engine.Scene {
 		}
 		if st.showValidate {
 			st.btnCloseValidate.Hidden = false
+			if len(st.problems) == 0 && st.importErr == "" {
+				st.btnCloseValidate.Y = 288
+			} else {
+				st.btnCloseValidate.Y = 460
+			}
 		}
 	}
 
@@ -447,38 +619,58 @@ func levelEditorScene(g *engine.Game, arg any) *engine.Scene {
 		st.autosave()
 	}
 
-	// ---- top bar buttons ----
-	edBtn(8, 6, 54, 40, "Back", func() { g.Load(SceneMap, nil) })
-	edBtn(68, 6, 54, 40, "New", func() {
+	// ---- top bar: Back, File, title, Validate, history, Save, Playtest ----
+	base := func(b *Button) *Button {
+		st.baseButtons = append(st.baseButtons, b)
+		return b
+	}
+	base(edBtn(14, 12, 64, 40, "Back", func() { g.Load(SceneMap, nil) }))
+	base(edBtn(88, 12, 60, 40, "File", func() {
+		st.showFile = !st.showFile
+		st.showOpen, st.showValidate, st.showView = false, false, false
+		refresh()
+	}))
+
+	// ---- File sheet actions ----
+	fileBtn := func(x, y float64, label, sub string, fn func()) *Button {
+		b := edBtnWith(x, y, 188, 56, label, fn, func(btn *Button, r engine.Renderer) {
+			drawFileAction(btn, r, label, sub)
+		})
+		b.Hidden = true
+		return b
+	}
+	st.btnNew = fileBtn(284, 186, "New", "Start a fresh draft", func() {
 		d := newEditorLevel(nextDraftID(g.Host))
 		before := cloneDef(st.def)
 		st.def = d
 		st.selection = nil
+		st.inspectLevel = false
 		st.undo = append(st.undo, before)
 		st.redo = nil
-		st.showOpen, st.showValidate = false, false
+		st.showFile, st.showOpen, st.showValidate = false, false, false
 		st.status = fmt.Sprintf("New draft %d", d.ID)
 		resetCamera()
 		refresh()
 		st.autosave()
 	})
-	st.btnSave = edBtn(128, 6, 56, 40, "Save", func() {
-		if _, err := saveDraft(g.Host, st.def); err != nil {
-			st.status = "Save failed: " + err.Error()
-			refresh()
-			return
-		}
-		st.status = fmt.Sprintf("Saved draft %d", st.def.ID)
-		refresh()
-	})
-	edBtn(190, 6, 58, 40, "Open", func() {
+	st.btnOpen = fileBtn(488, 186, "Open", "Saved drafts and levels", func() {
+		st.showFile = false
 		st.showOpen = true
-		st.showValidate = false
+		st.showValidate, st.showView = false, false
 		st.openScroll = 0
 		st.status = "Open a saved draft or a shipped level"
 		refresh()
 	})
-	st.btnExport = edBtn(254, 6, 68, 40, "Export", func() {
+	st.btnImport = fileBtn(284, 252, "Import", "Paste level JSON", func() {
+		st.showFile = false
+		st.pendingField = ""
+		st.importing = true
+		st.status = "Paste level JSON in the import box"
+		g.Host.Emit("import_level", []byte(`{}`))
+		refresh()
+	})
+	st.btnExport = fileBtn(488, 252, "Export", "Download level JSON", func() {
+		st.showFile = false
 		if !st.valid {
 			st.showValidate = true
 			st.status = "Fix validation problems before exporting"
@@ -499,24 +691,35 @@ func levelEditorScene(g *engine.Game, arg any) *engine.Scene {
 		st.status = fmt.Sprintf("Exported level %d JSON", st.def.ID)
 		refresh()
 	})
-	edBtn(328, 6, 68, 40, "Import", func() {
-		st.pendingField = ""
-		st.importing = true
-		st.status = "Paste level JSON in the import box"
-		g.Host.Emit("import_level", []byte(`{}`))
+	st.btnCloseFile = edBtn(410, 338, 140, 40, "Close file", func() {
+		st.showFile = false
 		refresh()
 	})
-	edBtn(402, 6, 78, 40, "Validate", func() {
+	st.btnCloseFile.Hidden = true
+
+	base(edBtn(586, 12, 74, 40, "Validate", func() {
 		st.showValidate = true
-		st.showOpen = false
+		st.showFile, st.showOpen, st.showView = false, false, false
 		st.problems = ValidateLevel(st.def)
 		st.valid = len(st.problems) == 0
 		st.status = "Validation panel"
 		refresh()
-	})
-	st.btnPlay = edBtn(486, 6, 86, 40, "Playtest", func() {
+	}))
+	st.btnUndo = base(edBtn(670, 12, 56, 40, "Undo", func() { st.undoOne() }))
+	st.btnRedo = base(edBtn(736, 12, 56, 40, "Redo", func() { st.redoOne() }))
+	st.btnSave = base(edBtn(802, 12, 66, 40, "Save", func() {
+		if _, err := saveDraft(g.Host, st.def); err != nil {
+			st.status = "Save failed: " + err.Error()
+			refresh()
+			return
+		}
+		st.status = fmt.Sprintf("Saved draft %d", st.def.ID)
+		refresh()
+	}))
+	st.btnPlay = base(edBtn(878, 12, 68, 40, "Playtest", func() {
 		if !st.valid {
 			st.showValidate = true
+			st.showFile, st.showOpen, st.showView = false, false, false
 			refresh()
 			return
 		}
@@ -529,6 +732,7 @@ func levelEditorScene(g *engine.Game, arg any) *engine.Scene {
 		if len(errs) > 0 {
 			st.status = "No legal rover for this level: " + strings.Join(errs, "; ")
 			st.showValidate = true
+			st.showFile, st.showOpen, st.showView = false, false, false
 			refresh()
 			return
 		}
@@ -538,52 +742,87 @@ func levelEditorScene(g *engine.Game, arg any) *engine.Scene {
 		ses.Name = "Editor playtest"
 		ses.Editor = &editorArg{Def: cloneDef(st.def), Cam: st.cam}
 		g.Load(SceneRun, ses)
-	})
+	}))
+	st.btnPlay.Primary = true
 
-	// ---- second toolbar row ----
-	st.btnUndo = edBtn(184, 52, 58, 40, "Undo", func() { st.undoOne() })
-	st.btnRedo = edBtn(248, 52, 58, 40, "Redo", func() { st.redoOne() })
-	st.btnMulti = edBtn(312, 52, 60, 40, "Multi", func() {
+	// ---- palette and objects list ----
+	palette := []struct {
+		label  string
+		accent engine.Color
+		full   bool
+		fn     func()
+	}{
+		{"+ Ramp", edAccent, false, func() { st.addRamp() }},
+		{"+ Gap", edWarn, false, func() { st.addGap() }},
+		{"+ Dune", edAmber, false, func() { st.addFeature("dune") }},
+		{"+ Crater", edLilac, false, func() { st.addFeature("crater") }},
+		{"+ Bank", edTeal, false, func() { st.addFeature("bank") }},
+		{"+ Quicksand", edGold, false, func() { st.addFeature("quicksand") }},
+		{"+ Sample", edSky, true, func() { st.addSample() }},
+	}
+	for i, p := range palette {
+		p := p
+		if p.full {
+			base(edBtnWith(8, 92+float64(i/2)*42, 176, 40, p.label, func() {
+				p.fn()
+				refresh()
+			}, func(btn *Button, r engine.Renderer) { drawPaletteButton(btn, r, p.accent) }))
+		} else {
+			col, row := i%2, i/2
+			base(edBtnWith(8+float64(col)*92, 92+float64(row)*42, 84, 40, p.label, func() {
+				p.fn()
+				refresh()
+			}, func(btn *Button, r engine.Renderer) { drawPaletteButton(btn, r, p.accent) }))
+		}
+	}
+	st.btnMulti = base(edToggleBtn(126, 266, 58, 40, "Multi", func() {
 		st.multi = !st.multi
 		st.status = "Multi-select on"
 		if !st.multi {
 			st.status = "Multi-select off"
 		}
 		refresh()
-	})
-	st.btnCopy = edBtn(378, 52, 58, 40, "Copy", func() {
-		st.copySelection()
+	}))
+	for i := 0; i < editorHierRows; i++ {
+		b := edBtn(8, 312+float64(i)*42, 176, 40, "Row", nil)
+		b.Hidden = true
+		st.hierRows = append(st.hierRows, b)
+	}
+	base(edBtn(8, 488, 84, 40, "List up", func() {
+		st.hierScroll = max(0, st.hierScroll-1)
 		refresh()
-	})
-	st.btnPaste = edBtn(442, 52, 58, 40, "Paste", func() {
-		st.pasteSelection()
+	}))
+	base(edBtn(100, 488, 84, 40, "List down", func() {
+		st.hierScroll++
 		refresh()
-	})
-	st.btnDelete = edBtn(506, 52, 64, 40, "Delete", func() {
-		st.deleteSelection()
+	}))
+
+	// ---- View popover ----
+	st.btnView = base(edBtnWith(editorViewBtnX, editorViewBtnY, editorViewBtnW, editorViewBtnH, "View", func() {
+		st.showView = !st.showView
 		refresh()
-	})
-	edBtn(576, 52, 64, 40, "Zoom -", func() {
+	}, func(b *Button, r engine.Renderer) { drawViewButton(b, r) }))
+	st.btnZoomOut = base(edBtn(394, 134, 68, 40, "Zoom -", func() {
 		st.cam.Zoom = math.Max(5, st.cam.Zoom*0.8)
 		s.Cam = st.cam
 		st.status = fmt.Sprintf("Zoom %.0f px/m", st.cam.Zoom)
 		refresh()
-	})
-	edBtn(646, 52, 64, 40, "Zoom +", func() {
+	}))
+	st.btnZoomIn = base(edBtn(468, 134, 68, 40, "Zoom +", func() {
 		st.cam.Zoom = math.Min(70, st.cam.Zoom*1.25)
 		s.Cam = st.cam
 		st.status = fmt.Sprintf("Zoom %.0f px/m", st.cam.Zoom)
 		refresh()
-	})
-	st.btnGrid = edBtn(716, 52, 58, 40, "Grid", func() {
+	}))
+	st.btnGrid = base(edToggleBtn(542, 134, 56, 40, "Grid", func() {
 		st.showGrid = !st.showGrid
 		refresh()
-	})
-	st.btnMarkers = edBtn(780, 52, 70, 40, "Markers", func() {
+	}))
+	st.btnMarkers = base(edToggleBtn(604, 134, 76, 40, "Markers", func() {
 		st.showMarkers = !st.showMarkers
 		refresh()
-	})
-	st.btnSnap = edBtn(856, 52, 60, 40, "Snap", func() {
+	}))
+	st.btnSnap = base(edToggleBtn(686, 134, 60, 40, "Snap", func() {
 		st.snap = !st.snap
 		if st.snap {
 			st.status = "Snap on: 1 m grid"
@@ -591,84 +830,65 @@ func levelEditorScene(g *engine.Game, arg any) *engine.Scene {
 			st.status = "Snap off"
 		}
 		refresh()
-	})
+	}))
 
-	// ---- palette and hierarchy buttons ----
-	palette := []struct {
-		label string
-		fn    func()
-	}{
-		{"+ Ramp", func() { st.addRamp() }},
-		{"+ Gap", func() { st.addGap() }},
-		{"+ Dune", func() { st.addFeature("dune") }},
-		{"+ Crater", func() { st.addFeature("crater") }},
-		{"+ Bank", func() { st.addFeature("bank") }},
-		{"+ Quicksand", func() { st.addFeature("quicksand") }},
-		{"+ Sample", func() { st.addSample() }},
-	}
-	for i, p := range palette {
-		col, row := i%2, i/2
-		p := p
-		edBtn(8+float64(col)*88, 124+float64(row)*44, 80, 40, p.label, func() {
-			p.fn()
-			refresh()
-		})
-	}
-	for i := 0; i < 4; i++ {
-		b := edBtn(8, 320+float64(i)*40, 168, 40, "Row", nil)
-		b.Hidden = true
-		st.hierRows = append(st.hierRows, b)
-	}
-	edBtn(8, 488, 80, 40, "List up", func() {
-		st.hierScroll = max(0, st.hierScroll-1)
-		refresh()
-	})
-	edBtn(96, 488, 80, 40, "List down", func() {
-		st.hierScroll++
-		refresh()
-	})
-
-	// ---- inspector scroll buttons ----
-	for i := 0; i < 6; i++ {
-		b := edBtn(728, 166+float64(i)*40, 224, 40, "Prop", nil)
+	// ---- inspector rows and contextual actions ----
+	for i := 0; i < editorPropRows; i++ {
+		b := edBtn(776, 136+float64(i)*42, 176, 40, "Prop", nil)
 		b.Hidden = true
 		st.propRows = append(st.propRows, b)
 	}
-	edBtn(728, 412, 108, 40, "Props up", func() {
+	st.btnPropsUp = base(edBtn(776, 394, 84, 40, "Props up", func() {
 		st.propScroll = max(0, st.propScroll-1)
 		refresh()
-	})
-	edBtn(844, 412, 108, 40, "Props down", func() {
+	}))
+	st.btnPropsDown = base(edBtn(868, 394, 84, 40, "Props down", func() {
 		st.propScroll++
 		refresh()
-	})
+	}))
+	st.btnCopy = base(edBtn(776, 488, 54, 40, "Copy", func() {
+		st.copySelection()
+		refresh()
+	}))
+	st.btnPaste = base(edBtn(836, 488, 54, 40, "Paste", func() {
+		st.pasteSelection()
+		refresh()
+	}))
+	st.btnDelete = base(edBtn(896, 488, 56, 40, "Delete", func() {
+		st.deleteSelection()
+		refresh()
+	}))
 
-	// ---- open overlay buttons ----
-	for i := 0; i < 7; i++ {
-		b := edBtn(200, 136+float64(i)*42, 460, 40, "Open row", nil)
+	// ---- Open sheet buttons ----
+	for i := 0; i < editorOpenRows; i++ {
+		b := edBtn(244, 160+float64(i)*41, 472, 40, "Open row", nil)
 		b.Hidden = true
 		st.openRows = append(st.openRows, b)
 	}
-	st.btnOpenUp = edBtn(192, 478, 150, 40, "Open up", func() {
+	st.btnOpenUp = edBtn(244, 460, 148, 40, "Open up", func() {
 		st.openScroll = max(0, st.openScroll-1)
 		refresh()
 	})
-	st.btnOpenDown = edBtn(350, 478, 150, 40, "Open down", func() {
+	st.btnOpenDown = edBtn(402, 460, 148, 40, "Open down", func() {
 		st.openScroll++
 		refresh()
 	})
-	st.btnCloseOpen = edBtn(508, 478, 196, 40, "Close open", func() {
+	st.btnCloseOpen = edBtn(560, 460, 156, 40, "Close open", func() {
 		st.showOpen = false
+		if len(st.selection) == 0 {
+			st.status = "Level properties"
+		} else {
+			st.status = "Selected " + st.selName(st.primary())
+		}
 		refresh()
 	})
-	st.btnCloseValidate = edBtn(600, 478, 104, 40, "Close validate", func() {
+	st.btnCloseValidate = edBtn(410, 460, 140, 40, "Close validate", func() {
 		st.showValidate = false
+		st.status = "Validation closed"
 		refresh()
 	})
 	st.btnCloseOpen.Hidden = true
 	st.btnCloseValidate.Hidden = true
-	st.btnCloseValidate.X, st.btnCloseValidate.W = 600, 104
-	st.btnCloseValidate.Label = "Close validate"
 
 	// ---- drawing: world viewport ----
 	AddDraw(s, 0, func(cam engine.Camera, r engine.Renderer) {
@@ -684,10 +904,10 @@ func levelEditorScene(g *engine.Game, arg any) *engine.Scene {
 			right := cam.ToWorld(engine.V(viewport.X+viewport.W, viewport.Y)).X
 			for x := math.Floor(left/5) * 5; x <= right; x += 5 {
 				q := cam.ToScreen(engine.V(x, 0))
-				r.Line(engine.V(q.X, viewport.Y), engine.V(q.X, viewport.Y+viewport.H), 1, colInk.Alpha(26))
+				r.Line(engine.V(q.X, viewport.Y), engine.V(q.X, viewport.Y+viewport.H), 1, edText.Alpha(20))
 			}
 		}
-		// start and finish markers
+		// Start and finish tags sit on the terrain and stay inside the viewport.
 		for _, m := range []struct {
 			x    float64
 			text string
@@ -695,16 +915,23 @@ func levelEditorScene(g *engine.Game, arg any) *engine.Scene {
 			h := st.level.Terrain.HeightAt(m.x)
 			a := cam.ToScreen(engine.V(m.x, h-2))
 			b := cam.ToScreen(engine.V(m.x, h+6))
-			r.Line(a, b, 3, colInk.Alpha(180))
-			r.Text(m.text, a.X, b.Y-16, 10, colInk.Alpha(210), engine.AlignCenter)
+			// Only draw a tag when its true anchor is on screen; an edge-clamped
+			// tag would look like a marker at the wrong world position.
+			if a.X < viewport.X+24 || a.X > viewport.X+viewport.W-24 || a.Y < viewport.Y+8 || a.Y > viewport.Y+viewport.H-8 {
+				continue
+			}
+			r.Line(a, b, 2, edText.Alpha(210))
+			tx, ty := a.X-24, max(viewport.Y+4, b.Y-24)
+			softRect(r, tx, ty, 48, 18, 4, edPanel, edAccent)
+			r.Text(m.text, tx+24, ty+3, 10, edText, engine.AlignCenter)
 		}
 		// gap bands
 		for _, g := range st.level.Gaps {
 			a := cam.ToScreen(engine.V(g[0], 0))
 			b := cam.ToScreen(engine.V(g[1], 0))
-			r.Rect(a.X, viewport.Y, math.Max(2, b.X-a.X), viewport.H, colWarn.Alpha(40), true)
-			r.Line(engine.V(a.X, viewport.Y), engine.V(a.X, viewport.Y+viewport.H), 2, colWarn.Alpha(180))
-			r.Line(engine.V(b.X, viewport.Y), engine.V(b.X, viewport.Y+viewport.H), 2, colWarn.Alpha(180))
+			r.Rect(a.X, viewport.Y, math.Max(2, b.X-a.X), viewport.H, edWarn.Alpha(40), true)
+			r.Line(engine.V(a.X, viewport.Y), engine.V(a.X, viewport.Y+viewport.H), 2, edWarn.Alpha(170))
+			r.Line(engine.V(b.X, viewport.Y), engine.V(b.X, viewport.Y+viewport.H), 2, edWarn.Alpha(170))
 		}
 		if !st.showMarkers {
 			return
@@ -722,124 +949,194 @@ func levelEditorScene(g *engine.Game, arg any) *engine.Scene {
 				continue
 			}
 			sel := st.isSelected(row.Sel)
-			col := colChipLt
+			col := edSky
 			switch row.Sel.Kind {
 			case "gap":
-				col = colWarn
+				col = edWarn
 			case "ramp":
-				col = colNeon
+				col = edAccentHi
 			case "feature":
-				col = colStar
-			case "sample":
-				col = colChipLt
+				switch strings.ToLower(st.def.Features[row.Sel.Index].Type) {
+				case "dune":
+					col = edAmber
+				case "crater":
+					col = edLilac
+				case "bank":
+					col = edTeal
+				case "quicksand":
+					col = edGold
+				default:
+					col = edAccentHi
+				}
 			}
 			if sel {
 				r.Circle(q, 16, col.Alpha(60), true)
-				r.Circle(q, 16, colNeon, false)
+				r.Circle(q, 16, edAccent, false)
 			}
 			switch row.Sel.Kind {
 			case "ramp":
 				r.Poly([]engine.Vec2{q.Add(engine.V(0, -9)), q.Add(engine.V(11, 8)), q.Add(engine.V(-11, 8))}, col)
+				if sel {
+					outline(r, q.X-12, q.Y-10, 24, 20, edAccent)
+				}
 			case "feature":
 				r.Circle(q, 9, col, true)
-				r.Circle(q, 9, colInk.Alpha(180), false)
+				r.Circle(q, 9, edInkLight.Alpha(235), false)
 			case "gap":
 				r.Rect(q.X-9, q.Y-9, 18, 18, col, true)
-				r.Rect(q.X-9, q.Y-9, 18, 18, colInk, false)
+				r.Rect(q.X-9, q.Y-9, 18, 18, edInkLight.Alpha(235), false)
 			case "sample":
 				drawStar(r, q.X, q.Y, 10, col)
 			}
 		}
 	})
 
-	// ---- drawing: dock panels and text ----
+	// ---- drawing: top bar, docks, and viewport chrome ----
 	AddDraw(s, 18, func(_ engine.Camera, r engine.Renderer) {
-		panel := colTile.Alpha(248)
-		r.Rect(0, 0, ScreenW, 100, colPanel.Alpha(252), true)
-		r.Rect(0, 100, 184, ScreenH-100, panel, true)
-		r.Rect(720, 100, 240, ScreenH-100, panel, true)
-		r.Rect(184, 0, 1, ScreenH, colNeon.Alpha(130), true)
-		r.Rect(720, 0, 1, ScreenH, colNeon.Alpha(130), true)
-		r.Rect(0, 100, ScreenW, 1, colNeon.Alpha(130), true)
-		r.Line(engine.V(12, 102), engine.V(948, 102), 1, colNeon.Alpha(100))
-		// header identity and live hash
-		title := fmt.Sprintf("%s · #%d", st.def.Name, st.def.ID)
-		r.Text("HAPHAZARD MARTIANS  /  LEVEL EDITOR", 590, 8, 10, colNeon, engine.AlignLeft)
-		r.Text(clip(title, 44), 590, 20, 13, colInk, engine.AlignLeft)
-		r.Text(fmt.Sprintf("schema %d · physics %d · hash %s", LevelSchemaVersion, LevelPhysicsVersion, st.hash), 590, 36, 9, colMuted, engine.AlignLeft)
-		// palette heading
-		r.Text("PALETTE", 10, 108, 11, colNeon, engine.AlignLeft)
-		r.Text("HIERARCHY", 10, 304, 11, colNeon, engine.AlignLeft)
-		// inspector heading
-		r.Text("INSPECTOR", 732, 108, 11, colNeon, engine.AlignLeft)
-		obj := "Level"
-		if len(st.selection) > 1 {
-			obj = fmt.Sprintf("%d objects selected", len(st.selection))
-		} else if sel := st.primary(); sel.Kind != "" {
-			obj = st.selName(sel)
+		// Light chrome: one top bar, equal docks, and the terrain between them.
+		r.Rect(0, 0, ScreenW, editorHeaderH, edPanel, true)
+		r.Rect(0, editorHeaderH, editorDockW, ScreenH-editorHeaderH, edPanel, true)
+		r.Rect(ScreenW-editorDockW, editorHeaderH, editorDockW, ScreenH-editorHeaderH, edPanel, true)
+		r.Rect(0, editorHeaderH-1, ScreenW, 1, edLine, true)
+		r.Rect(editorDockW-1, editorHeaderH, 1, ScreenH-editorHeaderH, edLine, true)
+		r.Rect(ScreenW-editorDockW, editorHeaderH, 1, ScreenH-editorHeaderH, edLine, true)
+		// Top bar group separators.
+		for _, x := range []float64{166, 665, 797} {
+			r.Line(engine.V(x, 16), engine.V(x, 48), 1, edLineStrong.Alpha(150))
 		}
-		r.Text(clip(obj, 30), 732, 124, 15, colInk, engine.AlignLeft)
-		if st.valid {
-			r.Text("Valid · "+st.hash, 732, 145, 10, colGood, engine.AlignLeft)
-		} else {
-			r.Text(fmt.Sprintf("%d validation problem(s) · Validate", len(st.problems)), 732, 145, 10, colWarn, engine.AlignLeft)
-		}
-		if st.importing {
-			r.Text("Waiting for level JSON...", 732, 160, 9, colChipLt, engine.AlignLeft)
-		}
-		// status lines
-		lines := wrapText(st.status, 11, 220)
-		for i := 0; i < len(lines) && i < 2; i++ {
-			r.Text(lines[i], 732, 466+float64(i)*16, 11, colChipLt, engine.AlignLeft)
-		}
-		// bottom hint for viewport controls
-		r.Text("Drag markers (snap 1 m) · drag empty space to pan · arrows pan/zoom", 194, 520, 10, colInk.Alpha(160), engine.AlignLeft)
+		// Title block: one small caption, then the level name and validity dot.
+		r.Text("HAPHAZARD MARTIANS  /  LEVEL EDITOR", 180, 13, 8.5, edMuted, engine.AlignLeft)
+		statusCol := edGood
 		if !st.valid {
-			r.Rect(190, 106, 528, 24, colWarn.Alpha(35), true)
-			r.Text(fmt.Sprintf("%d validation problem(s). Open Validate to inspect them.", len(st.problems)), 200, 111, 11, colWarn, engine.AlignLeft)
+			statusCol = edWarn
+		}
+		r.Circle(engine.V(185, 34), 4.5, statusCol, true)
+		title := fmt.Sprintf("%s · #%d", st.def.Name, st.def.ID)
+		tsz := 16.5
+		for tsz > 10 && textW(title, tsz) > 368 {
+			tsz -= 0.5
+		}
+		if textW(title, tsz) > 370 {
+			title = clip(title, max(1, int(370/(tsz*0.6))))
+		}
+		r.Text(title, 196, 25, tsz, edText, engine.AlignLeft)
+		// Dock headings.
+		r.Text("ADD", 14, 78, 10, edAccentHi, engine.AlignLeft)
+		r.Text("OBJECTS", 14, 281, 10, edAccentHi, engine.AlignLeft)
+		r.Text("INSPECTOR", 776, 78, 10, edAccentHi, engine.AlignLeft)
+		// Inspector shows either a calm empty state or the selected item.
+		if len(st.selection) == 0 && !st.inspectLevel {
+			r.Text("Nothing selected", 776, 98, 15, edText, engine.AlignLeft)
+			y := 124.0
+			for _, ln := range wrapText("Tap an item on the terrain or in Objects to edit its properties.", 11.5, 168) {
+				if y > 174 {
+					break
+				}
+				r.Text(ln, 776, y, 11.5, edMuted, engine.AlignLeft)
+				y += 16
+			}
+			softRect(r, 776, 190, 176, 92, 8, edCard, edLine)
+			r.Text("QUICK TIPS", 788, 202, 9, edAccentHi, engine.AlignLeft)
+			tips := []string{"Drag markers to move.", "Drag ground to pan.", "View: grid, snap, zoom."}
+			ty := 220.0
+			for _, tip := range tips {
+				for _, ln := range wrapText(tip, 10.5, 152) {
+					if ty > 268 {
+						break
+					}
+					r.Text(ln, 788, ty, 10.5, edText, engine.AlignLeft)
+					ty += 16
+				}
+			}
+		} else {
+			obj := st.selName(st.primary())
+			if len(st.selection) > 1 {
+				obj = fmt.Sprintf("%s (+%d more)", obj, len(st.selection)-1)
+			}
+			osz := 15.0
+			for osz > 9 && textW(obj, osz) > 176 {
+				osz -= 0.5
+			}
+			if textW(obj, osz) > 176 {
+				obj = clip(obj, max(1, int(176/(osz*0.6))))
+			}
+			r.Text(obj, 776, 96, osz, edText, engine.AlignLeft)
+			r.Line(engine.V(776, 126), engine.V(952, 126), 1, edLine.Alpha(150))
+		}
+		// Viewport overlays stay out of sight while a sheet is open.
+		if !(st.showFile || st.showOpen || st.showValidate) {
+			// Quiet status strip at the bottom of the terrain view.
+			sy := editorStatusY + editorStatusH/2
+			maxW := editorStatusW - 36
+			softRect(r, editorStatusX, editorStatusY, editorStatusW, editorStatusH, 7, edPanel.Alpha(238), edLine)
+			r.Circle(engine.V(editorStatusX+13, sy), 3.5, edAccent, true)
+			status := st.status
+			ssz := 10.5
+			for ssz > 8.5 && textW(status, ssz) > maxW-4 {
+				ssz -= 0.5
+			}
+			if textW(status, ssz) > maxW {
+				status = clip(status, max(1, int(maxW/(ssz*0.6))))
+			}
+			r.Text(status, editorStatusX+22, sy-ssz/2-1, ssz, edText, engine.AlignLeft)
+			// A compact warning chip appears only when the level has problems.
+			if !st.valid {
+				msg := fmt.Sprintf("%d problem(s) · open Validate", len(st.problems))
+				rw := textW(msg, 10.5) + 38
+				softRect(r, editorStatusX, 76, rw, 32, 8, edPanel, edWarn)
+				r.Circle(engine.V(editorStatusX+14, 92), 3.5, edWarn, true)
+				r.Text(msg, editorStatusX+24, 86, 10.5, edWarn, engine.AlignLeft)
+			}
 		}
 	})
 
-	// ---- drawing: validation dialog ----
+	// ---- drawing: view popover and sheets ----
 	AddDraw(s, 19, func(_ engine.Camera, r engine.Renderer) {
+		modal := st.showFile || st.showOpen || st.showValidate
+		if st.showView && !modal {
+			softRect(r, editorViewPopX, editorViewPopY+3, editorViewPopW, editorViewPopH, 10, edShadow.Alpha(26), engine.Color{})
+			softRect(r, editorViewPopX, editorViewPopY, editorViewPopW, editorViewPopH, 10, edPanel, edLineStrong)
+		}
+		if st.showFile {
+			drawSheet(r, 260, 118, 440, 290, "FILE", "Start a new level, open a draft, or move level JSON.")
+		}
 		if st.showValidate {
-			r.Rect(196, 110, 528, 420, colPanel.Alpha(250), true)
-			r.Rect(196, 110, 528, 420, colNeon, false)
-			r.Text("VALIDATION", 210, 124, 16, colNeon, engine.AlignLeft)
-			r.Text(fmt.Sprintf("Shared validator · schema %d · physics %d", LevelSchemaVersion, LevelPhysicsVersion), 210, 146, 11, colMuted, engine.AlignLeft)
-			y := 172.0
+			short := len(st.problems) == 0 && st.importErr == ""
+			cardH := 408.0
+			if short {
+				cardH = 232
+			}
+			drawSheet(r, 228, 112, 504, cardH, "VALIDATION", fmt.Sprintf("Shared validator · schema %d · physics %d", LevelSchemaVersion, LevelPhysicsVersion))
+			y := 174.0
 			if st.importErr != "" {
-				for _, ln := range wrapText("Import: "+st.importErr, 13, 492) {
-					r.Text(ln, 210, y, 13, colWarn, engine.AlignLeft)
+				for _, ln := range wrapText("Import: "+st.importErr, 12.5, 464) {
+					r.Text(ln, 248, y, 12.5, edWarn, engine.AlignLeft)
 					y += 18
 				}
 				y += 6
 			}
-			if len(st.problems) == 0 && st.importErr == "" {
-				r.Text("Valid. No problems found.", 210, y, 14, colGood, engine.AlignLeft)
-				y += 22
-				r.Text("Level hash "+st.hash, 210, y, 12, colMuted, engine.AlignLeft)
+			if short {
+				r.Circle(engine.V(254, 182), 4, edGood, true)
+				r.Text("Valid. No problems found.", 266, 174, 14, edGood, engine.AlignLeft)
+				r.Text("Level hash "+st.hash, 266, 198, 12, edMuted, engine.AlignLeft)
 			}
 			for _, p := range st.problems {
-				for _, ln := range wrapText("• "+p, 13, 492) {
-					if y > 460 {
+				for _, ln := range wrapText("• "+p, 12.5, 464) {
+					if y > 446 {
 						break
 					}
-					r.Text(ln, 210, y, 13, colWarn, engine.AlignLeft)
+					r.Text(ln, 248, y, 12.5, edWarn, engine.AlignLeft)
 					y += 18
 				}
-				if y > 460 {
+				if y > 446 {
 					break
 				}
 				y += 4
 			}
 		}
 		if st.showOpen {
-			r.Rect(188, 104, 524, 430, colPanel.Alpha(252), true)
-			r.Rect(188, 104, 524, 430, colNeon, false)
-			r.Text("OPEN LEVEL OR SAVED DRAFT", 200, 114, 16, colNeon, engine.AlignLeft)
 			entries := openEntries(g.Host)
-			r.Text(fmt.Sprintf("%d saved or shipped levels · scroll with Open up/down", len(entries)), 200, 134, 10, colMuted, engine.AlignLeft)
+			drawSheet(r, 228, 112, 504, 408, "OPEN LEVEL OR SAVED DRAFT", fmt.Sprintf("%d saved or shipped levels · scroll with Open up/down", len(entries)))
 		}
 	})
 
@@ -869,12 +1166,20 @@ func levelEditorScene(g *engine.Game, arg any) *engine.Scene {
 		if in.DownKey {
 			st.cam.Zoom = math.Max(5, st.cam.Zoom*0.98)
 		}
-		if st.showOpen || st.showValidate {
+		if st.showFile || st.showOpen || st.showValidate {
 			st.dragging, st.panning = false, false
 			return
 		}
 		p := in.Pointer
-		inView := p.X >= viewport.X && p.X <= viewport.X+viewport.W && p.Y >= viewport.Y && p.Y <= viewport.Y+viewport.H
+		viewBtn := p.X >= editorViewBtnX && p.X <= editorViewBtnX+editorViewBtnW && p.Y >= editorViewBtnY && p.Y <= editorViewBtnY+editorViewBtnH
+		viewPop := st.showView && p.X >= editorViewPopX && p.X <= editorViewPopX+editorViewPopW && p.Y >= editorViewPopY && p.Y <= editorViewPopY+editorViewPopH
+		if st.showView && in.Pressed && !viewBtn && !viewPop {
+			st.showView = false
+			st.dragging, st.panning = false, false
+			refresh()
+			return
+		}
+		inView := p.X >= viewport.X && p.X <= viewport.X+viewport.W && p.Y >= viewport.Y && p.Y <= viewport.Y+viewport.H && !viewBtn && !viewPop && p.Y < editorStatusY
 		if in.Pressed && inView {
 			if hit := st.pick(p, s.Cam); hit.Kind != "" {
 				st.pressToggle = false
@@ -886,6 +1191,7 @@ func levelEditorScene(g *engine.Game, arg any) *engine.Scene {
 				} else {
 					st.selection = []editorSel{hit}
 				}
+				st.inspectLevel = false
 				st.dragSel = hit
 				st.dragBefore = cloneDef(st.def)
 				st.dragDirty = false
@@ -898,6 +1204,7 @@ func levelEditorScene(g *engine.Game, arg any) *engine.Scene {
 				if !st.multi {
 					st.selection = nil
 				}
+				st.inspectLevel = false
 				st.panning = true
 				st.dragging = false
 				st.last = p
@@ -920,8 +1227,15 @@ func levelEditorScene(g *engine.Game, arg any) *engine.Scene {
 				st.redo = nil
 				refresh()
 				st.autosave()
-			} else if st.dragging && st.multi && st.pressToggle {
-				st.toggleSelection(st.dragSel)
+			} else if st.dragging {
+				if st.multi && st.pressToggle {
+					st.toggleSelection(st.dragSel)
+				}
+				if len(st.selection) == 0 {
+					st.status = "Level properties"
+				} else {
+					st.status = "Selected " + st.selName(st.primary())
+				}
 				refresh()
 			}
 			st.dragging, st.panning, st.pressToggle = false, false, false
@@ -951,6 +1265,9 @@ func (st *levelEditorState) cleanSelection() {
 		}
 	}
 	st.selection = keep
+	if len(keep) > 0 {
+		st.inspectLevel = false
+	}
 }
 
 func (st *levelEditorState) selExists(s editorSel) bool {
@@ -999,9 +1316,11 @@ func (st *levelEditorState) clickSelect(s editorSel) {
 	st.importErr = ""
 	if s.Kind == "" {
 		st.selection = nil
+		st.inspectLevel = true
 		st.status = "Level properties"
 		return
 	}
+	st.inspectLevel = false
 	if st.multi {
 		st.toggleSelection(s)
 	} else {
@@ -1046,6 +1365,23 @@ func (st *levelEditorState) hierarchy() []editorHierRow {
 		rows = append(rows, editorHierRow{editorSel{"sample", i}, fmt.Sprintf("Sample %d (at %.2f)", i+1, sp.At)})
 	}
 	return rows
+}
+
+func (st *levelEditorState) reveal(s editorSel) {
+	if s.Kind == "" || len(st.hierRows) == 0 {
+		return
+	}
+	for i, row := range st.hierarchy() {
+		if row.Sel != s {
+			continue
+		}
+		if i < st.hierScroll {
+			st.hierScroll = i
+		} else if i >= st.hierScroll+len(st.hierRows) {
+			st.hierScroll = i - len(st.hierRows) + 1
+		}
+		return
+	}
 }
 
 func (st *levelEditorState) markerPos(s editorSel) (engine.Vec2, bool) {
@@ -1377,6 +1713,13 @@ func (st *levelEditorState) applyPropText(key, raw string) {
 	raw = strings.TrimSpace(raw)
 	st.pendingField = ""
 	before := cloneDef(st.def)
+	commit := func(msg string) {
+		if reflect.DeepEqual(before, st.def) {
+			st.status = "No change"
+			return
+		}
+		st.commit(before, msg)
+	}
 	sel := st.primary()
 	fail := func(kind string) {
 		st.status = "Not a valid " + kind
@@ -1485,7 +1828,7 @@ func (st *levelEditorState) applyPropText(key, raw string) {
 			}
 		}
 		if changed {
-			st.commit(before, fmt.Sprintf("Set %s to %s", key, raw))
+			commit(fmt.Sprintf("Set %s to %s", key, raw))
 		}
 		return
 	}
@@ -1523,7 +1866,7 @@ func (st *levelEditorState) applyPropText(key, raw string) {
 		default:
 			return
 		}
-		st.commit(before, fmt.Sprintf("Ramp %d %s: %s", sel.Index+1, key, raw))
+		commit(fmt.Sprintf("Ramp %d %s: %s", sel.Index+1, key, raw))
 	case "feature":
 		if sel.Index >= len(st.def.Features) {
 			return
@@ -1563,7 +1906,7 @@ func (st *levelEditorState) applyPropText(key, raw string) {
 		default:
 			return
 		}
-		st.commit(before, fmt.Sprintf("Feature %d %s: %s", sel.Index+1, key, raw))
+		commit(fmt.Sprintf("Feature %d %s: %s", sel.Index+1, key, raw))
 	case "gap":
 		if sel.Index >= len(st.def.Gaps) {
 			return
@@ -1585,7 +1928,7 @@ func (st *levelEditorState) applyPropText(key, raw string) {
 		default:
 			return
 		}
-		st.commit(before, fmt.Sprintf("Gap %d %s: %s", sel.Index+1, key, raw))
+		commit(fmt.Sprintf("Gap %d %s: %s", sel.Index+1, key, raw))
 	case "sample":
 		if sel.Index >= len(st.def.SamplePoints) {
 			return
@@ -1607,7 +1950,7 @@ func (st *levelEditorState) applyPropText(key, raw string) {
 		default:
 			return
 		}
-		st.commit(before, fmt.Sprintf("Sample %d %s: %s", sel.Index+1, key, raw))
+		commit(fmt.Sprintf("Sample %d %s: %s", sel.Index+1, key, raw))
 	}
 }
 
@@ -1687,6 +2030,8 @@ func (st *levelEditorState) pasteSelection() {
 		return
 	}
 	st.selection = added
+	st.inspectLevel = false
+	st.reveal(st.primary())
 	st.commit(before, fmt.Sprintf("Pasted %d object(s)", len(added)))
 }
 
@@ -1732,6 +2077,7 @@ func (st *levelEditorState) deleteSelection() {
 		}
 	}
 	st.selection = nil
+	st.inspectLevel = false
 	if removed == 0 {
 		return
 	}
@@ -1815,6 +2161,8 @@ func (st *levelEditorState) addRamp() {
 	before := cloneDef(st.def)
 	st.def.Ramps = append(st.def.Ramps, rp)
 	st.selection = []editorSel{{"ramp", len(st.def.Ramps) - 1}}
+	st.inspectLevel = false
+	st.reveal(st.primary())
 	st.commit(before, fmt.Sprintf("Added ramp at %.0f m", rp.Foot(st.def.Length)))
 }
 
@@ -1839,6 +2187,8 @@ func (st *levelEditorState) addGap() {
 	before := cloneDef(st.def)
 	st.def.Gaps = append(st.def.Gaps, gp)
 	st.selection = []editorSel{{"gap", len(st.def.Gaps) - 1}}
+	st.inspectLevel = false
+	st.reveal(st.primary())
 	st.commit(before, "Added gap")
 }
 
@@ -1858,6 +2208,8 @@ func (st *levelEditorState) addFeature(kind string) {
 	before := cloneDef(st.def)
 	st.def.Features = append(st.def.Features, f)
 	st.selection = []editorSel{{"feature", len(st.def.Features) - 1}}
+	st.inspectLevel = false
+	st.reveal(st.primary())
 	st.commit(before, "Added "+kind)
 }
 
@@ -1882,6 +2234,8 @@ func (st *levelEditorState) addSample() {
 	before := cloneDef(st.def)
 	st.def.SamplePoints = append(st.def.SamplePoints, SamplePoint{At: at, Height: 1.2})
 	st.selection = []editorSel{{"sample", len(st.def.SamplePoints) - 1}}
+	st.inspectLevel = false
+	st.reveal(st.primary())
 	st.commit(before, "Added sample")
 }
 
@@ -1890,6 +2244,7 @@ func (st *levelEditorState) addSample() {
 func (st *levelEditorState) openDef(d LevelDef) {
 	st.def = cloneDef(d)
 	st.selection = nil
+	st.inspectLevel = false
 	st.undo = nil
 	st.redo = nil
 	st.propScroll = 0
@@ -1915,6 +2270,7 @@ func (st *levelEditorState) doImport(raw string) {
 	before := cloneDef(st.def)
 	st.def = cloneDef(d)
 	st.selection = nil
+	st.inspectLevel = false
 	st.undo = append(st.undo, before)
 	st.redo = nil
 	st.openScroll, st.hierScroll, st.propScroll = 0, 0, 0
