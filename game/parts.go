@@ -25,6 +25,7 @@ type PartDef struct {
 	Cost   int
 	Radius float64
 	Mass   float64
+	Grip   float64 // body friction factor: how well the part holds the ground
 	Wheel  bool
 	Motor  bool
 	Color  engine.Color
@@ -36,16 +37,27 @@ type PartDef struct {
 }
 
 var Parts = []PartDef{
-	{KFrame, "Frame", 1, 0.3, 1.0, false, false, engine.RGB(214, 214, 220), "Joins parts",
-		[2]string{"Cheap and light. It joins the other parts into one rover.", "It slides instead of rolling, so keep it off the ground."}},
-	{KWheel, "Free wheel", 2, 0.5, 1.0, true, false, engine.RGB(60, 60, 70), "Rolls, no power",
-		[2]string{"Rolls over the ground but cannot push the rover.", "Carries weight and stops the frame dragging."}},
-	{KMotor, "Motor wheel", 4, 0.5, 1.4, true, true, engine.RGB(236, 120, 60), "Powered: drives",
-		[2]string{"A powered wheel that pushes the rover forward.", "Every rover needs a motor. More motors climb steeper hills."}},
-	{KMast, "Navcam mast", 2, 0.3, 1.5, false, false, engine.RGB(90, 170, 230), "Camera, need 1",
-		[2]string{"The camera that reads the terrain. Every rover needs one.", "Stand it on top, where it will not scrape the ground."}},
-	{KGripMotor, "Grip motor", 6, 0.5, 1.7, true, true, engine.RGB(110, 190, 150), "More grip",
-		[2]string{"A heavier motor wheel with more grip on loose ground.", "Costs more credits and weighs more than a motor wheel."}},
+	{Kind: KFrame, Name: "Frame", Cost: 1, Radius: 0.3, Mass: 1.0, Grip: 0.4, Color: engine.RGB(214, 214, 220), Does: "Joins parts",
+		Guide: [2]string{"Cheap and light. It joins the other parts into one rover.", "It slides instead of rolling, so keep it off the ground."}},
+	{Kind: KWheel, Name: "Free wheel", Cost: 2, Radius: 0.5, Mass: 1.0, Grip: 1.0, Wheel: true, Color: engine.RGB(60, 60, 70), Does: "Rolls, no power",
+		Guide: [2]string{"Rolls over the ground but cannot push the rover.", "Carries weight and stops the frame dragging."}},
+	{Kind: KMotor, Name: "Motor wheel", Cost: 4, Radius: 0.5, Mass: 1.4, Grip: 1.0, Wheel: true, Motor: true, Color: engine.RGB(236, 120, 60), Does: "Powered: drives",
+		Guide: [2]string{"A powered wheel that pushes the rover forward.", "Every rover needs a motor. More motors climb steeper hills."}},
+	{Kind: KMast, Name: "Navcam mast", Cost: 2, Radius: 0.3, Mass: 1.5, Grip: 0.4, Color: engine.RGB(90, 170, 230), Does: "Camera, need 1",
+		Guide: [2]string{"The camera that reads the terrain. Every rover needs one.", "Stand it on top, where it will not scrape the ground."}},
+	{Kind: KGripMotor, Name: "Grip motor", Cost: 6, Radius: 0.5, Mass: 1.7, Grip: 1.5, Wheel: true, Motor: true, Color: engine.RGB(110, 190, 150), Does: "More grip",
+		Guide: [2]string{"A heavier motor wheel with more grip on loose ground.", "Costs more credits and weighs more than a motor wheel."}},
+}
+
+// StatLine is the compact numeric summary for a parts guide row: cost, mass,
+// radius, grip and drive limit. Keep it within 70 characters so it fits the
+// guide at sizeSmall.
+func (p PartDef) StatLine() string {
+	drive := "no drive"
+	if p.Motor {
+		drive = fmt.Sprintf("%.0f rad/s, top %.1f m/s", physics.MaxOmega, physics.MaxOmega*p.Radius)
+	}
+	return fmt.Sprintf("%d cr · mass %.1f · radius %.2f m · grip %.2f · %s", p.Cost, p.Mass, p.Radius, p.Grip, drive)
 }
 
 func PartOf(k Kind) (PartDef, bool) {
@@ -209,13 +221,7 @@ func SpawnRover(w *physics.World, d Design, originX, groundY float64) *Rover {
 			Radius:  p.Radius,
 			InvMass: 1 / p.Mass,
 			Wheel:   p.Wheel, Motor: p.Motor,
-			Friction: 0.4,
-		}
-		if p.Wheel {
-			b.Friction = 1
-		}
-		if c.K == KGripMotor {
-			b.Friction = 1.5
+			Friction: p.Grip,
 		}
 		w.AddBody(b)
 		r.Bodies = append(r.Bodies, b)

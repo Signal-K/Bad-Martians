@@ -1,0 +1,59 @@
+{
+  "date": "2026-12-28",
+  "title": "Rille run",
+  "story": "A long ridge with a rough crest. The supply drop is on the far side.",
+  "reward": {
+    "credits": 4,
+    "free_retry": 1
+  },
+  "level": {
+    "schema_version": 1,
+    "physics_version": 1,
+    "id": 139,
+    "name": "Rille Run",
+    "blurb": "A long ridge with a rough crest.",
+    "theme": {
+      "biome": "ridge"
+    },
+    "rules": {
+      "credits": 40,
+      "par": 24,
+      "parts_kit": {
+        "frame": 10,
+        "wheel": 5,
+        "motor": 4,
+        "grip_motor": 3,
+        "mast": 1
+      }
+    },
+    "world": {
+      "length": 130,
+      "generator": {
+        "seed": 907,
+        "hill": 3.2,
+        "traction": 1.0,
+        "mix": {
+          "bedrock": 3,
+          "sand": 1,
+          "soil": 2
+        }
+      }
+    },
+    "markers": {
+      "samples": [
+        {
+          "at": 0.3,
+          "height": 1.0
+        },
+        {
+          "at": 0.55,
+          "height": 1.2
+        },
+        {
+          "at": 0.8,
+          "height": 1.0
+        }
+      ]
+    }
+  }
+}

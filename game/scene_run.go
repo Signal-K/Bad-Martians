@@ -119,10 +119,14 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 		Track(g.Host, EvRunAbandoned, p)
 	}
 	ab := AddButton(s, 24, 10, 90, 44, "Abort", func() {
-		if run.Outcome == Running {
+		if run.Outcome == Running && ses.Editor == nil {
 			abandoned("abort")
 		}
 		ses.NoteFailure(run)
+		if ses.Editor != nil {
+			g.Load(SceneLevelEditor, ses.Editor.returnArg())
+			return
+		}
 		g.Load(SceneBuild, ses)
 	})
 	ab.Pin(-1, -1).Icon = IconBack
@@ -317,7 +321,7 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 				if run.Outcome != Won {
 					cause = run.Diagnose()
 				}
-				g.Load(SceneResult, &ResultArg{Session: ses, Outcome: run.Outcome, Stars: run.Stars(), Cause: cause,
+				g.Load(SceneResult, &ResultArg{Session: ses, Outcome: run.Outcome, Stars: run.Stars(), Objectives: run.Objectives(), Cause: cause,
 					Time: run.Time, Samples: run.SamplesGot(), Total: len(run.Got), Score: run.Score(),
 					Distance: run.Progress() * (lvl.GoalX - lvl.StartX), TopSpeed: run.TopSpeed, MaxAir: run.MaxAir, Stunts: run.Stunts,
 					Damaged: run.Damaged(), Ghost: rec.Ghost(run.Time), Inputs: inputs.Encode()})

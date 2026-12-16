@@ -1,6 +1,9 @@
 package game
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // referenceDesigns is a library of rovers a player might build: tiny and
 // cheap, compact and motor-heavy, tall, long and braced, wheel-and-motor mixes.
@@ -75,6 +78,36 @@ func TestNoSingleDesignClearsEveryLevel(t *testing.T) {
 		if 2*n > len(LevelDefs) {
 			t.Errorf("design %q clears %d of %d levels; no rover may win more than half", name, n, len(LevelDefs))
 		}
+	}
+}
+
+// Mission kits limit which parts a rover may use and how many of each, and
+// the tray stops offering more at the kit limit.
+func TestMissionKitRules(t *testing.T) {
+	def := LevelDef{Credits: 30, Kit: map[Kind]int{KFrame: 2, KWheel: 1, KMotor: 1, KMast: 1}}
+	ok := Design{Cells: []Cell{{0, 0, KMotor}, {1, 0, KFrame}, {2, 0, KFrame}, {1, 1, KMast}}}
+	if p := RuleProblems(def, ok); len(p) != 0 {
+		t.Fatalf("legal kit rover rejected: %v", p)
+	}
+	grip := Design{Cells: []Cell{{0, 0, KGripMotor}, {1, 0, KFrame}, {1, 1, KMast}}}
+	if p := RuleProblems(def, grip); len(p) == 0 || !strings.Contains(p[0], "not in this lander kit") {
+		t.Fatalf("grip motor should be outside the kit: %v", p)
+	}
+	tooMany := Design{Cells: []Cell{{0, 0, KMotor}, {1, 0, KMotor}, {2, 0, KFrame}, {3, 0, KFrame}, {1, 1, KMast}}}
+	if p := RuleProblems(def, tooMany); len(p) == 0 {
+		t.Fatal("over-kit rover accepted")
+	}
+	ses := NewSession(&Level{LevelDef: def})
+	ses.Design = ok
+	if ses.CanAdd(KFrame) != 0 || ses.CanAdd(KMotor) != 0 || ses.CanAdd(KGripMotor) != 0 {
+		t.Fatalf("tray should stop at kit: frame %d motor %d grip %d", ses.CanAdd(KFrame), ses.CanAdd(KMotor), ses.CanAdd(KGripMotor))
+	}
+	ses.Design = Design{}
+	if got := ses.CanAdd(KFrame); got != 2 {
+		t.Fatalf("frame kit count %d, want 2", got)
+	}
+	if got := ses.CanAdd(KWheel); got != 1 {
+		t.Fatalf("wheel kit count %d, want 1", got)
 	}
 }
 

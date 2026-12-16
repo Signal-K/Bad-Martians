@@ -7,20 +7,53 @@
     "free_retry": 1
   },
   "level": {
+    "schema_version": 1,
+    "physics_version": 1,
     "id": 115,
     "name": "Ration Day",
     "blurb": "Two motors at most. Sandy patches.",
-    "biome": "dunes",
-    "length": 95,
-    "seed": 824,
-    "credits": 24,
-    "par": 24,
-    "hill": 1.4,
-    "traction": 1.0,
-    "mix": {
-      "soil": 3,
-      "sand": 2
+    "theme": {
+      "biome": "dunes"
     },
-    "max_motors": 2
+    "rules": {
+      "credits": 24,
+      "par": 24,
+      "parts_kit": {
+        "frame": 10,
+        "wheel": 5,
+        "motor": 4,
+        "grip_motor": 3,
+        "mast": 1
+      },
+      "max_motors": 2
+    },
+    "world": {
+      "length": 95,
+      "generator": {
+        "seed": 824,
+        "hill": 1.4,
+        "traction": 1.0,
+        "mix": {
+          "soil": 3,
+          "sand": 2
+        }
+      }
+    },
+    "markers": {
+      "samples": [
+        {
+          "at": 0.3,
+          "height": 1.0
+        },
+        {
+          "at": 0.55,
+          "height": 1.2
+        },
+        {
+          "at": 0.8,
+          "height": 1.0
+        }
+      ]
+    }
   }
 }

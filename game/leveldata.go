@@ -17,51 +17,34 @@ var dataFS embed.FS
 // Biomes are the terrain families a level can declare.
 var Biomes = []string{"plains", "dunes", "boulders", "ridge", "crater", "ice"}
 
-type levelFile struct {
-	ID             int                  `json:"id"`
-	Name           string               `json:"name"`
-	Blurb          string               `json:"blurb"`
-	Biome          string               `json:"biome"`
-	Body           string               `json:"body,omitempty"`
-	Gravity        float64              `json:"gravity,omitempty"`
-	Length         float64              `json:"length"`
-	Seed           uint64               `json:"seed"`
-	Credits        int                  `json:"credits"`
-	Par            float64              `json:"par"`
-	Hill           float64              `json:"hill"`
-	Traction       float64              `json:"traction"`
-	Mix            map[string]float64   `json:"mix"`
-	Gaps           int                  `json:"gaps,omitempty"`
-	GapWidth       float64              `json:"gap_width,omitempty"`
-	MaxWidth       int                  `json:"max_width,omitempty"`
-	MaxParts       int                  `json:"max_parts,omitempty"`
-	MaxMotor       int                  `json:"max_motors,omitempty"`
-	StuntsRequired int                  `json:"stunts_required,omitempty"`
-	Ramps          []rampFile           `json:"ramps,omitempty"`
-	Features       []terrainFeatureFile `json:"features,omitempty"`
-}
-
-type terrainFeatureFile struct {
-	Type     string  `json:"type"`
-	At       float64 `json:"at"`
-	Width    float64 `json:"width"`
-	Height   float64 `json:"height"`
-	Friction float64 `json:"friction,omitempty"`
-	Drag     float64 `json:"drag,omitempty"`
-}
-
-// rampFile is a launch ramp in a level file (see Ramp).
-type rampFile struct {
-	At   float64 `json:"at"`
-	Rise float64 `json:"rise"`
-	Run  float64 `json:"run"`
-	Fall float64 `json:"fall,omitempty"`
-}
-
 // Reward is what a mission pays out on completion.
 type Reward struct {
-	Credits   int `json:"credits"`
-	FreeRetry int `json:"free_retry"`
+	Credits   int    `json:"credits"`
+	FreeRetry int    `json:"free_retry"`
+	Unlocks   []Kind `json:"unlocks,omitempty"` // part keys unlocked on first clear
+}
+
+func validateReward(r Reward) error {
+	if r.Credits < 0 || r.FreeRetry < 0 || r.Credits > 50 || r.FreeRetry > 5 {
+		return fmt.Errorf("reward out of range: %+v", r)
+	}
+	if len(r.Unlocks) > 2 {
+		return fmt.Errorf("reward unlocks at most 2 parts: %+v", r.Unlocks)
+	}
+	seen := map[Kind]bool{}
+	for _, k := range r.Unlocks {
+		if _, ok := PartOf(k); !ok {
+			return fmt.Errorf("reward unlocks unknown part %q", k)
+		}
+		if k == KMast {
+			return fmt.Errorf("reward cannot unlock the mast: every rover carries one")
+		}
+		if seen[k] {
+			return fmt.Errorf("reward unlocks %s twice", k)
+		}
+		seen[k] = true
+	}
+	return nil
 }
 
 // Mission is a hand-authored level with a date and a reward.
@@ -114,29 +97,19 @@ func DailyMissionFor(date string) (Mission, bool) {
 }
 
 type missionFile struct {
-	Date   string    `json:"date"`
-	Title  string    `json:"title"`
-	Story  string    `json:"story"`
-	Reward Reward    `json:"reward"`
-	Level  levelFile `json:"level"`
+	Date   string        `json:"date"`
+	Title  string        `json:"title"`
+	Story  string        `json:"story"`
+	Reward Reward        `json:"reward"`
+	Level  levelDocument `json:"level"`
 }
 
 type dailyRotationFile struct {
-	Slot   int       `json:"slot"`
-	Title  string    `json:"title"`
-	Story  string    `json:"story"`
-	Reward Reward    `json:"reward,omitempty"`
-	Level  levelFile `json:"level"`
-}
-
-// ParseLevel decodes and validates one level file. Unknown fields are errors,
-// so a typo in a hand-written file is caught rather than ignored.
-func ParseLevel(data []byte) (LevelDef, error) {
-	var f levelFile
-	if err := strictJSON(data, &f); err != nil {
-		return LevelDef{}, err
-	}
-	return f.def()
+	Slot   int           `json:"slot"`
+	Title  string        `json:"title"`
+	Story  string        `json:"story"`
+	Reward Reward        `json:"reward,omitempty"`
+	Level  levelDocument `json:"level"`
 }
 
 // ParseMission decodes and validates one mission file.
@@ -151,12 +124,15 @@ func ParseMission(data []byte) (Mission, error) {
 	if strings.TrimSpace(f.Title) == "" {
 		return Mission{}, fmt.Errorf("title is required")
 	}
-	if f.Reward.Credits < 0 || f.Reward.FreeRetry < 0 || f.Reward.Credits > 50 || f.Reward.FreeRetry > 5 {
-		return Mission{}, fmt.Errorf("reward out of range: %+v", f.Reward)
+	if err := validateReward(f.Reward); err != nil {
+		return Mission{}, err
 	}
-	def, err := f.Level.def()
+	def, err := f.Level.levelDef()
 	if err != nil {
 		return Mission{}, fmt.Errorf("level: %w", err)
+	}
+	if errs := ValidateLevel(def); len(errs) > 0 {
+		return Mission{}, fmt.Errorf("level: %s", strings.Join(errs, "; "))
 	}
 	return Mission{Date: f.Date, Title: f.Title, Story: f.Story, Reward: f.Reward, Level: def}, nil
 }
@@ -171,110 +147,6 @@ func strictJSON(data []byte, v any) error {
 		return fmt.Errorf("trailing data after the JSON object")
 	}
 	return nil
-}
-
-func (f levelFile) def() (LevelDef, error) {
-	d := LevelDef{ID: f.ID, Name: f.Name, Blurb: f.Blurb, Biome: f.Biome, Body: f.Body, Length: f.Length,
-		Seed: f.Seed, Credits: f.Credits, Par: f.Par, Hill: f.Hill, Traction: f.Traction,
-		Gaps: f.Gaps, GapWidth: f.GapWidth, MaxWidth: f.MaxWidth, MaxParts: f.MaxParts, MaxMotor: f.MaxMotor,
-		Gravity: f.Gravity, StuntsRequired: f.StuntsRequired}
-	if err := f.addRamps(&d); err != nil {
-		return d, err
-	}
-	switch {
-	case f.ID <= 0:
-		return d, fmt.Errorf("id must be positive")
-	case strings.TrimSpace(f.Name) == "":
-		return d, fmt.Errorf("level %d: name is required", f.ID)
-	case f.Length < 40 || f.Length > 400:
-		return d, fmt.Errorf("level %d: length %.0f outside 40..400 m", f.ID, f.Length)
-	case f.Credits < 4 || f.Credits > 60:
-		return d, fmt.Errorf("level %d: credits %d outside 4..60", f.ID, f.Credits)
-	case f.Par <= 0:
-		return d, fmt.Errorf("level %d: par must be positive", f.ID)
-	case f.Hill < 0 || f.Hill > 8:
-		return d, fmt.Errorf("level %d: hill %.1f outside 0..8 m", f.ID, f.Hill)
-	case f.Gravity < 0 || f.Gravity > 12:
-		return d, fmt.Errorf("level %d: gravity %.1f outside 0..12 m/s²", f.ID, f.Gravity)
-	case f.StuntsRequired < 0 || f.StuntsRequired > 12:
-		return d, fmt.Errorf("level %d: stunts_required %d outside 0..12", f.ID, f.StuntsRequired)
-	}
-	switch {
-	case f.Gaps < 0 || f.Gaps > 6:
-		return d, fmt.Errorf("level %d: gaps %d outside 0..6", f.ID, f.Gaps)
-	case f.GapWidth < 0 || f.GapWidth > 6:
-		return d, fmt.Errorf("level %d: gap_width %.1f outside 0..6 m", f.ID, f.GapWidth)
-	case f.MaxWidth < 0 || f.MaxWidth > GridW:
-		return d, fmt.Errorf("level %d: max_width %d outside 0..%d", f.ID, f.MaxWidth, GridW)
-	case f.MaxMotor < 0 || f.MaxMotor > 12:
-		return d, fmt.Errorf("level %d: max_motors %d outside 0..12", f.ID, f.MaxMotor)
-	case f.MaxParts < 0 || (f.MaxParts > 0 && f.MaxParts < 3):
-		return d, fmt.Errorf("level %d: max_parts %d must be 0 or at least 3", f.ID, f.MaxParts)
-	}
-	if d.Traction == 0 {
-		d.Traction = 1
-	}
-	if d.Traction < 0.3 || d.Traction > 2 {
-		return d, fmt.Errorf("level %d: traction %.2f outside 0.3..2", f.ID, d.Traction)
-	}
-	ok := false
-	for _, b := range Biomes {
-		ok = ok || b == f.Biome
-	}
-	if !ok {
-		return d, fmt.Errorf("level %d: biome %q not one of %v", f.ID, f.Biome, Biomes)
-	}
-	if _, known := Bodies[f.Body]; f.Body != "" && !known {
-		return d, fmt.Errorf("level %d: body %q is not a known world", f.ID, f.Body)
-	}
-	total := 0.0
-	for k, w := range f.Mix {
-		c, known := ClassFromKey(k)
-		if !known {
-			return d, fmt.Errorf("level %d: unknown class %q in mix", f.ID, k)
-		}
-		if w < 0 {
-			return d, fmt.Errorf("level %d: negative weight for %q", f.ID, k)
-		}
-		d.Mix[c] = w
-		total += w
-	}
-	if total <= 0 {
-		return d, fmt.Errorf("level %d: mix needs at least one positive weight", f.ID)
-	}
-	if len(f.Features) > 16 {
-		return d, fmt.Errorf("level %d: at most 16 terrain features", f.ID)
-	}
-	for i, feature := range f.Features {
-		if _, known := terrainFeatureProfiles[feature.Type]; !known {
-			return d, fmt.Errorf("level %d feature %d: unknown type %q", f.ID, i+1, feature.Type)
-		}
-		if feature.At < 0.1 || feature.At > 0.9 {
-			return d, fmt.Errorf("level %d feature %d: at %.2f must be between 0.1 and 0.9", f.ID, i+1, feature.At)
-		}
-		if feature.Width < 5 || feature.Width > 60 || feature.Width > f.Length*0.8 {
-			return d, fmt.Errorf("level %d feature %d: width %.1f outside 5..min(60, 80%% level length)", f.ID, i+1, feature.Width)
-		}
-		if feature.Height < 0.2 || feature.Height > 8 {
-			return d, fmt.Errorf("level %d feature %d: height %.1f outside 0.2..8 m", f.ID, i+1, feature.Height)
-		}
-		friction, drag := feature.Friction, feature.Drag
-		if feature.Type == "quicksand" {
-			if friction == 0 {
-				friction = 0.38
-			}
-			if drag == 0 {
-				drag = 2.0
-			}
-			if friction < 0.1 || friction > 1.5 || drag < 0.1 || drag > 6 {
-				return d, fmt.Errorf("level %d feature %d: quicksand friction must be 0.1..1.5 and drag 0.1..6", f.ID, i+1)
-			}
-		} else if friction != 0 || drag != 0 {
-			return d, fmt.Errorf("level %d feature %d: friction and drag can only be set on quicksand", f.ID, i+1)
-		}
-		d.Features = append(d.Features, TerrainFeature{Type: feature.Type, At: feature.At, Width: feature.Width, Height: feature.Height, Friction: friction, Drag: drag})
-	}
-	return d, nil
 }
 
 // LoadLevels reads every level file in fsys (data/levels), sorted by id, and
@@ -430,12 +302,15 @@ func loadDailyRotation(fsys fs.FS) ([]Mission, error) {
 		if strings.TrimSpace(f.Title) == "" || strings.TrimSpace(f.Story) == "" {
 			return nil, fmt.Errorf("%s: title and story are required", name)
 		}
-		if f.Reward.Credits < 0 || f.Reward.FreeRetry < 0 || f.Reward.Credits > 50 || f.Reward.FreeRetry > 5 {
-			return nil, fmt.Errorf("%s: reward out of range: %+v", name, f.Reward)
+		if err := validateReward(f.Reward); err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
 		}
-		def, err := f.Level.def()
+		def, err := f.Level.levelDef()
 		if err != nil {
 			return nil, fmt.Errorf("%s level: %w", name, err)
+		}
+		if errs := ValidateLevel(def); len(errs) > 0 {
+			return nil, fmt.Errorf("%s level: %s", name, strings.Join(errs, "; "))
 		}
 		if def.ID < 200 || seenIDs[def.ID] {
 			return nil, fmt.Errorf("%s: daily rotation level ids must be unique and at least 200", name)
@@ -478,34 +353,3 @@ const (
 	rampGap      = 6.0  // metres of ground between two ramps
 	rampClearEnd = 10.0 // a ramp's landing ends this far before the finish
 )
-
-// addRamps validates the file's ramps and adds them to d.
-func (f levelFile) addRamps(d *LevelDef) error {
-	if len(f.Ramps) > maxRamps {
-		return fmt.Errorf("level %d: at most %d ramps", f.ID, maxRamps)
-	}
-	for i, r := range f.Ramps {
-		rp := Ramp{At: r.At, Rise: r.Rise, Run: r.Run, Fall: r.Fall}
-		switch {
-		case r.At < 0.1 || r.At > 0.8:
-			return fmt.Errorf("level %d ramp %d: at %.2f must be between 0.1 and 0.8", f.ID, i+1, r.At)
-		case r.Rise < 0.3 || r.Rise > 6:
-			return fmt.Errorf("level %d ramp %d: rise %.2f must be between 0.3 and 6 m", f.ID, i+1, r.Rise)
-		case r.Run < 2 || r.Run > 24:
-			return fmt.Errorf("level %d ramp %d: run %.2f must be between 2 and 24 m", f.ID, i+1, r.Run)
-		case r.Fall < 0 || r.Fall > 10:
-			return fmt.Errorf("level %d ramp %d: fall %.2f must be between 0 and 10 m", f.ID, i+1, r.Fall)
-		case rp.Angle() > maxRampAngle:
-			return fmt.Errorf("level %d ramp %d: steeper than 45 degrees", f.ID, i+1)
-		case rp.End(f.Length) > f.Length-rampClearEnd:
-			return fmt.Errorf("level %d ramp %d: ends too close to the finish", f.ID, i+1)
-		}
-		for _, o := range d.Ramps {
-			if rp.Foot(f.Length) < o.End(f.Length)+rampGap && o.Foot(f.Length) < rp.End(f.Length)+rampGap {
-				return fmt.Errorf("level %d ramp %d: overlaps another ramp", f.ID, i+1)
-			}
-		}
-		d.Ramps = append(d.Ramps, rp)
-	}
-	return nil
-}

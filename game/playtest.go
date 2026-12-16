@@ -140,10 +140,39 @@ func randomDesign(rg *rng) Design {
 // LevelReport is how the design pool fares on one level.
 type LevelReport struct {
 	Level                    *Level
+	Source                   string // campaign, mission DATE, or rotation N
 	Legal, Winners, UnderPar int
 	CheapestWin, CheapestPar int                           // credits; 0 = none
 	FastestWin               float64                       // seconds; 0 = none
 	Results                  map[string]map[string]Attempt // design key -> pilot -> attempt
+}
+
+// WinRate is the share of legal generated rovers that win with a bot.
+func (r LevelReport) WinRate() float64 { return pct(r.Winners, r.Legal) }
+
+// UnderParRate is the share of legal rovers that finish under par with a bot.
+func (r LevelReport) UnderParRate() float64 { return pct(r.UnderPar, r.Legal) }
+
+// PlaytestLevel is one level in the campaign balance sweep and where it lives.
+type PlaytestLevel struct {
+	Source string
+	Level  *Level
+}
+
+// CampaignLevels lists every campaign level, authored daily mission and
+// rotation map. The balance report and tests use the same list.
+func CampaignLevels() []PlaytestLevel {
+	out := make([]PlaytestLevel, 0, len(LevelDefs)+len(Missions)+len(DailyRotations))
+	for _, d := range LevelDefs {
+		out = append(out, PlaytestLevel{Source: "campaign", Level: BuildLevel(d)})
+	}
+	for _, m := range Missions {
+		out = append(out, PlaytestLevel{Source: "mission " + m.Date, Level: BuildLevel(m.Level)})
+	}
+	for i, m := range DailyRotations {
+		out = append(out, PlaytestLevel{Source: fmt.Sprintf("rotation %d", i+1), Level: BuildLevel(m.Level)})
+	}
+	return out
 }
 
 // Lab holds every attempt of every legal design, so expeditions replay cheaply.
@@ -153,12 +182,25 @@ type Lab struct {
 	Reports []*LevelReport
 }
 
-// NewLab drives every legal design with every pilot on each level.
+// NewLab drives every legal design with every pilot on each level id.
 func NewLab(levelIDs []int, designs []Design) *Lab {
-	lab := &Lab{Designs: designs}
+	levels := make([]PlaytestLevel, 0, len(levelIDs))
 	for _, id := range levelIDs {
 		l := GetLevel(id)
-		rep := &LevelReport{Level: l, Results: map[string]map[string]Attempt{}}
+		if l == nil {
+			continue
+		}
+		levels = append(levels, PlaytestLevel{Source: "level", Level: l})
+	}
+	return NewLabFor(levels, designs)
+}
+
+// NewLabFor drives every legal design with every pilot on each listed level.
+func NewLabFor(levels []PlaytestLevel, designs []Design) *Lab {
+	lab := &Lab{Designs: designs}
+	for _, pl := range levels {
+		l := pl.Level
+		rep := &LevelReport{Level: l, Source: pl.Source, Results: map[string]map[string]Attempt{}}
 		for _, d := range designs {
 			if len(RuleProblems(l.LevelDef, d)) != 0 {
 				continue
@@ -195,6 +237,12 @@ func NewLab(levelIDs []int, designs []Design) *Lab {
 		lab.Reports = append(lab.Reports, rep)
 	}
 	return lab
+}
+
+// CampaignBalance runs the generated design pool over every campaign level,
+// authored daily mission and rotation map.
+func CampaignBalance(designs []Design) []*LevelReport {
+	return NewLabFor(CampaignLevels(), designs).Reports
 }
 
 // Economy is the set of numbers under test. ShippedEconomy is what the game uses.

@@ -89,7 +89,7 @@ func Setup(g *engine.Game) {
 		Fixture: func(*engine.Game) any { return nil },
 	}, styleScene)
 	g.RegisterScene(engine.SceneMeta{
-		Name: SceneLevelEditor, Title: "Level editor", Type: engine.TypeSandbox, Layout: LayoutCenter,
+		Name: SceneLevelEditor, Title: "Level editor", Type: engine.TypeSandbox, Layout: LayoutEditor,
 		Fixture: func(*engine.Game) any { return nil },
 	}, levelEditorScene)
 }

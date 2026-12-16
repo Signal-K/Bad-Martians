@@ -269,6 +269,9 @@ func menuScene(g *engine.Game, arg any) *engine.Scene {
 			meta += " · " + rl
 		}
 		r.Text(meta, 24, rtBottom+82, sizeSmall, colChipLt, engine.AlignLeft)
+		if kl := KitLine(d); kl != "" {
+			r.Text(kl, 24, rtBottom+100, sizeSmall, colMuted, engine.AlignLeft)
+		}
 		drawStars(r, 640, rtBottom+44, 10, lp.Stars)
 		best := "not yet run"
 		if lp.Score > 0 {

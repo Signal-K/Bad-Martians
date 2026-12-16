@@ -23,7 +23,7 @@ async function main() {
 
   const local = {
     levels: { '1': { stars: 3, best: 20, score: 900 } },
-    labels: { '4': { '2': 1 } }, free_retries: 2,
+    labels: { '4': { '2': 1 } }, free_retries: 2, unlocked_parts: ['grip_motor'],
   };
   const merged = await hydrateProgress(async () => ({ items: remote, totalPages: 1 }), local);
   assert.equal(merged.progress.levels['1'].stars, 3, 'merge must keep the best local stars');
@@ -31,6 +31,7 @@ async function main() {
   assert.equal(merged.progress.levels['1'].score, 900, 'merge must keep the highest local score');
   assert.deepEqual(merged.progress.labels, local.labels, 'local-only review labels must survive');
   assert.equal(merged.progress.free_retries, 2, 'other local progress fields must survive');
+  assert.deepEqual(merged.progress.unlocked_parts, ['grip_motor'], 'local part unlocks must survive restore');
 
   const paged = await hydrateProgress(async (page, perPage) => {
     assert.equal(perPage, 500);

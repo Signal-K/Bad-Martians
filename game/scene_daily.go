@@ -7,6 +7,15 @@ import (
 	"github.com/signal-k/haphazard-martians/engine"
 )
 
+// dailyCalendarDate opens the calendar on the mission the player just left.
+type dailyCalendarDate string
+
+func newDailySession(h engine.Host, m Mission) *Session {
+	ses := NewSessionFor(h, BuildLevel(m.Level))
+	ses.DailyDate = m.Date
+	return ses
+}
+
 // dailyScene shows the deterministic five-map terrain rotation before the authored schedule,
 // then only real authored entries.
 func dailyScene(g *engine.Game, arg any) *engine.Scene {
@@ -23,6 +32,12 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 	selected := month.Format("2006-01") + "-01"
 	if month.Format("2006-01") == today[:7] {
 		selected = today
+	}
+	if date, ok := arg.(dailyCalendarDate); ok {
+		if day, err := time.Parse("2006-01-02", string(date)); err == nil && string(date) <= today {
+			month = day.AddDate(0, 0, 1-day.Day())
+			selected = string(date)
+		}
 	}
 	dateAt := func(n int) string { return month.AddDate(0, 0, n).Format("2006-01-02") }
 	missionAt := func(date string) (Mission, bool) { return DailyMissionFor(date) }
@@ -143,7 +158,7 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 			return
 		}
 		Track(g.Host, EvDailyStarted, map[string]any{"date": m.Date, "level": m.Level.ID})
-		g.Load(SceneBuild, NewSessionFor(g.Host, BuildLevel(m.Level)))
+		g.Load(SceneBuild, newDailySession(g.Host, m))
 	})
 	play.Primary = true
 	addBack(s, func() { g.Load(SceneMap, nil) })

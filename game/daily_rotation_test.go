@@ -73,7 +73,7 @@ func TestStuntMissionRequiresFourAwards(t *testing.T) {
 }
 
 func TestTerrainFeatureValidation(t *testing.T) {
-	good := `{"id":1,"name":"features","blurb":"","biome":"plains","length":100,"seed":1,"credits":30,"par":30,"hill":1,"traction":1,"mix":{"soil":1},"features":[{"type":"crater","at":0.5,"width":16,"height":2}]}`
+	good := `{"schema_version":1,"physics_version":1,"id":1,"name":"features","blurb":"","theme":{"biome":"plains"},"rules":{"credits":30,"par":30},"world":{"length":100,"generator":{"seed":1,"hill":1,"traction":1,"mix":{"soil":1}},"features":[{"type":"crater","at":0.5,"width":16,"height":2}]},"markers":{"samples":[{"at":0.5,"height":1.2}]}}`
 	if _, err := ParseLevel([]byte(good)); err != nil {
 		t.Fatalf("valid reusable crater feature rejected: %v", err)
 	}

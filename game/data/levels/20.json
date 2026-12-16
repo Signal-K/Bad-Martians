@@ -1,19 +1,56 @@
 {
+  "schema_version": 1,
+  "physics_version": 1,
   "id": 20,
   "name": "The Summit",
   "blurb": "The top of Mount Sharp, with one last crevasse.",
-  "biome": "crater",
-  "length": 150,
-  "seed": 364,
-  "credits": 48,
-  "par": 38,
-  "hill": 4.5,
-  "traction": 0.9,
-  "mix": {
-    "bedrock": 3,
-    "soil": 2,
-    "big_rock": 1
+  "theme": {
+    "biome": "crater"
   },
-  "gaps": 1,
-  "gap_width": 3.5
+  "rules": {
+    "credits": 48,
+    "par": 38,
+    "parts_kit": {
+      "frame": 10,
+      "wheel": 5,
+      "motor": 4,
+      "grip_motor": 3,
+      "mast": 1
+    }
+  },
+  "world": {
+    "length": 150,
+    "generator": {
+      "seed": 364,
+      "hill": 4.5,
+      "traction": 0.9,
+      "mix": {
+        "bedrock": 3,
+        "soil": 2,
+        "big_rock": 1
+      }
+    },
+    "gaps": [
+      {
+        "at": 0.5,
+        "width": 3.5
+      }
+    ]
+  },
+  "markers": {
+    "samples": [
+      {
+        "at": 0.3,
+        "height": 1.0
+      },
+      {
+        "at": 0.55,
+        "height": 1.2
+      },
+      {
+        "at": 0.8,
+        "height": 1.0
+      }
+    ]
+  }
 }

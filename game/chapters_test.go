@@ -72,7 +72,7 @@ func TestMarsMapOpensChapters(t *testing.T) {
 	// win the whole of Gale and the caps open
 	p := LoadProgress(h.h)
 	for id := 1; id <= 10; id++ {
-		p.Record(id, 1, 30, 100)
+		p.RecordRun(id, 1, LegacyObjectives(1), 30, 100)
 	}
 	p.Save(h.h)
 	h.g.Load(SceneMap, nil)

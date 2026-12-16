@@ -1,12 +1,11 @@
 package game
 
 import (
-	"encoding/binary"
-	"hash/fnv"
 	"math"
 	"testing"
 
 	"github.com/signal-k/haphazard-martians/engine"
+	"github.com/signal-k/haphazard-martians/physics"
 )
 
 func drive(l *Level, d Design, maxT float64) *Run {
@@ -22,6 +21,113 @@ func TestStarterFinishesLevel1(t *testing.T) {
 	t.Logf("outcome=%v t=%.1f x=%.1f samples=%d", r.Outcome, r.Time, r.Rover.Center().X, r.SamplesGot())
 	if r.Outcome != Won {
 		t.Fatalf("starter should win level 1: %v", r.Outcome.Message())
+	}
+}
+
+// Star objectives are independent: a fast run earns the par star even without
+// every sample, and a complete run earns the goal star even over par.
+func TestStarsAreIndependent(t *testing.T) {
+	newRun := func(samples []bool, tm float64) *Run {
+		r := &Run{Level: &Level{LevelDef: LevelDef{Par: 15}}, Outcome: Won, Got: samples, Time: tm}
+		return r
+	}
+	all := []bool{true, true, true}
+	if r := newRun(all, 14); r.Stars() != 3 || r.Objectives() != StarFinish|StarGoal|StarPar {
+		t.Errorf("fast complete run: %d stars, bits %d", r.Stars(), r.Objectives())
+	}
+	partial := []bool{true, false, true}
+	if r := newRun(partial, 14); r.Stars() != 2 || r.Objectives() != StarFinish|StarPar {
+		t.Errorf("fast run with a missing sample: %d stars, bits %d", r.Stars(), r.Objectives())
+	}
+	if r := newRun(all, 16); r.Stars() != 2 || r.Objectives() != StarFinish|StarGoal {
+		t.Errorf("slow complete run: %d stars, bits %d", r.Stars(), r.Objectives())
+	}
+	if r := newRun(partial, 16); r.Stars() != 1 || r.Objectives() != StarFinish {
+		t.Errorf("slow partial run: %d stars, bits %d", r.Stars(), r.Objectives())
+	}
+	r := newRun(all, 14)
+	r.Outcome = Fell
+	if r.Stars() != 0 || r.Objectives() != 0 {
+		t.Errorf("lost run earned stars: %d bits %d", r.Stars(), r.Objectives())
+	}
+}
+
+// The mast is the camera, not a hand: a sample touching only the mast is not
+// collected, while a sample touching a rover body is.
+func TestMastDoesNotCollectSamples(t *testing.T) {
+	r := NewRun(GetLevel(1), StarterDesign())
+	r.Got = make([]bool, len(r.Level.Samples))
+	mast := r.Rover.Mast()
+	if mast == nil {
+		t.Fatal("starter has no mast")
+	}
+	r.Level.Samples[0] = mast.Pos.Add(engine.V(0, 1.0))
+	r.collectSamples()
+	if r.Got[0] {
+		t.Fatal("the mast collected a sample")
+	}
+	r.Level.Samples[0] = r.Rover.Bodies[0].Pos
+	r.collectSamples()
+	if !r.Got[0] {
+		t.Fatal("a non-mast body failed to collect a sample it touched")
+	}
+}
+
+// The finish belongs to the rover body, not to a mast that reaches ahead.
+func TestFinishNeedsTheBodyCentreNotTheMast(t *testing.T) {
+	r := &Run{Level: &Level{GoalX: 10}, Rover: &Rover{
+		Cells:  []Cell{{0, 0, KWheel}, {1, 0, KMast}},
+		Bodies: []*physics.Body{{Pos: engine.V(6, 0), InvMass: 1}, {Pos: engine.V(12, 0), InvMass: 1}},
+	}}
+	if r.atFinish(r.Rover.Center()) {
+		t.Fatal("a mast past the line finished the run before the body centre")
+	}
+	r.Rover.Bodies[0].Pos = engine.V(10, 0)
+	if !r.atFinish(r.Rover.Center()) {
+		t.Fatal("the body centre past the line did not finish the run")
+	}
+}
+
+// Default samples sit within reach of the driving line, so no mission needs a
+// tall mast to reach the goal star.
+func TestDefaultSamplesAreLow(t *testing.T) {
+	defs := append([]LevelDef(nil), LevelDefs...)
+	for _, m := range Missions {
+		defs = append(defs, m.Level)
+	}
+	for _, m := range DailyRotations {
+		defs = append(defs, m.Level)
+	}
+	for _, def := range defs {
+		if len(def.SamplePoints) > 0 {
+			continue
+		}
+		l := BuildLevel(def)
+		for i, sm := range l.Samples {
+			if h := sm.Y - l.Terrain.HeightAt(sm.X); h > 1.3+1e-9 {
+				t.Errorf("level %d sample %d floats %.1f m above the ground; default samples must be low", def.ID, i+1, h)
+			}
+		}
+	}
+}
+
+// A tall starter rover (two frames under the mast) must not earn more stars
+// than the low starter just because its mast is higher.
+func TestTallMastDoesNotAddAStar(t *testing.T) {
+	tall := StarterDesign()
+	tall.Set(2, 1, KFrame)
+	tall.Set(2, 2, KFrame)
+	tall.Set(2, 3, KMast)
+	shortRun := drive(GetLevel(1), StarterDesign(), 90)
+	tallRun := drive(GetLevel(1), tall, 90)
+	if shortRun.Outcome != Won || tallRun.Outcome != Won {
+		t.Fatalf("outcomes: starter %v, tall %v", shortRun.Outcome, tallRun.Outcome)
+	}
+	if tallRun.Objectives()&StarGoal != shortRun.Objectives()&StarGoal {
+		t.Errorf("tall rover goal star differs: starter bits %d, tall bits %d", shortRun.Objectives(), tallRun.Objectives())
+	}
+	if tallRun.Stars() > shortRun.Stars() {
+		t.Errorf("tall rover earned more stars: starter %d, tall %d", shortRun.Stars(), tallRun.Stars())
 	}
 }
 
@@ -106,24 +212,18 @@ func TestDesignRules(t *testing.T) {
 // -exec="env -i PATH=$PATH $(go env GOROOT)/lib/wasm/go_js_wasm_exec").
 func TestLevelTerrainGolden(t *testing.T) {
 	for _, def := range LevelDefs {
-		l := BuildLevel(def)
-		h := fnv.New64a()
-		var b [8]byte
-		for _, v := range l.Terrain.H {
-			binary.LittleEndian.PutUint64(b[:], math.Float64bits(v))
-			h.Write(b[:])
-		}
-		t.Logf("level %d terrain %016x", def.ID, h.Sum64())
-		if want, ok := goldenTerrain[def.ID]; ok && want != h.Sum64() {
-			t.Errorf("level %d terrain changed: %016x, want %016x", def.ID, h.Sum64(), want)
+		h := TerrainHash(BuildLevel(def))
+		t.Logf("level %d terrain %016x", def.ID, h)
+		if want, ok := goldenTerrain[def.ID]; ok && want != h {
+			t.Errorf("level %d terrain changed: %016x, want %016x", def.ID, h, want)
 		}
 	}
 }
 
 var goldenTerrain = map[int]uint64{
-	1: 0xb67c4e8e94c2a439, 2: 0x8543c9d91d1cd041, 3: 0xc8bc62061a4bd331,
-	4: 0x632f59947b7da089, 5: 0x59623bb489b88f1a, 6: 0x4788db925cb3ca10,
-	7: 0x8241255e5b27327b, 8: 0x19463c9fdbe6f19b, 9: 0x4a4816960508af8e,
+	1: 0xb67c4e8e94c2a439, 2: 0x09949dd96fde6ad0, 3: 0xc8bc62061a4bd331,
+	4: 0x92e4b29f90e8f121, 5: 0x59623bb489b88f1a, 6: 0x4788db925cb3ca10,
+	7: 0x8241255e5b27327b, 8: 0x17edd20a2d02dbd4, 9: 0x4a4816960508af8e,
 	10: 0xf7d1981661f7bf70, 11: 0x69d83337177d062f, 12: 0xed22824d7ed5dc81,
 	13: 0x2468007f7fdc2487, 14: 0xc6b5fcea1f662ef3, 15: 0x3b07cfd5efdbe6a0,
 	16: 0xdb35bad35f376ef3, 17: 0xc35d3dd0f9223aec, 18: 0xc1847fa32d079479,

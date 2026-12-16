@@ -7,20 +7,53 @@
     "free_retry": 1
   },
   "level": {
+    "schema_version": 1,
+    "physics_version": 1,
     "id": 113,
     "name": "Glaze",
     "blurb": "Very little grip. Light and low.",
-    "biome": "ice",
-    "length": 100,
-    "seed": 822,
-    "credits": 22,
-    "par": 21,
-    "hill": 1.4,
-    "traction": 0.5,
-    "mix": {
-      "soil": 3,
-      "bedrock": 2
+    "theme": {
+      "biome": "ice"
     },
-    "max_parts": 6
+    "rules": {
+      "credits": 22,
+      "par": 21,
+      "parts_kit": {
+        "frame": 10,
+        "wheel": 5,
+        "motor": 4,
+        "grip_motor": 3,
+        "mast": 1
+      },
+      "max_parts": 6
+    },
+    "world": {
+      "length": 100,
+      "generator": {
+        "seed": 822,
+        "hill": 1.4,
+        "traction": 0.5,
+        "mix": {
+          "soil": 3,
+          "bedrock": 2
+        }
+      }
+    },
+    "markers": {
+      "samples": [
+        {
+          "at": 0.3,
+          "height": 1.0
+        },
+        {
+          "at": 0.55,
+          "height": 1.2
+        },
+        {
+          "at": 0.8,
+          "height": 1.0
+        }
+      ]
+    }
   }
 }

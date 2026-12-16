@@ -37,6 +37,61 @@ func sceneText(h *harness) string {
 	return strings.Join(r.texts, "\n")
 }
 
+func TestDailyDebriefStaysOnSelectedCalendarDate(t *testing.T) {
+	old := Today
+	Today = func() string { return "2026-12-18" }
+	t.Cleanup(func() { Today = old })
+
+	for _, date := range []string{"2026-12-08", "2026-12-16", "2026-12-18"} {
+		t.Run(date, func(t *testing.T) {
+			h := newHarness(t)
+			m, ok := DailyMissionFor(date)
+			if !ok {
+				t.Fatalf("missing mission for %s", date)
+			}
+
+			h.g.Load(SceneResult, &ResultArg{Session: newDailySession(h.h, m), Outcome: Won, Stars: 1})
+			h.frames(2, engine.Input{})
+			for _, o := range h.g.Scene().Objects {
+				if b, ok := engine.Get[*Button](o); ok && b.Label == "Next mission" {
+					t.Fatal("a daily result must not offer Next mission")
+				}
+			}
+			h.clickButton("Back to Daily Missions")
+			if h.g.Scene().Name != SceneDaily {
+				t.Fatalf("daily exit opened %s", h.g.Scene().Name)
+			}
+			if text := sceneText(h); !strings.Contains(text, "Completed") || !strings.Contains(text, clip(m.Title, 28)) {
+				t.Fatalf("calendar did not restore the completed entry for %s", date)
+			}
+		})
+	}
+}
+
+func TestFailedDailyDebriefRetriesInTheSameBay(t *testing.T) {
+	h := newHarness(t)
+	m, ok := DailyMissionFor("2026-12-16")
+	if !ok {
+		t.Fatal("missing Dec 16 mission")
+	}
+	h.g.Load(SceneResult, &ResultArg{Session: newDailySession(h.h, m), Outcome: Fell, Recorded: true})
+	h.frames(2, engine.Input{})
+	h.clickButton("Retry daily mission")
+	if h.g.Scene().Name != SceneBuild {
+		t.Fatalf("retry did not return to the same mission bay: %s", h.g.Scene().Name)
+	}
+}
+
+func TestCampaignDebriefStillOffersNextMission(t *testing.T) {
+	h := newHarness(t)
+	h.g.Load(SceneResult, &ResultArg{Session: NewSessionFor(h.h, GetLevel(1)), Outcome: Won, Stars: 1, Recorded: true})
+	h.frames(2, engine.Input{})
+	h.clickButton("Next mission")
+	if h.g.Scene().Name != SceneBuild {
+		t.Fatalf("campaign Next mission opened %s", h.g.Scene().Name)
+	}
+}
+
 func TestDailyCalendarDistinguishesMissionStatesAndOpensScheduledMission(t *testing.T) {
 	h := openDailyCalendar(t)
 	// Dec 8 is scheduled and still open; Dec 7 has a saved completion.
@@ -84,7 +139,10 @@ func TestDailyCalendarDistinguishesMissionStatesAndOpensScheduledMission(t *test
 
 func TestDailyCalendarMarksUnscheduledAndFutureDates(t *testing.T) {
 	h := openDailyCalendar(t)
-	h.click(dailyDayPoint(22).X, dailyDayPoint(22).Y)
+	// January 2027 has no missions yet. January 2 is a Saturday, in the
+	// sixth column of the Monday-first calendar.
+	h.clickButton("›")
+	h.click(28+5*82+39, 164+24)
 	h.frames(1, engine.Input{})
 	if text := sceneText(h); !strings.Contains(text, "No mission scheduled") || !strings.Contains(text, "No dot = no mission") {
 		t.Fatalf("unscheduled date is unclear: %s", text)
@@ -92,6 +150,8 @@ func TestDailyCalendarMarksUnscheduledAndFutureDates(t *testing.T) {
 	if !h.button("Play mission").Disabled {
 		t.Fatal("unscheduled date should not open a mission")
 	}
+	h.g.Load(SceneDaily, nil)
+	h.frames(2, engine.Input{})
 	h.click(dailyDayPoint(10).X, dailyDayPoint(10).Y)
 	h.frames(1, engine.Input{})
 	if text := sceneText(h); !strings.Contains(text, "Scheduled") || h.button("Play mission").Disabled == false {
@@ -161,7 +221,7 @@ func TestDailyMissionBoundaryRotationAndReloadStability(t *testing.T) {
 	if !ok || authored.Title != "Rescue" {
 		t.Fatalf("Dec 11 must resolve to its authored mission: %+v %v", authored, ok)
 	}
-	if _, ok := DailyMissionFor("2026-12-22"); ok {
+	if _, ok := DailyMissionFor("2027-01-01"); ok {
 		t.Fatal("a post-boundary date without an authored file must remain unscheduled")
 	}
 	first, _ := DailyMissionFor("2026-12-01")

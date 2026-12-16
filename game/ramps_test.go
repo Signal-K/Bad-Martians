@@ -69,7 +69,7 @@ func TestNoRampsChangesNothing(t *testing.T) {
 }
 
 func TestRampFileValidation(t *testing.T) {
-	good := `{"id":1,"name":"x","blurb":"","biome":"plains","length":140,"seed":1,"credits":30,"par":30,"hill":1,"traction":1,"mix":{"soil":1},"ramps":[RAMPS]}`
+	good := `{"schema_version":1,"physics_version":1,"id":1,"name":"x","blurb":"","theme":{"biome":"plains"},"rules":{"credits":30,"par":30},"world":{"length":140,"generator":{"seed":1,"hill":1,"traction":1,"mix":{"soil":1}},"ramps":[RAMPS]},"markers":{"samples":[{"at":0.5,"height":1.2}]}}`
 	cases := map[string]struct{ ramps, want string }{
 		"fine":            {`{"at":0.4,"rise":2,"run":6}`, ""},
 		"two apart":       {`{"at":0.2,"rise":1.5,"run":5},{"at":0.6,"rise":2,"run":6}`, ""},

@@ -1,13 +1,16 @@
 package game
 
 import (
+	"math"
 	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
+
+	"github.com/signal-k/haphazard-martians/engine"
 )
 
-const goodLevel = `{"id":1,"name":"A","blurb":"b","biome":"plains","length":80,"seed":1,"credits":12,"par":14,"hill":1,"traction":1,"mix":{"soil":1}}`
+const goodLevel = `{"schema_version":1,"physics_version":1,"id":1,"name":"A","blurb":"b","theme":{"biome":"plains"},"rules":{"credits":12,"par":14},"world":{"length":80,"generator":{"seed":1,"hill":1,"traction":1,"mix":{"soil":1}}},"markers":{"samples":[{"at":0.5,"height":1.2}]}}`
 
 func TestShippedDataLoads(t *testing.T) {
 	if len(LevelDefs) != 23 {
@@ -17,14 +20,31 @@ func TestShippedDataLoads(t *testing.T) {
 		if d.ID != i+1 || d.Biome == "" || d.Traction <= 0 {
 			t.Errorf("level %d: %+v", i+1, d)
 		}
+		if len(d.Kit) == 0 || !d.Offers(KMast) || !d.Offers(KMotor) {
+			t.Errorf("level %d has no complete mission kit: %+v", d.ID, d.Kit)
+		}
+	}
+	if LevelDefs[0].Offers(KGripMotor) {
+		t.Error("mission 1 kit should leave out the grip motor")
+	}
+	if !LevelDefs[1].Offers(KGripMotor) {
+		t.Error("mission 2 kit should offer the grip motor")
+	}
+	for _, m := range append(append([]Mission{}, Missions...), DailyRotations...) {
+		if len(m.Level.Kit) == 0 {
+			t.Errorf("level %d (%s) has no mission kit", m.Level.ID, m.Level.Name)
+		}
 	}
 	// The last level is harder than the first.
 	if LevelDefs[len(LevelDefs)-1].Difficulty() <= LevelDefs[0].Difficulty() {
 		t.Error("final level should be harder than the first")
 	}
-	m, ok := MissionFor("2026-11-08")
-	if !ok || m.Level.ID < 100 || m.Reward.FreeRetry != 1 {
-		t.Fatalf("sample mission: %+v ok=%v", m, ok)
+	m, ok := MissionFor(DailyAuthoredStart)
+	if !ok || m.Level.ID < 100 || m.Reward.FreeRetry != 1 || len(m.Reward.Unlocks) != 1 || m.Reward.Unlocks[0] != KGripMotor {
+		t.Fatalf("unlock mission: %+v ok=%v", m, ok)
+	}
+	if dm, ok := DailyMissionFor(m.Date); !ok || dm.Level.ID != m.Level.ID {
+		t.Fatalf("unlock mission %s is not reachable in the daily calendar: %+v ok=%v", m.Date, dm, ok)
 	}
 	if GetLevel(m.Level.ID) == nil {
 		t.Fatal("mission level cannot be built by id")
@@ -52,6 +72,48 @@ func TestEveryMissionBeatable(t *testing.T) {
 	}
 }
 
+func TestPartsKitParseAndValidate(t *testing.T) {
+	withKit := func(kit string) string {
+		return strings.Replace(goodLevel, `"par":14`, `"par":14,"parts_kit":`+kit, 1)
+	}
+	d, err := ParseLevel([]byte(withKit(`{"frame":6,"wheel":2,"motor":1,"grip_motor":0,"mast":1}`)))
+	if err != nil {
+		t.Fatalf("valid kit rejected: %v", err)
+	}
+	if !d.Offers(KFrame) || !d.Offers(KWheel) || !d.Offers(KMotor) || !d.Offers(KMast) {
+		t.Fatalf("valid kit is missing an offered part: %+v", d.Kit)
+	}
+	if d.Offers(KGripMotor) || d.PartLimit(KGripMotor) != 0 {
+		t.Fatalf("zero grip motor should not be offered: %+v", d.Kit)
+	}
+	if d.PartLimit(KFrame) != 6 || KitLine(d) != "Kit: 6 frames · 2 wheels · 1 motor wheel · 1 mast" {
+		t.Fatalf("kit summary = %q, %+v", KitLine(d), d.Kit)
+	}
+	for name, kit := range map[string]string{
+		"unknown part": `{"frame":2,"motor":1,"mast":1,"laser":1}`,
+		"negative":     `{"frame":-1,"motor":1,"mast":1}`,
+		"too many":     `{"frame":13,"motor":1,"mast":1}`,
+		"no mast":      `{"frame":2,"motor":1}`,
+		"zero mast":    `{"frame":2,"motor":1,"mast":0}`,
+		"no motor":     `{"frame":2,"mast":1,"motor":0,"grip_motor":0}`,
+	} {
+		if _, err := ParseLevel([]byte(withKit(kit))); err == nil {
+			t.Errorf("%s: invalid kit accepted", name)
+		} else if !strings.Contains(err.Error(), "parts_kit") && !strings.Contains(err.Error(), "mast") {
+			t.Errorf("%s: error = %v, want it to mention parts_kit", name, err)
+		}
+	}
+	// A level with no parts_kit keeps the old open-ended kit for fixtures and
+	// shape-school levels.
+	open, err := ParseLevel([]byte(goodLevel))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if open.Kit != nil || !open.Offers(KGripMotor) || open.PartLimit(KFrame) != -1 || KitLine(open) != "" {
+		t.Fatalf("open kit = %+v, %q", open.Kit, KitLine(open))
+	}
+}
+
 func TestParseLevelRejectsBadFiles(t *testing.T) {
 	cases := map[string]struct{ from, to, want string }{
 		"typo field":    {`"hill":1`, `"hil":1`, "unknown field"},
@@ -63,10 +125,10 @@ func TestParseLevelRejectsBadFiles(t *testing.T) {
 		"no name":       {`"name":"A"`, `"name":""`, "name"},
 		"no par":        {`"par":14`, `"par":0`, "par"},
 		"zero id":       {`"id":1`, `"id":0`, "id"},
-		"many gaps":     {`"traction":1`, `"traction":1,"gaps":9`, "gaps"},
-		"wide bay":      {`"traction":1`, `"traction":1,"max_width":13`, "max_width"},
-		"two parts":     {`"traction":1`, `"traction":1,"max_parts":2`, "max_parts"},
-		"neg motors":    {`"traction":1`, `"traction":1,"max_motors":-1`, "max_motors"},
+		"many gaps":     {`"length":80`, `"length":80,"gaps":[{"at":0.2,"width":2},{"at":0.3,"width":2},{"at":0.4,"width":2},{"at":0.5,"width":2},{"at":0.6,"width":2},{"at":0.7,"width":2},{"at":0.8,"width":2}]`, "gaps"},
+		"wide bay":      {`"par":14`, `"par":14,"max_width":13`, "max_width"},
+		"two parts":     {`"par":14`, `"par":14,"max_parts":2`, "max_parts"},
+		"neg motors":    {`"par":14`, `"par":14,"max_motors":-1`, "max_motors"},
 	}
 	if _, err := ParseLevel([]byte(goodLevel)); err != nil {
 		t.Fatalf("good level rejected: %v", err)
@@ -82,6 +144,45 @@ func TestParseLevelRejectsBadFiles(t *testing.T) {
 	}
 }
 
+func TestSamplePointsParseAndValidate(t *testing.T) {
+	valid := strings.Replace(goodLevel, `{"at":0.5,"height":1.2}`, `{"at":0.5,"height":3.2}`, 1)
+	d, err := ParseLevel([]byte(valid))
+	if err != nil {
+		t.Fatalf("valid samples rejected: %v", err)
+	}
+	if len(d.SamplePoints) != 1 || d.SamplePoints[0].At != 0.5 || d.SamplePoints[0].Height != 3.2 {
+		t.Fatalf("samples parsed as %+v", d.SamplePoints)
+	}
+	l := BuildLevel(d)
+	if len(l.Samples) != 1 {
+		t.Fatalf("built level has %d samples, want 1", len(l.Samples))
+	}
+	if x := d.Length * 0.5; l.Samples[0].X != x || math.Abs(l.Samples[0].Y-l.Terrain.HeightAt(x)-3.2) > 1e-9 {
+		t.Errorf("built sample = %+v, want x %.1f and height 3.2 above terrain", l.Samples[0], x)
+	}
+	// The canonical level document keeps authored samples on a save/reload.
+	raw, err := MarshalLevel(d)
+	if err != nil {
+		t.Fatalf("marshal level: %v", err)
+	}
+	back, err := ParseLevel(raw)
+	if err != nil || len(back.SamplePoints) != 1 || back.SamplePoints[0] != d.SamplePoints[0] {
+		t.Fatalf("level document lost samples: %s (%v, %+v)", raw, err, back.SamplePoints)
+	}
+	for name, c := range map[string]struct{ from, to, want string }{
+		"too high":     {`"height":3.2`, `"height":9`, "height"},
+		"too low":      {`"height":3.2`, `"height":0.1`, "height"},
+		"too far":      {`"at":0.5`, `"at":0.95`, "between 0.1 and 0.9"},
+		"nine samples": {`[{"at":0.5,"height":3.2}]`, `[` + strings.Repeat(`{"at":0.5,"height":3.2},`, 8) + `{"at":0.5,"height":3.2}]`, "at most 8"},
+		"no samples":   {`"samples":[{"at":0.5,"height":3.2}]`, `"samples":[]`, "missing objective"},
+	} {
+		_, err := ParseLevel([]byte(strings.Replace(valid, c.from, c.to, 1)))
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: err = %v, want %q", name, err, c.want)
+		}
+	}
+}
+
 func TestLoadLevelsRequiresContiguousIDs(t *testing.T) {
 	two := strings.Replace(goodLevel, `"id":1`, `"id":3`, 1)
 	_, err := LoadLevels(fstest.MapFS{
@@ -90,6 +191,49 @@ func TestLoadLevelsRequiresContiguousIDs(t *testing.T) {
 	})
 	if err == nil || !strings.Contains(err.Error(), "without gaps") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestMissionRewardUnlockKeys(t *testing.T) {
+	lvl := strings.Replace(goodLevel, `"id":1`, `"id":101`, 1)
+	mission := func(unlocks string) string {
+		return `{"date":"2026-11-08","title":"T","story":"s","reward":{"credits":2,"free_retry":1,"unlocks":` + unlocks + `},"level":` + lvl + `}`
+	}
+	m, err := ParseMission([]byte(mission(`["grip_motor"]`)))
+	if err != nil || len(m.Unlocks) != 1 || m.Unlocks[0] != KGripMotor {
+		t.Fatalf("valid unlock reward: %+v, %v", m, err)
+	}
+	for name, bad := range map[string]string{
+		"unknown":  `["laser"]`,
+		"mast":     `["mast"]`,
+		"repeat":   `["grip_motor","grip_motor"]`,
+		"too many": `["frame","wheel","motor"]`,
+	} {
+		if _, err := ParseMission([]byte(mission(bad))); err == nil || !strings.Contains(err.Error(), "reward") {
+			t.Errorf("%s: err = %v, want reward error", name, err)
+		}
+	}
+}
+
+func TestProgressUnlockedParts(t *testing.T) {
+	h := engine.NewMemHost()
+	p := LoadProgress(h)
+	if !p.HasPart(KFrame) || !p.HasPart(KMast) || p.HasPart(KGripMotor) {
+		t.Fatalf("starter parts should be owned and grip locked: %+v", p.UnlockedParts)
+	}
+	if p.UnlockPart(KGripMotor) != true || p.UnlockPart(KGripMotor) != false {
+		t.Fatal("unlock should succeed once")
+	}
+	if !p.HasPart(KGripMotor) {
+		t.Fatal("grip motor should be owned after unlock")
+	}
+	p.Save(h)
+	if got := LoadProgress(h); !got.HasPart(KGripMotor) {
+		t.Fatalf("unlock did not persist: %+v", got.UnlockedParts)
+	}
+	h.Save(progressKey, []byte(`{"levels":{},"unlocked_parts":["grip_motor","laser","wheel"]}`))
+	if got := LoadProgress(h); !got.HasPart(KGripMotor) || !got.HasPart(KWheel) || got.HasPart(Kind("laser")) || len(got.UnlockedParts) != 5 {
+		t.Fatalf("normalized unlocked parts: %+v", got.UnlockedParts)
 	}
 }
 
@@ -114,6 +258,20 @@ func TestLoadMissionsValidation(t *testing.T) {
 			fsys["data/missions/"+k+".json"] = &fstest.MapFile{Data: []byte(v)}
 		}
 		if _, err := LoadMissions(fsys); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: err = %v, want %q", name, err, c.want)
+		}
+	}
+}
+
+func TestSharedLevelValidatorCatchesProblems(t *testing.T) {
+	for name, c := range map[string]struct{ from, to, want string }{
+		"overlapping gaps":     {`"length":80`, `"length":80,"gaps":[{"at":0.3,"width":3},{"at":0.32,"width":3}]`, "overlaps"},
+		"gap bounds":           {`"length":80`, `"length":80,"gaps":[{"at":0.9,"width":6}]`, "bounds"},
+		"feature bounds":       {`"length":80`, `"length":80,"features":[{"type":"dune","at":0.9,"width":16,"height":1}]`, "bounds"},
+		"feature on quicksand": {`"length":80`, `"length":80,"features":[{"type":"dune","at":0.5,"width":16,"height":1,"friction":0.5}]`, "quicksand"},
+	} {
+		_, err := ParseLevel([]byte(strings.Replace(goodLevel, c.from, c.to, 1)))
+		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: err = %v, want %q", name, err, c.want)
 		}
 	}

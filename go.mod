@@ -3,7 +3,6 @@ module github.com/signal-k/haphazard-martians
 go 1.27
 
 require (
-	github.com/Signal-K/takeon-go v0.0.0-20261115192549-6a33094e7b68
 	github.com/hajimehoshi/ebiten/v2 v2.10.5
 	github.com/pocketbase/dbx v1.12.0
 	github.com/pocketbase/pocketbase v0.40.6
@@ -47,5 +46,3 @@ require (
 	modernc.org/memory v1.12.1 // indirect
 	modernc.org/sqlite v1.60.1 // indirect
 )
-
-replace github.com/Signal-K/takeon-go => github.com/Signal-K/takeon/go v0.0.0-20261115192549-6a33094e7b68

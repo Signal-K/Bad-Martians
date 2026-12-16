@@ -1,18 +1,55 @@
 {
+  "schema_version": 1,
+  "physics_version": 1,
   "id": 5,
   "name": "First Crevasse",
   "blurb": "A crack across the plain. Too wide to drop a short rover into.",
-  "biome": "crater",
-  "length": 100,
-  "seed": 227,
-  "credits": 40,
-  "par": 20,
-  "hill": 1.0,
-  "traction": 1.0,
-  "mix": {
-    "soil": 3,
-    "bedrock": 3
+  "theme": {
+    "biome": "crater"
   },
-  "gaps": 1,
-  "gap_width": 3.5
+  "rules": {
+    "credits": 40,
+    "par": 20,
+    "parts_kit": {
+      "frame": 10,
+      "wheel": 5,
+      "motor": 4,
+      "grip_motor": 3,
+      "mast": 1
+    }
+  },
+  "world": {
+    "length": 100,
+    "generator": {
+      "seed": 227,
+      "hill": 1.0,
+      "traction": 1.0,
+      "mix": {
+        "soil": 3,
+        "bedrock": 3
+      }
+    },
+    "gaps": [
+      {
+        "at": 0.5,
+        "width": 3.5
+      }
+    ]
+  },
+  "markers": {
+    "samples": [
+      {
+        "at": 0.3,
+        "height": 1.0
+      },
+      {
+        "at": 0.55,
+        "height": 1.2
+      },
+      {
+        "at": 0.8,
+        "height": 1.0
+      }
+    ]
+  }
 }

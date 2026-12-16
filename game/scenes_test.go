@@ -201,8 +201,8 @@ func TestMenuLocksLevels(t *testing.T) {
 
 func TestProgressKeepsBest(t *testing.T) {
 	p := &Progress{Levels: map[int]LevelProgress{}}
-	p.Record(1, 2, 20, 900)
-	p.Record(1, 1, 15, 700)
+	p.RecordRun(1, 2, StarFinish|StarGoal, 20, 900)
+	p.RecordRun(1, 1, StarFinish, 15, 700)
 	if p.Levels[1].Stars != 2 || p.Levels[1].Best != 15 || p.Levels[1].Score != 900 {
 		t.Fatalf("%+v", p.Levels[1])
 	}
@@ -308,6 +308,37 @@ func TestDailyRetryAwardAndExpeditionUse(t *testing.T) {
 	}
 }
 
+func TestDailyMissionAwardsUnlockPart(t *testing.T) {
+	h := newHarness(t)
+	m, ok := MissionFor(DailyAuthoredStart)
+	if !ok || len(m.Unlocks) == 0 {
+		t.Fatal("sample mission should award a part unlock")
+	}
+	ses := NewSessionFor(h.h, BuildLevel(m.Level))
+	ses.Design = StarterDesign()
+	ra := &ResultArg{Session: ses, Outcome: Won, Time: 10, Score: Score{Finish: 500}}
+	h.g.Load(SceneResult, ra)
+	h.frames(2, engine.Input{})
+	p := LoadProgress(h.h)
+	if !p.HasPart(KGripMotor) || len(ra.AwardedUnlocks) != 1 || ra.AwardedUnlocks[0] != KGripMotor {
+		t.Fatalf("unlock reward missing: %+v %+v", p.UnlockedParts, ra.AwardedUnlocks)
+	}
+	if !strings.Contains(sceneText(h), "Unlocked Grip motor") {
+		t.Fatal("result should show the unlocked part")
+	}
+	h.g.Load(SceneResult, &ResultArg{Session: ses, Outcome: Won, Time: 10, Score: Score{Finish: 500}})
+	h.frames(2, engine.Input{})
+	assertOwned := 0
+	for _, k := range LoadProgress(h.h).UnlockedParts {
+		if k == KGripMotor {
+			assertOwned++
+		}
+	}
+	if assertOwned != 1 {
+		t.Fatalf("repeat clear duplicated unlock: %+v", LoadProgress(h.h).UnlockedParts)
+	}
+}
+
 func TestCurrentMissionByDate(t *testing.T) {
 	old := Today
 	defer func() { Today = old }()
@@ -355,7 +386,7 @@ func TestRouteSelect(t *testing.T) {
 	// a player who has finished mission 12 opens on mission 13
 	p := LoadProgress(h.h)
 	for id := 1; id <= 12; id++ {
-		p.Record(id, 1, 30, 100)
+		p.RecordRun(id, 1, StarFinish, 30, 100)
 	}
 	p.Save(h.h)
 	h.g.Load(SceneMenu, nil)
@@ -374,12 +405,30 @@ func TestRouteSelect(t *testing.T) {
 	}
 }
 
+func TestRouteShowsMissionKit(t *testing.T) {
+	defer func() { selMission = 0 }()
+	selMission = 1
+	h := newHarness(t)
+	h.g.Load(SceneMenu, nil)
+	h.frames(2, engine.Input{})
+	r := &textR{}
+	h.g.Draw(r)
+	text := strings.Join(r.texts, "\n")
+	want := KitLine(LevelDefs[0])
+	if want == "" || !strings.Contains(text, want) {
+		t.Fatalf("mission 1 card should show its kit %q: %s", want, text)
+	}
+	if strings.Contains(strings.ToLower(want), "grip") {
+		t.Fatalf("mission 1 kit should not offer the grip motor: %q", want)
+	}
+}
+
 func TestRouteShowsSelectedMissionDifficulty(t *testing.T) {
 	defer func() { selMission = 0 }()
 	h := newHarness(t)
 	p := LoadProgress(h.h)
 	for id := 1; id <= 12; id++ {
-		p.Record(id, 1, 30, 100)
+		p.RecordRun(id, 1, StarFinish, 30, 100)
 	}
 	p.Save(h.h)
 	for _, index := range []int{1, 12} {

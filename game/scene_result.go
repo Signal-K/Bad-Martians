@@ -4,32 +4,35 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"strings"
 
 	"github.com/signal-k/haphazard-martians/engine"
 )
 
 type ResultArg struct {
-	Session  *Session
-	Outcome  Outcome
-	Stars    int
-	Time     float64
-	Samples  int
-	Total    int
-	Score    Score
-	Distance float64 // metres of the course covered
-	TopSpeed float64 // m/s
-	MaxAir   float64 // longest jump, seconds
-	Stunts   *Stunts // tricks from the drive; shown, not scored
-	Damaged  bool    // a frame or the mast hit the ground during the drive
-	Ghost    *Ghost  // this run's recording, kept if it is the level's best
-	Recorded bool    // progress saved and run event sent (set on first show)
-	Inputs   string  // recorded stick inputs, sent with a win so the server can replay it
+	Session    *Session
+	Outcome    Outcome
+	Stars      int
+	Objectives int // StarFinish, StarGoal, StarPar bits; derived from Stars when zero
+	Time       float64
+	Samples    int
+	Total      int
+	Score      Score
+	Distance   float64 // metres of the course covered
+	TopSpeed   float64 // m/s
+	MaxAir     float64 // longest jump, seconds
+	Stunts     *Stunts // tricks from the drive; shown, not scored
+	Damaged    bool    // a frame or the mast hit the ground during the drive
+	Ghost      *Ghost  // this run's recording, kept if it is the level's best
+	Recorded   bool    // progress saved and run event sent (set on first show)
+	Inputs     string  // recorded stick inputs, sent with a win so the server can replay it
 
 	Cause Cause // why a failed run failed
 
 	Salvaged       Kind   // extra part an undamaged finish gave back
 	Name           string // the rover that made this run
 	AwardedRetries int
+	AwardedUnlocks []Kind // part keys unlocked by this first clear
 }
 
 // sampleResult is the standalone fixture: a won mission with plausible numbers.
@@ -40,7 +43,7 @@ func sampleResult(g *engine.Game) *ResultArg {
 		ses.Design = StarterDesign()
 	}
 	ses.Name = SuggestName(0)
-	return &ResultArg{Salvaged: KMotor, Name: ses.Name, Session: ses, Outcome: Won, Stars: 2, Time: l.Par * 1.2, Samples: 2, Total: len(l.Samples),
+	return &ResultArg{Salvaged: KMotor, Name: ses.Name, Session: ses, Outcome: Won, Stars: 2, Objectives: StarFinish | StarGoal, Time: l.Par * 1.2, Samples: 2, Total: len(l.Samples),
 		Score: ScoreFor(l, true, 2, l.Par*1.2), Recorded: true,
 		Distance: l.GoalX - l.StartX, TopSpeed: 4.6, MaxAir: 0.7}
 }
@@ -53,72 +56,87 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 	}
 	lvl := ses.Level
 	s := newScene()
+	bits := ra.objectiveBits()
+	stars := StarCount(bits)
 
 	prog := LoadProgress(g.Host)
 	if !ra.Recorded {
 		ra.Recorded = true
-		if ra.Outcome == Won {
-			before := DisclosureTier(prog)
-			if cur := prog.Levels[lvl.ID].Best; ra.Ghost.valid() && (cur == 0 || ra.Time < cur || LoadGhost(g.Host, lvl.ID) == nil) {
-				SaveGhost(g.Host, lvl.ID, ra.Ghost)
-			}
-			prog.Record(lvl.ID, ra.Stars, ra.Time, ra.Score.Total())
-			if after := DisclosureTier(prog); after > before {
-				Track(g.Host, EvTierReached, map[string]any{"tier": after, "wins": WonMissions(prog)})
-			}
-			for _, m := range Missions {
-				if m.Level.ID == lvl.ID && !prog.ClaimedMissions[m.Date] {
-					if prog.ClaimedMissions == nil {
-						prog.ClaimedMissions = map[string]bool{}
+		if ses.Editor == nil {
+			if ra.Outcome == Won {
+				before := DisclosureTier(prog)
+				if cur := prog.Levels[lvl.ID].Best; ra.Ghost.valid() && (cur == 0 || ra.Time < cur || LoadGhost(g.Host, lvl.ID) == nil) {
+					SaveGhost(g.Host, lvl.ID, ra.Ghost)
+				}
+				prog.RecordRun(lvl.ID, stars, bits, ra.Time, ra.Score.Total())
+				if after := DisclosureTier(prog); after > before {
+					Track(g.Host, EvTierReached, map[string]any{"tier": after, "wins": WonMissions(prog)})
+				}
+				for _, m := range Missions {
+					if m.Level.ID != lvl.ID {
+						continue
 					}
-					prog.ClaimedMissions[m.Date] = true
-					prog.FreeRetries += m.FreeRetry
-					ra.AwardedRetries = m.FreeRetry
-					Track(g.Host, EvDailyWon, map[string]any{"date": m.Date, "level": lvl.ID, "stars": ra.Stars}) // the first win on this device
+					for _, k := range m.Unlocks {
+						if prog.UnlockPart(k) {
+							ra.AwardedUnlocks = append(ra.AwardedUnlocks, k)
+						}
+					}
+					if !prog.ClaimedMissions[m.Date] {
+						if prog.ClaimedMissions == nil {
+							prog.ClaimedMissions = map[string]bool{}
+						}
+						prog.ClaimedMissions[m.Date] = true
+						prog.FreeRetries += m.FreeRetry
+						ra.AwardedRetries = m.FreeRetry
+						Track(g.Host, EvDailyWon, map[string]any{"date": m.Date, "level": lvl.ID, "stars": stars}) // the first win on this device
+					}
+				}
+				prog.Save(g.Host)
+			}
+			design := make([]map[string]any, 0, len(ses.Design.Cells))
+			for _, c := range ses.Design.Cells {
+				design = append(design, map[string]any{"x": c.X, "y": c.Y, "k": string(c.K)})
+			}
+			inputs := ""
+			if ra.Outcome == Won { // only a win is replayed; keep the offline queue small
+				inputs = ra.Inputs
+			}
+			payload, _ := json.Marshal(map[string]any{
+				"level": lvl.ID, "inputs": inputs, "won": ra.Outcome == Won, "outcome": ra.Outcome.Message(), "stars": stars,
+				"objectives": bits, "rules_version": RulesVersion,
+				"time": math.Round(ra.Time*10) / 10, "samples": ra.Samples, "score": ra.Score.Total(),
+				"cost": ses.Design.Cost(), "design": design, "rover": ses.Name, "damaged": ra.Damaged,
+				"distance": math.Round(ra.Distance*10) / 10, "progress": math.Round(ra.Distance/math.Max(1, lvl.GoalX-lvl.StartX)*100) / 100,
+				"body": BodyOf(lvl.LevelDef).Key, "par": lvl.Par, "lesson": ses.Lesson, "expedition": ses.Exp != nil,
+			})
+			g.Host.Emit("run", payload)
+			won := ra.Outcome == Won
+			ra.Name = ses.Name
+			if k, ok := SalvagePart(ses.Design); ok && won && !ra.Damaged && (ses.Exp == nil || ExpeditionSalvage) {
+				ra.Salvaged = k
+			}
+			if !won { // the rover stays out there; the next one is named after it
+				ses.Name = SuccessorName(ses.Name)
+			}
+			if ses.Exp != nil {
+				ses.Exp.Finish(won, ses.Design, ra.Score.Total(), ra.Time, lvl.Par)
+				if ses.Exp.Done {
+					prog.FreeRetries++
+					ra.AwardedRetries++
+					prog.Save(g.Host)
+				}
+				if ra.Salvaged != "" && !ses.Exp.Done {
+					ses.Exp.Salvage(ses.Design)
+				}
+				ses.Exp.Name = ses.Name
+				SaveExpedition(g.Host, ses.Exp)
+				if ses.Exp.Over() && ses.Exp.Score > prog.BestExpedition {
+					prog.BestExpedition = ses.Exp.Score
+					prog.Save(g.Host)
 				}
 			}
-			prog.Save(g.Host)
-		}
-		design := make([]map[string]any, 0, len(ses.Design.Cells))
-		for _, c := range ses.Design.Cells {
-			design = append(design, map[string]any{"x": c.X, "y": c.Y, "k": string(c.K)})
-		}
-		inputs := ""
-		if ra.Outcome == Won { // only a win is replayed; keep the offline queue small
-			inputs = ra.Inputs
-		}
-		payload, _ := json.Marshal(map[string]any{
-			"level": lvl.ID, "inputs": inputs, "won": ra.Outcome == Won, "outcome": ra.Outcome.Message(), "stars": ra.Stars,
-			"time": math.Round(ra.Time*10) / 10, "samples": ra.Samples, "score": ra.Score.Total(),
-			"cost": ses.Design.Cost(), "design": design, "rover": ses.Name, "damaged": ra.Damaged,
-			"distance": math.Round(ra.Distance*10) / 10, "progress": math.Round(ra.Distance/math.Max(1, lvl.GoalX-lvl.StartX)*100) / 100,
-			"body": BodyOf(lvl.LevelDef).Key, "par": lvl.Par, "lesson": ses.Lesson, "expedition": ses.Exp != nil,
-		})
-		g.Host.Emit("run", payload)
-		won := ra.Outcome == Won
-		ra.Name = ses.Name
-		if k, ok := SalvagePart(ses.Design); ok && won && !ra.Damaged && (ses.Exp == nil || ExpeditionSalvage) {
-			ra.Salvaged = k
-		}
-		if !won { // the rover stays out there; the next one is named after it
-			ses.Name = SuccessorName(ses.Name)
-		}
-		if ses.Exp != nil {
-			ses.Exp.Finish(won, ses.Design, ra.Score.Total(), ra.Time, lvl.Par)
-			if ses.Exp.Done {
-				prog.FreeRetries++
-				ra.AwardedRetries++
-				prog.Save(g.Host)
-			}
-			if ra.Salvaged != "" && !ses.Exp.Done {
-				ses.Exp.Salvage(ses.Design)
-			}
-			ses.Exp.Name = ses.Name
-			SaveExpedition(g.Host, ses.Exp)
-			if ses.Exp.Over() && ses.Exp.Score > prog.BestExpedition {
-				prog.BestExpedition = ses.Exp.Score
-				prog.Save(g.Host)
-			}
+		} else {
+			ra.Name = ses.Name
 		}
 	}
 	exp := ses.Exp
@@ -147,7 +165,14 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 		r.Text(head, 28, 16, sizeTitle, col, engine.AlignLeft)
 		r.Text(ra.Outcome.MessageFor(ra.Name), 28, 54, sizeBody, colMuted, engine.AlignLeft)
 		if ra.AwardedRetries > 0 {
-			r.Text(fmt.Sprintf("Earned %d free expedition retry", ra.AwardedRetries), 596, 88, sizeSmall, colGood, engine.AlignLeft)
+			r.Text(fmt.Sprintf("Earned %d free expedition retry", ra.AwardedRetries), 596, 70, sizeSmall, colGood, engine.AlignLeft)
+		}
+		if len(ra.AwardedUnlocks) > 0 {
+			names := make([]string, 0, len(ra.AwardedUnlocks))
+			for _, k := range ra.AwardedUnlocks {
+				names = append(names, partName(k))
+			}
+			r.Text("Unlocked "+strings.Join(names, ", "), 596, 88, sizeSmall, colGood, engine.AlignLeft)
 		}
 		switch {
 		case ra.Salvaged != "" && exp != nil:
@@ -190,16 +215,26 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 				gc := grade.Color()
 				sz := 52 * (1.6 - 0.6*gk)
 				r.Text(grade.Letter, 444, 183-sz/2, sz, gc.Alpha(uint8(255*gk)), engine.AlignCenter)
-				drawStars(r, 496, 172, 7, ra.Stars)
+				drawStars(r, 496, 172, 7, stars)
 				r.Text("grade", 496, 190, 12, colMuted, engine.AlignCenter)
 			}
+			goal := fmt.Sprintf("Goal · samples %d/%d", ra.Samples, ra.Total)
+			if lvl.StuntsRequired > 0 {
+				goal = fmt.Sprintf("Goal · stunts %d/%d, samples %d/%d", ra.Stunts.Count(), lvl.StuntsRequired, ra.Samples, ra.Total)
+			}
 			rows := []struct {
-				n string
-				v int
-			}{{"Finish", ra.Score.Finish}, {fmt.Sprintf("Samples %d/%d", ra.Samples, ra.Total), ra.Score.Samples},
-				{fmt.Sprintf("Time %s (par %s)", fmtTime(ra.Time), fmtTime(lvl.Par)), ra.Score.Time}}
+				n   string
+				v   int
+				bit int
+			}{{"Finish", ra.Score.Finish, StarFinish}, {goal, ra.Score.Samples, StarGoal},
+				{fmt.Sprintf("Par · time %s (par %s)", fmtTime(ra.Time), fmtTime(lvl.Par)), ra.Score.Time, StarPar}}
 			for i, row := range rows {
 				y := 236 + float64(i)*32
+				starCol := colStarOff
+				if bits&row.bit != 0 {
+					starCol = colStar
+				}
+				drawStar(r, 43, y+8, 5, starCol)
 				r.Text(row.n, 56, y, sizeBody, colInk, engine.AlignLeft)
 				r.Text(fmt.Sprintf("+%.0f", tally(3+i, float64(row.v))), 520, y, sizeBody, colInk, engine.AlignRight)
 				r.Line(engine.V(56, y+26), engine.V(520, y+26), 1, colMuted.Alpha(90))
@@ -222,6 +257,8 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 			r.Text("Expedition complete!", 596, 240, sizeSmall, colGood, engine.AlignLeft)
 		} else if exp != nil && exp.Failed {
 			r.Text("Not enough credits to continue.", 596, 240, sizeSmall, colWarn, engine.AlignLeft)
+		} else if ra.Outcome == Won && ses.DailyDate != "" {
+			r.Text("Daily mission logged.", 596, 240, sizeSmall, colGood, engine.AlignLeft)
 		} else if ra.Outcome == Won {
 			r.Text("Ready for the next mission.", 596, 240, sizeSmall, colGood, engine.AlignLeft)
 		} else {
@@ -239,7 +276,43 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 			r.Text(msg, 56, 408, sizeSmall, colNeon, engine.AlignLeft)
 		}
 	})
-	addBack(s, func() { g.Load(SceneMenu, nil) })
+	addBack(s, func() {
+		if ses.Editor != nil {
+			g.Load(SceneLevelEditor, ses.Editor.returnArg())
+			return
+		}
+		if ses.DailyDate != "" {
+			g.Load(SceneDaily, dailyCalendarDate(ses.DailyDate))
+			return
+		}
+		g.Load(SceneMenu, nil)
+	})
+	if ses.Editor != nil {
+		retry := AddButton(s, 100, 470, 220, 60, "Retry", func() {
+			ns := NewSession(ses.Level)
+			ns.Design, ns.Name, ns.Editor = ses.Design, ses.Name, ses.Editor
+			g.Load(SceneRun, ns)
+		})
+		retry.Icon, retry.Primary = IconRetry, ra.Outcome != Won
+		edit := AddButton(s, 730, 470, 206, 60, "Back to editor", func() {
+			g.Load(SceneLevelEditor, ses.Editor.returnArg())
+		})
+		edit.Primary, edit.Icon = true, IconBack
+		return s
+	}
+	if ses.DailyDate != "" {
+		if ra.Outcome != Won {
+			retry := AddButton(s, 100, 470, 235, 60, "Retry daily mission", func() {
+				g.Load(SceneBuild, ses)
+			})
+			retry.Icon = IconRetry
+		}
+		back := AddButton(s, 680, 470, 255, 60, "Back to Daily Missions", func() {
+			g.Load(SceneDaily, dailyCalendarDate(ses.DailyDate))
+		})
+		back.Primary, back.Icon = true, IconBack
+		return s
+	}
 	if exp != nil {
 		// In an expedition a win moves on; a crash retries with what is left.
 		again := AddButton(s, 100, 470, 220, 60, "Retry", func() { ses.Design = Design{}; g.Load(SceneBuild, ses) })
@@ -286,6 +359,21 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 	next.Primary, next.Icon = true, IconRight
 	next.Disabled = ra.Outcome != Won || GetLevel(lvl.ID+1) == nil
 	return s
+}
+
+// objectiveBits returns the earned star objectives, mapping an old-style
+// star count when a caller did not supply the bits.
+func (ra *ResultArg) objectiveBits() int {
+	if ra.Outcome != Won {
+		return 0
+	}
+	if ra.Objectives != 0 {
+		return NormalizeObjectives(ra.Objectives)
+	}
+	if ra.Stars > 0 {
+		return LegacyObjectives(ra.Stars)
+	}
+	return 0
 }
 
 // roverName is the rover's name for the debrief.

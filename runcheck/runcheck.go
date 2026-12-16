@@ -33,6 +33,7 @@ func Register(app core.App) {
 		}
 		if why := game.CheckRun(game.RunClaim{
 			Level: r.GetInt("level"), Won: r.GetBool("won"), Stars: r.GetInt("stars"),
+			Objectives: r.GetInt("objectives"), RulesVersion: r.GetInt("rules_version"),
 			Samples: r.GetInt("samples"), Score: r.GetInt("score"), Cost: r.GetInt("cost"),
 			Time: r.GetFloat("time"), Design: []byte(r.GetString("design")), Inputs: r.GetString("inputs"),
 		}); why != "" {

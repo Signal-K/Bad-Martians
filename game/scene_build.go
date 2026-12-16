@@ -38,22 +38,9 @@ func cardY(i int) float64 { return bSideY + float64(i)*(bCardH+bCardG) }
 // skipBox is the tutorial's Skip button, in the top bar.
 var skipBox = engine.Rect{X: 560, Y: 10, W: 84, H: 44}
 
-// bayTools is the order of the parts tray; "" is the eraser.
-var bayTools = []Kind{KFrame, KWheel, KMotor, KMast, KGripMotor, ""}
-
-// bayToolsFor is the parts tray for a level: the first mission leaves out the
-// grip motor so a new player meets four parts, not five.
+// bayToolsFor is the parts tray for a level's mission kit; the eraser stays.
 func bayToolsFor(l *Level) []Kind {
-	if l.ID != LevelDefs[0].ID {
-		return bayTools
-	}
-	out := make([]Kind, 0, len(bayTools))
-	for _, k := range bayTools {
-		if k != KGripMotor {
-			out = append(out, k)
-		}
-	}
-	return out
+	return append(l.KitParts(), "")
 }
 
 // CanAdd is how many more of part k fit in the budget: the number on its tray
@@ -167,8 +154,8 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 	guide := false             // the parts guide overlay is open
 	var bayButtons []*Button   // hidden while the guide is open
 	tut := ses.Tut
-	// The first mission teaches four parts; the grip motor arrives with the
-	// missions that need it (playtest feedback: too much, too soon).
+	// The tray comes from the mission kit; a level can leave out a part or
+	// limit how many it carries.
 	tools := bayToolsFor(lvl)
 	lesson := LessonOf(ses)
 	// The shapes sidebar is a crutch for the first two missions and the shape
@@ -698,27 +685,33 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 		r.Text("?", b.X+b.W/2, b.Y+21, 24, ink, engine.AlignCenter)
 		r.Text("Guide", b.X+b.W/2, b.Y+66, sizeSmall, ink, engine.AlignCenter)
 	}
-	const gx, gy, gw, gh = 110.0, 70.0, 740.0, 400.0
+	const gx, gy, gw, gh = 110.0, 70.0, 740.0, 440.0
 	AddDraw(s, 40, func(_ engine.Camera, r engine.Renderer) {
 		if !guide {
 			return
 		}
 		fillView(r, colSpace.Alpha(190))
 		drawPanel(r, gx, gy, gw, gh, "Parts guide")
-		r.Text("What each part does", gx+28, gy+24, 22, colInk, engine.AlignLeft)
-		for i, p := range Parts {
-			y := gy + 60 + float64(i)*64
-			r.Rect(gx+24, y, gw-48, 60, colPanel, true)
-			c := engine.V(gx+66, y+30)
+		r.Text("What each part does in this mission kit", gx+28, gy+24, 22, colInk, engine.AlignLeft)
+		row := 0
+		for _, p := range Parts {
+			if !lvl.Offers(p.Kind) {
+				continue
+			}
+			y := gy + 56 + float64(row)*76
+			row++
+			r.Rect(gx+24, y, gw-48, 72, colPanel, true)
+			c := engine.V(gx+66, y+36)
 			if p.Kind == KMast {
 				drawPart(r, p.Kind, engine.V(c.X, c.Y+8), 30, 0)
 			} else {
 				drawPart(r, p.Kind, c, 44, 0)
 			}
-			r.Text(p.Name, gx+112, y+8, sizeBody, colInk, engine.AlignLeft)
-			r.Text(p.Does, gx+gw-40, y+8, sizeSmall, colNeon, engine.AlignRight)
-			r.Text(p.Guide[0], gx+112, y+27, sizeSmall, colMuted, engine.AlignLeft)
-			r.Text(p.Guide[1], gx+112, y+43, sizeSmall, colMuted, engine.AlignLeft)
+			r.Text(p.Name, gx+112, y+5, sizeBody, colInk, engine.AlignLeft)
+			r.Text(p.Does, gx+gw-40, y+5, sizeSmall, colNeon, engine.AlignRight)
+			r.Text(p.StatLine(), gx+112, y+23, sizeSmall, colChipLt, engine.AlignLeft)
+			r.Text(p.Guide[0], gx+112, y+40, sizeSmall, colMuted, engine.AlignLeft)
+			r.Text(p.Guide[1], gx+112, y+56, sizeSmall, colMuted, engine.AlignLeft)
 		}
 	})
 	gclose := AddButton(s, gx+gw-176, gy+10, 152, 44, "Got it", func() { guide = false })

@@ -40,14 +40,14 @@ func drivenClaim(t *testing.T) RunClaim {
 		cells = append(cells, map[string]any{"x": c.X, "y": c.Y, "k": string(c.K)})
 	}
 	b, _ := json.Marshal(cells)
-	return RunClaim{Level: l.ID, Won: true, Stars: run.Stars(), Samples: run.SamplesGot(),
+	return RunClaim{Level: l.ID, Won: true, Stars: run.Stars(), Objectives: run.Objectives(), RulesVersion: RulesVersion, Samples: run.SamplesGot(),
 		Score: run.Score().Total(), Cost: d.Cost(), Time: math.Round(run.Time*10) / 10,
 		Design: b, Inputs: rec.Encode()}
 }
 
 func lostClaim(t *testing.T) RunClaim {
 	c := drivenClaim(t)
-	c.Won, c.Score, c.Stars, c.Inputs = false, 0, 0, ""
+	c.Won, c.Score, c.Stars, c.Objectives, c.Inputs = false, 0, 0, 0, ""
 	return c
 }
 
@@ -76,14 +76,17 @@ func TestReplayMatchesTheLiveDrive(t *testing.T) {
 
 func TestCheckRunRejectsForgeries(t *testing.T) {
 	cases := map[string]func(c *RunClaim){
-		"unknown level":    func(c *RunClaim) { c.Level = 99999 },
-		"inflated score":   func(c *RunClaim) { c.Score += 1000 },
-		"too many samples": func(c *RunClaim) { c.Samples = 50 },
-		"zero time win":    func(c *RunClaim) { c.Time = 0 },
-		"cost mismatch":    func(c *RunClaim) { c.Cost-- },
-		"bad stars":        func(c *RunClaim) { c.Stars = 9 },
-		"junk design":      func(c *RunClaim) { c.Design = json.RawMessage(`"x"`) },
-		"no mast":          func(c *RunClaim) { c.Design = json.RawMessage(`[{"x":0,"y":0,"k":"wheel"}]`) },
+		"unknown level":         func(c *RunClaim) { c.Level = 99999 },
+		"inflated score":        func(c *RunClaim) { c.Score += 1000 },
+		"too many samples":      func(c *RunClaim) { c.Samples = 50 },
+		"zero time win":         func(c *RunClaim) { c.Time = 0 },
+		"cost mismatch":         func(c *RunClaim) { c.Cost-- },
+		"bad stars":             func(c *RunClaim) { c.Stars = 9 },
+		"old rules":             func(c *RunClaim) { c.RulesVersion = RulesVersion - 1 },
+		"missing objectives":    func(c *RunClaim) { c.Objectives = 0 },
+		"objectives not earned": func(c *RunClaim) { c.Objectives = StarFinish | StarGoal | StarPar; c.Stars = 3 },
+		"junk design":           func(c *RunClaim) { c.Design = json.RawMessage(`"x"`) },
+		"no mast":               func(c *RunClaim) { c.Design = json.RawMessage(`[{"x":0,"y":0,"k":"wheel"}]`) },
 
 		// The score is one the rules allow, but the drive does not back it up.
 		"win with no inputs":       func(c *RunClaim) { c.Inputs = "" },

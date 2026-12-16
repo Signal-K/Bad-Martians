@@ -144,12 +144,61 @@ func TestTestDropFlagsMotorsOffTheGround(t *testing.T) {
 	}
 }
 
+// Mission 1's kit leaves out the grip motor: the tray and guide show only the
+// offered parts, while its quantity badges use the kit counts.
+func TestMissionKitControlsTrayAndGuide(t *testing.T) {
+	h := newHarness(t)
+	ses := NewSession(GetLevel(1))
+	ses.Design = Design{}
+	h.g.Load(SceneBuild, ses)
+	h.frames(2, engine.Input{})
+	for _, o := range h.g.Scene().Objects {
+		if b, ok := engine.Get[*Button](o); ok && b.Label == "Grip motor" && !b.Hidden {
+			t.Fatal("mission 1 tray should hide the grip motor")
+		}
+	}
+	if got := ses.CanAdd(KMotor); got != 3 {
+		t.Fatalf("mission 1 motor kit badge %d, want 3", got)
+	}
+	if got := ses.CanAdd(KWheel); got != 4 {
+		t.Fatalf("mission 1 wheel kit badge %d, want 4", got)
+	}
+	if got := ses.CanAdd(KGripMotor); got != 0 {
+		t.Fatalf("mission 1 grip motor badge %d, want 0", got)
+	}
+	h.clickButton("Parts guide")
+	h.frames(1, engine.Input{})
+	drawn := func(s string) bool {
+		rec := engine.NewRecorder()
+		h.g.Draw(rec)
+		return strings.Contains(strings.Join(rec.Strings, "\n"), s)
+	}
+	for _, p := range Parts {
+		if p.Kind == KGripMotor {
+			continue
+		}
+		if !drawn(p.Name) {
+			t.Fatalf("mission 1 guide is missing offered part %s", p.Name)
+		}
+	}
+	if drawn("Grip motor") {
+		t.Fatal("mission 1 guide should not show the grip motor")
+	}
+}
+
 // Every part says what it does: on its tray tile, in the status line when it
 // is picked, and in the parts guide, which is modal until "Got it".
 func TestPartsExplainThemselves(t *testing.T) {
 	for _, p := range Parts {
 		if p.Does == "" || p.Guide[0] == "" || p.Guide[1] == "" {
 			t.Fatalf("%s has no explanation", p.Name)
+		}
+		if !strings.Contains(p.StatLine(), "mass") || !strings.Contains(p.StatLine(), "grip") {
+			t.Fatalf("%s has no stats line: %q", p.Name, p.StatLine())
+		}
+		// The guide row has 590 px of text width after the part icon.
+		if w := textW(p.StatLine(), sizeSmall); w > 590 {
+			t.Errorf("%s stats line is %.0f px wide, want at most 590: %q", p.Name, w, p.StatLine())
 		}
 	}
 	h := newHarness(t)
@@ -182,6 +231,12 @@ func TestPartsExplainThemselves(t *testing.T) {
 		if !drawn(p.Guide[1]) {
 			t.Fatalf("guide is missing %s", p.Name)
 		}
+		if !drawn(p.StatLine()) {
+			t.Fatalf("guide is missing stats for %s", p.Name)
+		}
+	}
+	if !drawn("no drive") || !drawn("top 8.0 m/s") {
+		t.Fatal("guide should show drive limits for powered and unpowered parts")
 	}
 	h.clickButton("Got it")
 	h.frames(1, engine.Input{})
