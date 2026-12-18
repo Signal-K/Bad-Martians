@@ -68,11 +68,6 @@ func NewSession(l *Level) *Session {
 // this level, so credits earned by reviewing carry into new builds.
 func NewSessionFor(h engine.Host, l *Level) *Session {
 	s := NewSession(l)
-	for _, m := range Missions {
-		if m.Level.ID == l.ID {
-			s.Reward = m.Reward.Credits
-		}
-	}
 	for seg, c := range LoadProgress(h).Labels[l.ID] {
 		s.Labels[seg], s.emitted[seg] = Class(c), Class(c)
 	}
@@ -219,13 +214,17 @@ type Progress struct {
 	Levels map[int]LevelProgress `json:"levels"`
 	Labels map[int]map[int]int   `json:"labels"` // level -> segment -> class
 
-	BestExpedition  int             `json:"best_expedition"`
-	Launched        int             `json:"launched"` // rovers sent out; picks the next suggested name
-	FreeRetries     int             `json:"free_retries,omitempty"`
-	ClaimedMissions map[string]bool `json:"claimed_missions,omitempty"`
-	UnlockedParts   []Kind          `json:"unlocked_parts,omitempty"` // part keys owned, in Parts order
-	RulesVersion    int             `json:"rules_version,omitempty"`
+	BestExpedition    int             `json:"best_expedition"`
+	Launched          int             `json:"launched"` // rovers sent out; picks the next suggested name
+	FreeRetries       int             `json:"free_retries,omitempty"`
+	ClaimedMissions   map[string]bool `json:"claimed_missions,omitempty"`
+	DailyCredits      int             `json:"daily_credits,omitempty"`
+	DailyCreditGrants map[string]int  `json:"daily_credit_grants,omitempty"`
+	UnlockedParts     []Kind          `json:"unlocked_parts,omitempty"` // part keys owned, in Parts order
+	RulesVersion      int             `json:"rules_version,omitempty"`
 }
+
+const dailyBaseCredits = 2
 
 var starterPartKinds = []Kind{KFrame, KWheel, KMotor, KMast}
 

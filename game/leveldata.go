@@ -96,6 +96,8 @@ func DailyMissionFor(date string) (Mission, bool) {
 	return m, true
 }
 
+func missionIsAuthored(date string) bool { _, ok := MissionFor(date); return ok }
+
 type missionFile struct {
 	Date   string        `json:"date"`
 	Title  string        `json:"title"`

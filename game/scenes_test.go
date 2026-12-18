@@ -253,13 +253,17 @@ func TestDailyMissionOpensWithReward(t *testing.T) {
 		t.Fatalf("expected daily calendar, got %s", h.g.Scene().Name)
 	}
 	h.clickButton("Play mission") // today's authored daily remains available
-	if h.g.Scene().Name != SceneBuild {
-		t.Fatalf("expected build, got %s", h.g.Scene().Name)
+	if h.g.Scene().Name != SceneDailyBriefing {
+		t.Fatalf("expected daily briefing, got %s", h.g.Scene().Name)
 	}
 	m, _, _ := CurrentMission()
 	ses := NewSessionFor(h.g.Host, BuildLevel(m.Level))
-	if want := m.Level.Credits + m.Reward.Credits; ses.Budget() != want {
+	if want := m.Level.Credits; ses.Budget() != want {
 		t.Fatalf("budget %d, want %d", ses.Budget(), want)
+	}
+	h.clickButton("Skip briefing")
+	if h.g.Scene().Name != SceneBuild {
+		t.Fatalf("skip did not open builder: %s", h.g.Scene().Name)
 	}
 }
 
@@ -278,6 +282,9 @@ func TestDailyCalendarShowsOpenMissionState(t *testing.T) {
 }
 
 func TestDailyRetryAwardAndExpeditionUse(t *testing.T) {
+	old := Today
+	Today = func() string { return Missions[0].Date }
+	defer func() { Today = old }()
 	h := newHarness(t)
 	m := Missions[0]
 	ses := NewSessionFor(h.h, BuildLevel(m.Level))
@@ -311,6 +318,9 @@ func TestDailyRetryAwardAndExpeditionUse(t *testing.T) {
 func TestDailyMissionAwardsUnlockPart(t *testing.T) {
 	h := newHarness(t)
 	m, ok := MissionFor(DailyAuthoredStart)
+	old := Today
+	Today = func() string { return m.Date }
+	defer func() { Today = old }()
 	if !ok || len(m.Unlocks) == 0 {
 		t.Fatal("sample mission should award a part unlock")
 	}

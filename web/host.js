@@ -93,6 +93,8 @@
     out.best_expedition = Math.max(a.best_expedition || 0, b.best_expedition || 0);
     out.launched = Math.max(a.launched || 0, b.launched || 0);
     out.claimed_missions = { ...(a.claimed_missions || {}), ...(b.claimed_missions || {}) };
+    out.daily_credit_grants = { ...(a.daily_credit_grants || {}), ...(b.daily_credit_grants || {}) };
+    out.daily_credits = Object.values(out.daily_credit_grants).reduce((sum, amount) => sum + (Number(amount) || 0), 0);
     out.unlocked_parts = Array.from(new Set([...(a.unlocked_parts || []), ...(b.unlocked_parts || [])]));
     return out;
   }

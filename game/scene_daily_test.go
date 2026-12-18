@@ -82,6 +82,68 @@ func TestFailedDailyDebriefRetriesInTheSameBay(t *testing.T) {
 	}
 }
 
+func TestDailyBriefingFramesSkipAndObjective(t *testing.T) {
+	h := openDailyCalendar(t)
+	h.clickButton("Play mission")
+	if h.g.Scene().Name != SceneDailyBriefing {
+		t.Fatalf("scene=%s", h.g.Scene().Name)
+	}
+	if text := sceneText(h); !strings.Contains(text, "MISSION") || !strings.Contains(text, "Skip briefing") {
+		t.Fatalf("first frame missing: %s", text)
+	}
+	h.clickButton("Next")
+	if text := sceneText(h); !strings.Contains(text, "WHAT HAPPENED") || !strings.Contains(text, "Mission control:") {
+		t.Fatalf("second frame missing: %s", text)
+	}
+	h.clickButton("Next")
+	if text := sceneText(h); !strings.Contains(text, "YOUR OBJECTIVE") || !strings.Contains(text, "samples") {
+		t.Fatalf("objective frame missing: %s", text)
+	}
+	h.clickButton("Skip briefing")
+	if h.g.Scene().Name != SceneBuild {
+		t.Fatalf("skip scene=%s", h.g.Scene().Name)
+	}
+	if h.g.Scene().Name != SceneBuild {
+		t.Fatal("builder did not receive the selected daily session")
+	}
+}
+
+func TestDailyClearRewardsOnlyOnScheduleDay(t *testing.T) {
+	for _, tc := range []struct {
+		date             string
+		credits, retries int
+		color            string
+	}{{"2026-12-11", 6, 1, "gold"}, {"2026-12-10", 2, 0, "green"}} {
+		t.Run(tc.date, func(t *testing.T) {
+			old := Today
+			Today = func() string { return "2026-12-11" }
+			defer func() { Today = old }()
+			h := newHarness(t)
+			m, ok := DailyMissionFor(tc.date)
+			if !ok {
+				t.Fatal("mission missing")
+			}
+			ses := newDailySession(h.h, m)
+			h.g.Load(SceneResult, &ResultArg{Session: ses, Outcome: Won, Stars: 1})
+			h.frames(1, engine.Input{})
+			p := LoadProgress(h.h)
+			if p.DailyCredits != tc.credits || p.FreeRetries != tc.retries {
+				t.Fatalf("credits/retries %d/%d", p.DailyCredits, p.FreeRetries)
+			}
+			// A reload/replay cannot issue a second grant.
+			h.g.Load(SceneResult, &ResultArg{Session: ses, Outcome: Won, Stars: 1})
+			h.frames(1, engine.Input{})
+			p = LoadProgress(h.h)
+			if p.DailyCredits != tc.credits || p.FreeRetries != tc.retries {
+				t.Fatal("replay duplicated award")
+			}
+			if tc.color != "gold" && (p.FreeRetries != 0 || p.DailyCredits != dailyBaseCredits) {
+				t.Fatal("past clear base currency/extras mismatch")
+			}
+		})
+	}
+}
+
 func TestCampaignDebriefStillOffersNextMission(t *testing.T) {
 	h := newHarness(t)
 	h.g.Load(SceneResult, &ResultArg{Session: NewSessionFor(h.h, GetLevel(1)), Outcome: Won, Stars: 1, Recorded: true})
@@ -109,8 +171,8 @@ func TestDailyCalendarDistinguishesMissionStatesAndOpensScheduledMission(t *test
 		t.Fatal("scheduled incomplete mission should be clearly open")
 	}
 	h.clickButton("Play mission")
-	if h.g.Scene().Name != SceneBuild || h.g.Scene().Name == SceneDaily {
-		t.Fatalf("scheduled mission did not open its build scene: %s", h.g.Scene().Name)
+	if h.g.Scene().Name != SceneDailyBriefing {
+		t.Fatalf("scheduled mission did not open its briefing: %s", h.g.Scene().Name)
 	}
 	want, _ := DailyMissionFor("2026-12-08")
 	foundStart := false

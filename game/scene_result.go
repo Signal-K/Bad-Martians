@@ -33,6 +33,16 @@ type ResultArg struct {
 	Name           string // the rover that made this run
 	AwardedRetries int
 	AwardedUnlocks []Kind // part keys unlocked by this first clear
+	AwardedCredits int
+}
+
+func isMissionLevel(id int) bool {
+	for _, m := range Missions {
+		if m.Level.ID == id {
+			return true
+		}
+	}
+	return false
 }
 
 // sampleResult is the standalone fixture: a won mission with plausible numbers.
@@ -72,22 +82,42 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 				if after := DisclosureTier(prog); after > before {
 					Track(g.Host, EvTierReached, map[string]any{"tier": after, "wins": WonMissions(prog)})
 				}
-				for _, m := range Missions {
-					if m.Level.ID != lvl.ID {
-						continue
-					}
-					for _, k := range m.Unlocks {
-						if prog.UnlockPart(k) {
-							ra.AwardedUnlocks = append(ra.AwardedUnlocks, k)
+				if ses.DailyDate != "" || isMissionLevel(lvl.ID) {
+					m, ok := Mission{}, false
+					if ses.DailyDate != "" {
+						m, ok = DailyMissionFor(ses.DailyDate)
+					} else {
+						for _, candidate := range Missions {
+							if candidate.Level.ID == lvl.ID {
+								m, ok = candidate, true
+								break
+							}
 						}
 					}
-					if !prog.ClaimedMissions[m.Date] {
+					if ok && m.Level.ID == lvl.ID && !prog.ClaimedMissions[m.Date] {
 						if prog.ClaimedMissions == nil {
 							prog.ClaimedMissions = map[string]bool{}
 						}
 						prog.ClaimedMissions[m.Date] = true
-						prog.FreeRetries += m.FreeRetry
-						ra.AwardedRetries = m.FreeRetry
+						credits := dailyBaseCredits
+						if Today() == m.Date {
+							credits += m.Reward.Credits
+							prog.FreeRetries += m.FreeRetry
+							ra.AwardedRetries = m.FreeRetry
+							for _, k := range m.Unlocks {
+								if prog.UnlockPart(k) {
+									ra.AwardedUnlocks = append(ra.AwardedUnlocks, k)
+								}
+							}
+						}
+						if prog.DailyCreditGrants == nil {
+							prog.DailyCreditGrants = map[string]int{}
+						}
+						if _, exists := prog.DailyCreditGrants[m.Date]; !exists {
+							prog.DailyCreditGrants[m.Date] = credits
+							prog.DailyCredits += credits
+							ra.AwardedCredits = credits
+						}
 						Track(g.Host, EvDailyWon, map[string]any{"date": m.Date, "level": lvl.ID, "stars": stars}) // the first win on this device
 					}
 				}
@@ -253,12 +283,18 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 		r.Text(ra.roverName(), 596, 154, 24, colInk, engine.AlignLeft)
 		r.Text(fmt.Sprintf("%d parts · %d credits", len(ses.Design.Cells), ses.Design.Cost()),
 			596, 194, sizeBody, colMuted, engine.AlignLeft)
+		if ses.DailyDate != "" {
+			r.Text(fmt.Sprintf("Earned balance: %d credits", prog.DailyCredits), 596, 218, sizeSmall, colNeon, engine.AlignLeft)
+			if ra.AwardedCredits > 0 {
+				r.Text(fmt.Sprintf("First clear: +%d credits", ra.AwardedCredits), 596, 238, sizeSmall, colGood, engine.AlignLeft)
+			}
+		}
 		if exp != nil && exp.Done {
 			r.Text("Expedition complete!", 596, 240, sizeSmall, colGood, engine.AlignLeft)
 		} else if exp != nil && exp.Failed {
 			r.Text("Not enough credits to continue.", 596, 240, sizeSmall, colWarn, engine.AlignLeft)
 		} else if ra.Outcome == Won && ses.DailyDate != "" {
-			r.Text("Daily mission logged.", 596, 240, sizeSmall, colGood, engine.AlignLeft)
+			r.Text("Daily mission logged.", 596, 264, sizeSmall, colGood, engine.AlignLeft)
 		} else if ra.Outcome == Won {
 			r.Text("Ready for the next mission.", 596, 240, sizeSmall, colGood, engine.AlignLeft)
 		} else {
