@@ -59,28 +59,45 @@ func TestDisclosureTiers(t *testing.T) {
 	}
 }
 
-func TestMapHidesLaterSystemsUntilEarned(t *testing.T) {
+func TestMapKeepsRecoveryAndDailyEntryVisibleBeforeFirstWin(t *testing.T) {
 	h := newHarness(t)
 	h.g.Load(SceneMap, nil)
 	h.frames(2, engine.Input{})
 	r := &textR{}
 	h.g.Draw(r)
 	text := strings.Join(r.texts, "\n")
-	for _, hidden := range []string{"Daily Missions", "Expedition", "Account", "stars", "Travelled"} {
+	for _, shown := range []string{"Daily Missions", "Account", "Sign in"} {
+		if !strings.Contains(text, shown) {
+			t.Errorf("a new or signed-out player cannot find %q", shown)
+		}
+	}
+	for _, hidden := range []string{"Expedition", "stars", "Travelled"} {
 		if strings.Contains(text, hidden) {
 			t.Errorf("a new player's map shows %q", hidden)
 		}
 	}
-	h.unlockAll()
+	if h.button("Daily Missions") == nil || h.button("Sign in") == nil {
+		t.Fatal("daily and account recovery controls must exist on the map")
+	}
+	h.clickButton("Sign in")
+	if h.g.Scene().Name != SceneAccount || h.button("Sign in").Disabled {
+		t.Fatal("a signed-out player can open the account sign-in screen")
+	}
+
+	// A returning player whose cloud progress has just been restored sees the
+	// completed campaign map and retains access to both persistent entry points.
+	p := LoadProgress(h.h)
+	for _, d := range LevelDefs {
+		p.RecordRun(d.ID, 1, LegacyObjectives(1), 30, 100)
+	}
+	p.Save(h.h)
 	h.g.Load(SceneMap, nil)
 	h.frames(2, engine.Input{})
-	r = &textR{}
-	h.g.Draw(r)
-	text = strings.Join(r.texts, "\n")
-	for _, shown := range []string{"Daily Missions", "stars", "Account"} {
-		if !strings.Contains(text, shown) {
-			t.Errorf("an experienced player's map hides %q", shown)
-		}
+	if !strings.Contains(sceneText(h), "Daily Missions") || h.button("Sign in") == nil {
+		t.Fatal("restored progress should retain daily and account access")
+	}
+	if CurrentChapter(LoadProgress(h.h)) != len(Chapters)-1 {
+		t.Fatal("the restored save should advance the selected chapter")
 	}
 }
 
