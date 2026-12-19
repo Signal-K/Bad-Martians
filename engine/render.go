@@ -22,6 +22,7 @@ type Renderer interface {
 	Rect(x, y, w, h float64, c Color, fill bool)
 	Poly(pts []Vec2, c Color) // filled convex-or-simple polygon
 	Text(s string, x, y, size float64, c Color, a Align)
+	Sprite(name string, x, y, w, h float64) // embedded local image, fitted inside the box
 }
 
 // Camera maps world metres (Y up) to screen pixels (Y down).

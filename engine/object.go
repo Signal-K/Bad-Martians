@@ -189,6 +189,10 @@ func (s *Scene) draw(r Renderer) {
 // extra height above and below. Hosts set it when the window changes shape.
 var Overscan Vec2
 
+// DisplayScale is the virtual-screen scale chosen for the current display.
+// Scene-specific layouts can use it to keep text readable on narrow screens.
+var DisplayScale = 1.0
+
 // shiftRenderer draws everything displaced by off.
 type shiftRenderer struct {
 	Renderer
@@ -213,4 +217,7 @@ func (s *shiftRenderer) Poly(pts []Vec2, c Color) {
 }
 func (s *shiftRenderer) Text(t string, x, y, size float64, c Color, a Align) {
 	s.Renderer.Text(t, x+s.off.X, y+s.off.Y, size, c, a)
+}
+func (s *shiftRenderer) Sprite(name string, x, y, w, h float64) {
+	s.Renderer.Sprite(name, x+s.off.X, y+s.off.Y, w, h)
 }

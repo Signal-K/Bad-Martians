@@ -59,6 +59,11 @@ func (r *Recorder) Text(s string, x, y, size float64, c Color, a Align) {
 	r.f(6, x, y, size, col(c), float64(a), float64(len(s)))
 	r.sum.Write([]byte(s))
 }
+func (r *Recorder) Sprite(name string, x, y, w, h float64) {
+	r.Ops++
+	r.sum.Write([]byte("sprite:" + name))
+	r.f(7, x, y, w, h)
+}
 
 // Hash is the digest of everything drawn so far.
 func (r *Recorder) Hash() uint64 { return r.sum.Sum64() }

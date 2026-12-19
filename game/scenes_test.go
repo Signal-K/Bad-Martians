@@ -9,7 +9,10 @@ import (
 	"github.com/signal-k/haphazard-martians/engine"
 )
 
-type nullR struct{ calls int }
+type nullR struct {
+	calls   int
+	sprites []string
+}
 
 type textR struct {
 	nullR
@@ -26,6 +29,10 @@ func (n *nullR) Rect(x, y, w, h float64, c engine.Color, f bool)           { n.c
 func (n *nullR) Poly(p []engine.Vec2, c engine.Color)                      { n.calls++ }
 func (n *nullR) Text(s string, x, y, sz float64, c engine.Color, a engine.Align) {
 	n.calls++
+}
+func (n *nullR) Sprite(name string, x, y, w, h float64) {
+	n.calls++
+	n.sprites = append(n.sprites, name)
 }
 
 type harness struct {
@@ -261,7 +268,7 @@ func TestDailyMissionOpensWithReward(t *testing.T) {
 	if want := m.Level.Credits; ses.Budget() != want {
 		t.Fatalf("budget %d, want %d", ses.Budget(), want)
 	}
-	h.clickButton("Skip briefing")
+	h.clickButton("Skip to rover bay")
 	if h.g.Scene().Name != SceneBuild {
 		t.Fatalf("skip did not open builder: %s", h.g.Scene().Name)
 	}

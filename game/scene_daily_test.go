@@ -88,23 +88,68 @@ func TestDailyBriefingFramesSkipAndObjective(t *testing.T) {
 	if h.g.Scene().Name != SceneDailyBriefing {
 		t.Fatalf("scene=%s", h.g.Scene().Name)
 	}
-	if text := sceneText(h); !strings.Contains(text, "MISSION") || !strings.Contains(text, "Skip briefing") {
+	if text := sceneText(h); !strings.Contains(text, "MISSION DISPATCH") || !strings.Contains(text, "RADIO ·") || !strings.Contains(text, "Skip to rover bay") {
 		t.Fatalf("first frame missing: %s", text)
 	}
 	h.clickButton("Next")
-	if text := sceneText(h); !strings.Contains(text, "WHAT HAPPENED") || !strings.Contains(text, "Mission control:") {
+	if text := sceneText(h); !strings.Contains(text, "WHAT HAPPENED") || !strings.Contains(text, "RADIO ·") {
 		t.Fatalf("second frame missing: %s", text)
 	}
 	h.clickButton("Next")
-	if text := sceneText(h); !strings.Contains(text, "YOUR OBJECTIVE") || !strings.Contains(text, "samples") || !strings.Contains(text, "START") || !strings.Contains(text, "FINISH") {
+	if text := sceneText(h); !strings.Contains(text, "PLAYABLE TERRAIN PROFILE") || !strings.Contains(text, "samples") || !strings.Contains(text, "START") || !strings.Contains(text, "FINISH") {
 		t.Fatalf("objective frame missing: %s", text)
 	}
-	h.clickButton("Skip briefing")
+	h.clickButton("Skip to rover bay")
 	if h.g.Scene().Name != SceneBuild {
 		t.Fatalf("skip scene=%s", h.g.Scene().Name)
 	}
 	if h.g.Scene().Name != SceneBuild {
 		t.Fatal("builder did not receive the selected daily session")
+	}
+}
+
+func TestBriefingLoadsArchetypeArtAndKeepsRouteSeparate(t *testing.T) {
+	old := Today
+	Today = func() string { return "2026-12-11" }
+	t.Cleanup(func() { Today = old })
+	h := newHarness(t)
+	rescue, _ := MissionFor("2026-12-11")
+	h.g.Load(SceneDailyBriefing, dailyBriefingArg{Mission: rescue})
+	h.frames(2, engine.Input{})
+	r := &textR{}
+	h.g.Draw(r)
+	if !strings.Contains(strings.Join(r.texts, "\n"), "Syrtis") && !strings.Contains(strings.Join(r.texts, "\n"), "boulder field") {
+		t.Fatalf("Rescue scene lacks a location: %s", strings.Join(r.texts, "\n"))
+	}
+	if len(r.sprites) != 1 || r.sprites[0] != "rescue_dispatch" {
+		t.Fatalf("Rescue dispatch asset = %v", r.sprites)
+	}
+	h.clickButton("Next")
+	r = &textR{}
+	h.g.Draw(r)
+	if !strings.Contains(strings.Join(r.texts, "\n"), "RADIO · RESCUE CONTROL") || len(r.sprites) != 1 || r.sprites[0] != "rescue_incident" {
+		t.Fatalf("Rescue story art/radio missing: texts=%v sprites=%v", r.texts, r.sprites)
+	}
+	h.clickButton("Next")
+	r = &textR{}
+	h.g.Draw(r)
+	if len(r.sprites) != 0 || !strings.Contains(strings.Join(r.texts, "\n"), "PLAYABLE TERRAIN PROFILE") {
+		t.Fatal("story art must be separate from the resolved playable route")
+	}
+
+	ice, _ := MissionFor("2026-12-10")
+	h.g.Load(SceneDailyBriefing, dailyBriefingArg{Mission: ice})
+	h.frames(2, engine.Input{})
+	r = &textR{}
+	h.g.Draw(r)
+	if len(r.sprites) != 1 || r.sprites[0] != "ice_dispatch" {
+		t.Fatalf("non-Rescue ice dispatch selected wrong art: %v", r.sprites)
+	}
+	h.clickButton("Next")
+	r = &textR{}
+	h.g.Draw(r)
+	if len(r.sprites) != 1 || r.sprites[0] != "ice_incident" {
+		t.Fatalf("non-Rescue ice story selected wrong art: %v", r.sprites)
 	}
 }
 
@@ -116,7 +161,7 @@ func TestDailyLaunchBackAndFailureRetryKeepDailyOrigin(t *testing.T) {
 	h.click(dailyDayPoint(8).X, dailyDayPoint(8).Y)
 	h.frames(1, engine.Input{})
 	h.clickButton("Play mission")
-	h.clickButton("Skip briefing")
+	h.clickButton("Skip to rover bay")
 	m, _ := DailyMissionFor("2026-12-08")
 	ses := newDailySession(h.h, m)
 	ses.Design = StarterDesign()
@@ -160,7 +205,7 @@ func TestDailyBuilderBackReturnsToSelectedDate(t *testing.T) {
 			if h.g.Scene().Name != SceneDailyBriefing {
 				t.Fatalf("daily entry skipped briefing: %s", h.g.Scene().Name)
 			}
-			h.clickButton("Skip briefing")
+			h.clickButton("Skip to rover bay")
 			if h.g.Scene().Name != SceneBuild {
 				t.Fatalf("skip did not enter builder: %s", h.g.Scene().Name)
 			}

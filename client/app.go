@@ -249,6 +249,7 @@ func (a *App) Layout(w, h int) (int, int) {
 		fw, fh = fw*maxFB/m, fh*maxFB/m
 	}
 	a.fbW, a.fbH = max(1, int(fw)), max(1, int(fh))
+	engine.DisplayScale = math.Min(float64(a.fbW)/game.ScreenW, float64(a.fbH)/game.ScreenH)
 	// The design area (960x540) is centred and the rest of the display is the
 	// scene's to fill: extra height above and below on a squarer screen, extra
 	// width at the sides on a wider one.

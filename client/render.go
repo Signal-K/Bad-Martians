@@ -5,8 +5,10 @@ package client
 
 import (
 	"bytes"
+	"embed"
 	"image"
 	"image/color"
+	_ "image/jpeg"
 	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -18,6 +20,11 @@ import (
 )
 
 var fontSrc *text.GoTextFaceSource
+
+//go:embed assets/briefing/*.jpg
+var briefingAssetFS embed.FS
+
+var briefingSprites = map[string]*ebiten.Image{}
 
 // whitePx is the source texture for every shape: one opaque texel taken from
 // the middle of a 3x3 image so filtering never samples a transparent edge.
@@ -259,4 +266,30 @@ func (e *ebitenRenderer) Text(s string, x, y, size float64, c engine.Color, a en
 		op.PrimaryAlign = text.AlignEnd
 	}
 	text.Draw(e.dst, s, f, op)
+}
+
+func (e *ebitenRenderer) Sprite(name string, x, y, w, h float64) {
+	img := briefingSprites[name]
+	if img == nil {
+		b, err := briefingAssetFS.ReadFile("assets/briefing/" + name + ".jpg")
+		if err != nil {
+			return
+		}
+		src, _, err := image.Decode(bytes.NewReader(b))
+		if err != nil {
+			return
+		}
+		img = ebiten.NewImageFromImage(src)
+		briefingSprites[name] = img
+	}
+	e.flush()
+	sz := img.Bounds().Size()
+	scale := math.Min(w/float64(sz.X), h/float64(sz.Y))
+	if scale <= 0 {
+		return
+	}
+	opts := &ebiten.DrawImageOptions{}
+	opts.GeoM.Scale(scale*e.scale, scale*e.scale)
+	opts.GeoM.Translate((x+(w-float64(sz.X)*scale)/2)*e.scale+e.ox, (y+(h-float64(sz.Y)*scale)/2)*e.scale+e.oy)
+	e.dst.DrawImage(img, opts)
 }
