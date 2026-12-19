@@ -70,3 +70,15 @@ func TestStickFollowsItsOwnFinger(t *testing.T) {
 		t.Fatal("a sliding finger grabbed the stick")
 	}
 }
+
+func TestStickVerticalDragDoesNotCommandTilt(t *testing.T) {
+	h, st := stickInRun(t)
+	for _, y := range []float64{-st.R, st.R} {
+		p := st.Home.Add(engine.V(0, y))
+		h.frames(2, touches(engine.Touch{ID: 5, Pos: p}))
+		if !st.Held() || st.Y != 0 || st.X != 0 {
+			t.Fatalf("vertical drag should not command movement: held=%v x=%.2f y=%.2f", st.Held(), st.X, st.Y)
+		}
+		h.frames(2, touches())
+	}
+}

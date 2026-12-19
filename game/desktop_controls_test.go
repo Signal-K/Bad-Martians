@@ -1,6 +1,7 @@
 package game
 
 import (
+	"math"
 	"testing"
 
 	"github.com/signal-k/haphazard-martians/engine"
@@ -32,6 +33,29 @@ func TestDesktopEnterTestsThenLaunchesAndMouseBuildStillWorks(t *testing.T) {
 	h.frames(1, engine.Input{Enter: true})
 	if h.g.Scene().Name != SceneLaunch {
 		t.Fatalf("second Enter should launch contextually, scene=%s", h.g.Scene().Name)
+	}
+}
+
+func TestFormerTiltKeysDoNotChangeStarterRoverAngle(t *testing.T) {
+	angleAfter := func(key engine.Input) float64 {
+		h := newHarness(t)
+		ses := NewSessionFor(h.h, GetLevel(1))
+		ses.Design = StarterDesign()
+		h.g.Load(SceneRun, ses)
+		for i := 0; i < 90; i++ {
+			h.g.Tick(engine.FixedDT, key)
+		}
+		rover, ok := engine.Get[*Rover](h.g.Scene().Find("rover"))
+		if !ok {
+			t.Fatal("running scene has no rover")
+		}
+		return PoseOf(rover).Tilt
+	}
+	neutral := angleAfter(engine.Input{})
+	up := angleAfter(engine.Input{Up: true})
+	down := angleAfter(engine.Input{DownKey: true})
+	if math.Abs(neutral-up) > 1e-9 || math.Abs(neutral-down) > 1e-9 {
+		t.Fatalf("former tilt keys changed the rover angle: neutral %.9f up %.9f down %.9f", neutral, up, down)
 	}
 }
 

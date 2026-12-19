@@ -144,3 +144,22 @@ func TestDailyRotationPassabilityAcrossBuilds(t *testing.T) {
 		}
 	}
 }
+
+func TestFourStuntDailyIsCompletableWithoutCommandedTilt(t *testing.T) {
+	m, ok := DailyMissionFor("2026-12-07")
+	if !ok || m.Level.StuntsRequired != 4 {
+		t.Fatal("2026-12-07 must resolve to the scheduled four-stunt daily")
+	}
+	r := NewRun(BuildLevel(m.Level), referenceDesigns()["low"])
+	r.Speed = DriveSpeed
+	for i := 0; i < 60*120 && r.Outcome == Running; i++ {
+		r.Lean = 0
+		r.Step(engine.FixedDT, 1)
+		if r.IsStuck() {
+			r.Scrap()
+		}
+	}
+	if r.Outcome != Won || r.Stunts.Count() < m.Level.StuntsRequired {
+		t.Fatalf("low build should complete all four stunts without commanded tilt: outcome=%v stunts=%d/%d", r.Outcome, r.Stunts.Count(), m.Level.StuntsRequired)
+	}
+}

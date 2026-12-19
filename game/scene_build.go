@@ -453,7 +453,7 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 		case UnbracedSpan(ses.Design):
 			r.Text("Long frame may bend. Add a row to make triangles, then test.", 92, 38, sizeSmall, colWarn, engine.AlignLeft)
 		default:
-			r.Text("Ready. Enter: test · Enter again or GO: drive · WASD/arrows in the field.", 92, 38, sizeSmall, colGood, engine.AlignLeft)
+			r.Text("Ready. Enter: test · Enter again or GO: drive · A/D or ←/→ to drive.", 92, 38, sizeSmall, colGood, engine.AlignLeft)
 		}
 		used, budget := ses.Design.Cost(), ses.Budget()
 		col := colChip

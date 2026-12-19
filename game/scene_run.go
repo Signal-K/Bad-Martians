@@ -229,7 +229,8 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 			r.Line(c.Add(engine.V(cosf(a)*rad*0.7, sinf(a)*rad*0.7)), c.Add(engine.V(cosf(a)*d, sinf(a)*d)), 3, colChipLt.Alpha(uint8(255*(1-k))))
 		}
 	})
-	// The stick: right drives, left reverses, up and down lean the rover.
+	// The stick drives horizontally. Rover pitch remains an emergent result of
+	// acceleration, terrain and impacts; players do not command tilt.
 	// It sits bottom-left, under the left thumb.
 	so := s.Spawn("stick")
 	so.AX, so.AY = -1, 1
@@ -244,7 +245,7 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 		if !stick.Held() {
 			r.Text("drive", stick.Home.X, stick.Home.Y+stick.R+18, 12, colMuted, engine.AlignCenter)
 		}
-		r.Text("WASD / arrows to drive · R to retry", 190, ScreenH-30, sizeSmall, colChipLt, engine.AlignLeft)
+		r.Text("A/D or ←/→ to drive · touch left/right · R to retry", 190, ScreenH-30, sizeSmall, colChipLt, engine.AlignLeft)
 	})
 
 	// tutorial: the last step is learning to drive
@@ -260,7 +261,7 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 			ov := engine.Overscan
 			box := stick.Box()
 			box.X, box.Y = box.X-ov.X, box.Y+ov.Y // the stick sits at the bottom-left edge
-			msg := "WASD / arrows to drive · touch the stick to steer."
+			msg := "A/D or ←/→ to drive · touch left/right on the stick."
 			drawCoach(r, clock, engine.Rect{X: ScreenW/2 - 230, Y: 76 - ov.Y, W: 460, H: 48}, msg, box)
 		}))
 	}
@@ -271,18 +272,12 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 			g.Load(SceneRun, ses)
 			return
 		}
-		th, lean := stick.X, stick.Y
+		th := stick.X
 		if g.In.Right {
 			th = 1
 		}
 		if g.In.Left {
 			th = -1
-		}
-		if g.In.Up {
-			lean = 1
-		}
-		if g.In.DownKey {
-			lean = -1
 		}
 		if tut := ses.Tut; tut != nil && !tut.Done && th > 0.5 {
 			if tut.Gas += dt; tut.Gas >= tutGasSeconds {
@@ -290,9 +285,9 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 				Track(g.Host, EvTutorialDone, map[string]any{"skipped": false})
 			}
 		}
-		th, lean = inputs.Next(th, lean)
+		th, _ = inputs.Next(th, 0)
 		flash = max(0, flash-dt/1.6)
-		run.Lean = lean
+		run.Lean = 0
 		run.Step(dt, th)
 		rec.Observe(run)
 		run.Debris(dt)

@@ -9,7 +9,7 @@ import (
 // Stick is an on-screen joystick fixed at Home. A finger that lands within
 // Grab px of Home takes it, and the stick follows that one finger until it
 // lifts, whatever other fingers do: a second tap on a button neither moves nor
-// drops it. Dragging sets X (drive) and Y (lean, up is +), each in [-1,1].
+// drops it. Dragging sets horizontal drive X in [-1,1].
 type Stick struct {
 	Home  engine.Vec2
 	R     float64 // how far the knob travels, px
@@ -61,7 +61,7 @@ func (s *Stick) Update(o *engine.GameObject, _ float64) {
 		}
 		return v
 	}
-	s.X, s.Y = ax(d.X), ax(-d.Y)
+	s.X, s.Y = ax(d.X), 0
 }
 
 // Held reports whether a finger or the mouse holds the stick.
@@ -83,7 +83,7 @@ func (s *Stick) Draw(_ *engine.GameObject, _ engine.Camera, r engine.Renderer) {
 	r.Circle(c, rr, colTile.Alpha(a-40), true)
 	r.Circle(c, rr, colInk.Alpha(a), false)
 	r.Circle(c, rr-1, colInk.Alpha(a/2), false)
-	// direction marks: drive left/right, lean up/down
+	// Horizontal direction marks: reverse and drive.
 	tri := func(dx, dy float64, col engine.Color) {
 		p := c.Add(engine.V(dx, dy).Mul(rr - 12))
 		n := engine.V(-dy, dx)
@@ -91,9 +91,8 @@ func (s *Stick) Draw(_ *engine.GameObject, _ engine.Camera, r engine.Renderer) {
 	}
 	tri(1, 0, colNeon.Alpha(a))
 	tri(-1, 0, colInk.Alpha(a))
-	tri(0, -1, colChipLt.Alpha(a))
-	tri(0, 1, colChipLt.Alpha(a))
 	k := c.Add(s.knob)
+	k.Y = c.Y // the stick knob moves only left and right
 	r.Circle(k, 30, colInk.Alpha(a), true)
 	r.Circle(k, 30, colNeon.Alpha(a), false)
 	r.Circle(k, 18, colPanel2.Alpha(a), true)

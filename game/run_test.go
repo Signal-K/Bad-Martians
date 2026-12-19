@@ -24,6 +24,23 @@ func TestStarterFinishesLevel1(t *testing.T) {
 	}
 }
 
+func TestStarterNoTiltCompletesCampaignAndDailyRoute(t *testing.T) {
+	for _, l := range []*Level{GetLevel(1), GetLevel(2)} {
+		r := drive(l, StarterDesign(), 90)
+		if r.Outcome != Won {
+			t.Errorf("starter with no commanded tilt should finish campaign %d: %s", l.ID, r.Outcome.Message())
+		}
+	}
+	m, ok := DailyMissionFor("2026-12-19")
+	if !ok {
+		t.Fatal("daily fixture 2026-12-19 is missing")
+	}
+	r := drive(BuildLevel(m.Level), referenceDesigns()["tri"], 120)
+	if r.Outcome != Won || r.Objectives()&StarFinish == 0 {
+		t.Errorf("parts-only tri build should finish daily %s without commanded tilt: outcome=%v objectives=%03b", m.Title, r.Outcome, r.Objectives())
+	}
+}
+
 // Star objectives are independent: a fast run earns the par star even without
 // every sample, and a complete run earns the goal star even over par.
 func TestStarsAreIndependent(t *testing.T) {

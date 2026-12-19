@@ -136,7 +136,7 @@ func (r *Run) diagnose() Cause {
 		return Cause{
 			What:     what,
 			Why:      fmt.Sprintf("It is %.0f m tall on a base %.0f m long, so a bump or a hill tips it. On its side the motor wheels spin in the air.", r.height, r.length),
-			Fix:      "Build it lower and longer, with wheels at both ends of the bottom row. Hold the stick against a tip.",
+			Fix:      "Build it lower and longer, with wheels at both ends of the bottom row. Keep heavy parts low and centred.",
 			Culprits: p.dragging,
 		}
 	case p.motorsDown == 0 && p.lowAir:
@@ -211,7 +211,7 @@ func (r *Run) diagnose() Cause {
 		return Cause{
 			What: "Something in front of the wheels is too tall to roll over.",
 			Why:  "A wheel climbs a step lower than its middle. Higher than that, it just pushes against it.",
-			Fix:  "Lean back (stick up) to lift the nose over, or put a wheel higher up at the front to meet the step first.",
+			Fix:  "Use a longer wheelbase or a wheel higher at the front to meet the step; keep heavy parts low and centred.",
 		}
 	}
 }
@@ -252,7 +252,7 @@ func (r *Run) fellCause() Cause {
 	return Cause{
 		What: fmt.Sprintf("Tipped into a %.1f m crevasse.", gap),
 		Why:  fmt.Sprintf("Its wheels are %.1f m apart, wide enough, but its weight hung over the gap and pulled it in.", r.wheelbase),
-		Fix:  "Keep heavy parts (motors, the mast) between the wheels, and lean back (stick up) at the edge.",
+		Fix:  "Keep heavy parts (motors, the mast) between the wheels and approach the edge slowly.",
 	}
 }
 
