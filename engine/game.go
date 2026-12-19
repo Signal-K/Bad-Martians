@@ -21,6 +21,7 @@ type Game struct {
 	prevDown  bool
 	pressL    bool // latched edges, consumed by the next fixed step
 	releaseL  bool
+	retryL    bool
 	textL     Input // latched text entry (Typed, Backspace, Enter, Replace)
 
 	// Ed is the in-game editor (see editor.go).
@@ -114,6 +115,7 @@ func (g *Game) Tick(frameDt float64, in Input) {
 		// The scene sees an idle pointer while editing, so taps select instead of firing buttons.
 		g.prevDown = in.Down
 		g.pressL, g.releaseL = false, false
+		g.retryL = false
 		g.In = Input{Pointer: in.Pointer}
 		steps := g.Ed.steps
 		g.Ed.steps = 0
@@ -134,6 +136,7 @@ func (g *Game) Tick(frameDt float64, in Input) {
 	}
 	g.pressL = g.pressL || (in.Down && !g.prevDown)
 	g.releaseL = g.releaseL || (!in.Down && g.prevDown)
+	g.retryL = (g.retryL || in.Retry) && !in.UIBlocked
 	g.prevDown = in.Down
 	g.latchText(in)
 	g.In = in
@@ -146,6 +149,8 @@ func (g *Game) Tick(frameDt float64, in Input) {
 		// Edge flags are delivered to exactly one fixed step.
 		g.In.Pressed, g.In.Released = g.pressL, g.releaseL
 		g.pressL, g.releaseL = false, false
+		g.In.Retry = g.retryL
+		g.retryL = false
 		g.In.Typed, g.In.Backspace, g.In.Enter = g.textL.Typed, g.textL.Backspace, g.textL.Enter
 		g.In.Replace, g.In.Replacing = g.textL.Replace, g.textL.Replacing
 		g.textL = Input{}

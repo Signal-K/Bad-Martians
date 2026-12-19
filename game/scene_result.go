@@ -177,7 +177,13 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 	}
 	grade := GradeFor(lvl, ra)
 	clock := 0.0
-	s.OnUpdate = func(dt float64) { clock += dt }
+	var keyboardRetry func()
+	s.OnUpdate = func(dt float64) {
+		clock += dt
+		if ra.Outcome != Won && keyboardRetry != nil && !g.In.UIBlocked && !g.Ed.On && len(g.In.Typed) == 0 && !g.In.Backspace && g.In.Retry {
+			keyboardRetry()
+		}
+	}
 	// tally counts a number up when its row's turn comes in the debrief
 	tally := func(row int, v float64) float64 { return v * clamp01((clock-0.2-0.18*float64(row))/0.35) }
 
@@ -329,6 +335,7 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 			ns.Design, ns.Name, ns.Editor = ses.Design, ses.Name, ses.Editor
 			g.Load(SceneRun, ns)
 		})
+		keyboardRetry = retry.OnClick
 		retry.Icon, retry.Primary = IconRetry, ra.Outcome != Won
 		edit := AddButton(s, 730, 470, 206, 60, "Back to editor", func() {
 			g.Load(SceneLevelEditor, ses.Editor.returnArg())
@@ -342,6 +349,7 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 				g.Load(SceneBuild, ses)
 			})
 			retry.Icon = IconRetry
+			keyboardRetry = retry.OnClick
 		}
 		back := AddButton(s, 680, 470, 255, 60, "Back to Daily Missions", func() {
 			g.Load(SceneDaily, dailyCalendarDate(ses.DailyDate))
@@ -352,6 +360,9 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 	if exp != nil {
 		// In an expedition a win moves on; a crash retries with what is left.
 		again := AddButton(s, 100, 470, 220, 60, "Retry", func() { ses.Design = Design{}; g.Load(SceneBuild, ses) })
+		if ra.Outcome != Won && !exp.Over() {
+			keyboardRetry = again.OnClick
+		}
 		again.Icon = IconRover
 		again.Disabled = ra.Outcome == Won || exp.Over()
 		if ra.Outcome != Won && prog.FreeRetries > 0 && exp.Lost > 0 {
@@ -386,6 +397,7 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 		return s
 	}
 	retry := AddButton(s, 100, 470, 220, 60, "Retry", func() { g.Load(SceneBuild, ses) })
+	keyboardRetry = retry.OnClick
 	retry.Icon, retry.Primary = IconRover, ra.Outcome != Won
 	next := AddButton(s, 730, 470, 206, 60, "Next mission", func() {
 		n := NewSessionFor(g.Host, GetLevel(lvl.ID+1))

@@ -244,6 +244,7 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 		if !stick.Held() {
 			r.Text("drive", stick.Home.X, stick.Home.Y+stick.R+18, 12, colMuted, engine.AlignCenter)
 		}
+		r.Text("WASD / arrows to drive · R to retry", 190, ScreenH-30, sizeSmall, colChipLt, engine.AlignLeft)
 	})
 
 	// tutorial: the last step is learning to drive
@@ -259,12 +260,17 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 			ov := engine.Overscan
 			box := stick.Box()
 			box.X, box.Y = box.X-ov.X, box.Y+ov.Y // the stick sits at the bottom-left edge
-			drawCoach(r, clock, engine.Rect{X: ScreenW/2 - 190, Y: 76 - ov.Y, W: 380, H: 48},
-				"Push the stick right to drive.", box)
+			msg := "WASD / arrows to drive · touch the stick to steer."
+			drawCoach(r, clock, engine.Rect{X: ScreenW/2 - 230, Y: 76 - ov.Y, W: 460, H: 48}, msg, box)
 		}))
 	}
 
 	s.OnUpdate = func(dt float64) {
+		if g.In.Retry && !g.In.UIBlocked && !g.Ed.On && run.Outcome == Running {
+			abandoned("keyboard_retry")
+			g.Load(SceneRun, ses)
+			return
+		}
 		th, lean := stick.X, stick.Y
 		if g.In.Right {
 			th = 1

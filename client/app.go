@@ -106,20 +106,28 @@ func (a *App) toVirtual(x, y int) engine.Vec2 {
 
 func (a *App) readInput() engine.Input {
 	var in engine.Input
-	in.ToggleEdit = inpututil.IsKeyJustPressed(ebiten.KeyF1) || inpututil.IsKeyJustPressed(ebiten.KeyBackquote)
-	in.Pause = inpututil.IsKeyJustPressed(ebiten.KeyP)
-	in.Step = inpututil.IsKeyJustPressed(ebiten.KeyPeriod)
-	in.Delete = inpututil.IsKeyJustPressed(ebiten.KeyDelete) || inpututil.IsKeyJustPressed(ebiten.KeyBackspace)
-	in.Cancel = inpututil.IsKeyJustPressed(ebiten.KeyEscape)
+	in.UIBlocked = textEntryActive()
+	if !in.UIBlocked {
+		in.ToggleEdit = inpututil.IsKeyJustPressed(ebiten.KeyF1) || inpututil.IsKeyJustPressed(ebiten.KeyBackquote)
+		in.Pause = inpututil.IsKeyJustPressed(ebiten.KeyP)
+		in.Step = inpututil.IsKeyJustPressed(ebiten.KeyPeriod)
+		in.Delete = inpututil.IsKeyJustPressed(ebiten.KeyDelete) || inpututil.IsKeyJustPressed(ebiten.KeyBackspace)
+		in.Cancel = inpututil.IsKeyJustPressed(ebiten.KeyEscape)
+	}
 	_, wheelY := ebiten.Wheel()
 	in.Wheel = -wheelY // browser and desktop wheel offsets are positive up
-	in.Left = ebiten.IsKeyPressed(ebiten.KeyArrowLeft) || ebiten.IsKeyPressed(ebiten.KeyA)
-	in.Right = ebiten.IsKeyPressed(ebiten.KeyArrowRight) || ebiten.IsKeyPressed(ebiten.KeyD)
-	in.Up = ebiten.IsKeyPressed(ebiten.KeyArrowUp) || ebiten.IsKeyPressed(ebiten.KeyW)
-	in.DownKey = ebiten.IsKeyPressed(ebiten.KeyArrowDown) || ebiten.IsKeyPressed(ebiten.KeyS)
+	if !in.UIBlocked {
+		in.Left = ebiten.IsKeyPressed(ebiten.KeyArrowLeft) || ebiten.IsKeyPressed(ebiten.KeyA)
+		in.Right = ebiten.IsKeyPressed(ebiten.KeyArrowRight) || ebiten.IsKeyPressed(ebiten.KeyD)
+		in.Up = ebiten.IsKeyPressed(ebiten.KeyArrowUp) || ebiten.IsKeyPressed(ebiten.KeyW)
+		in.DownKey = ebiten.IsKeyPressed(ebiten.KeyArrowDown) || ebiten.IsKeyPressed(ebiten.KeyS)
+	}
 	in.Typed = ebiten.AppendInputChars(nil)
 	in.Backspace = inpututil.IsKeyJustPressed(ebiten.KeyBackspace) || inpututil.KeyPressDuration(ebiten.KeyBackspace) > 20 && inpututil.KeyPressDuration(ebiten.KeyBackspace)%3 == 0
-	in.Enter = inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeyNumpadEnter)
+	if !in.UIBlocked {
+		in.Enter = inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeyNumpadEnter)
+		in.Retry = inpututil.IsKeyJustPressed(ebiten.KeyR)
+	}
 	if ids := ebiten.AppendTouchIDs(nil); len(ids) > 0 {
 		// The pointer follows one finger until it lifts: the order of ids is
 		// not stable, so ids[0] could jump to another finger mid-drag.

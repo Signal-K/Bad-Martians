@@ -27,6 +27,8 @@ type Input struct {
 	Typed     []rune
 	Backspace bool
 	Enter     bool
+	Retry     bool // one-frame R edge for scene-local retry actions
+	UIBlocked bool // host text field or modal dialog owns keyboard focus
 	Replace   string
 	Replacing bool
 

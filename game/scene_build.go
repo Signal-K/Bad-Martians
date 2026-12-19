@@ -165,6 +165,7 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 
 	// test drop: live physics on the real start terrain
 	testing := false
+	tested := false
 	var testWorld *physics.World
 	var testRover *Rover
 	testT := 0.0
@@ -213,6 +214,7 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 	place := func(cx, cy int, k Kind) {
 		before, had := ses.Design.At(cx, cy)
 		ses.Design.Set(cx, cy, k)
+		tested = false
 		if k != "" && (!had || before != k) {
 			placedAt[[2]int{cx, cy}] = clock
 		}
@@ -229,6 +231,7 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 		return -1
 	}
 	stamp := func(i, cx, cy int) {
+		tested = false
 		x, y := Blocks[i].Anchor(cx, cy)
 		for _, c := range Blocks[i].Stamp(&ses.Design, x, y) {
 			placedAt[c] = clock
@@ -253,6 +256,7 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 		testWorld.Terrain = lvl.Terrain
 		testRover = SpawnRover(testWorld, ses.Design, originX, h0)
 		testing, testT = true, 0
+		tested = true
 		if tut != nil {
 			tut.Tested = true
 		}
@@ -449,7 +453,7 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 		case UnbracedSpan(ses.Design):
 			r.Text("Long frame may bend. Add a row to make triangles, then test.", 92, 38, sizeSmall, colWarn, engine.AlignLeft)
 		default:
-			r.Text("Ready. Test to see how it sits, or GO to drive.", 92, 38, sizeSmall, colGood, engine.AlignLeft)
+			r.Text("Ready. Enter: test · Enter again or GO: drive · WASD/arrows in the field.", 92, 38, sizeSmall, colGood, engine.AlignLeft)
 		}
 		used, budget := ses.Design.Cost(), ses.Budget()
 		col := colChip
@@ -813,11 +817,20 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 		for _, b := range bayButtons {
 			b.Hidden = guide
 		}
+		in := g.In
+		if !g.Ed.On && !in.UIBlocked && !guide && !dragging && !painting && len(in.Typed) == 0 && !in.Backspace && in.Enter {
+			if len(errs) == 0 {
+				if !tested {
+					startTest()
+				} else {
+					launch.OnClick()
+				}
+			}
+		}
 		if guide { // the guide is modal: the grid and tray wait
 			painting, dragging, trayDown, dragBlock = false, false, false, -1
 			return
 		}
-		in := g.In
 		p := in.Pointer
 		// The tray hangs from the bottom edge and the sidebar and top bar from the
 		// top, so their hit areas are tested in their own space.
