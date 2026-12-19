@@ -96,7 +96,7 @@ func TestDailyBriefingFramesSkipAndObjective(t *testing.T) {
 		t.Fatalf("second frame missing: %s", text)
 	}
 	h.clickButton("Next")
-	if text := sceneText(h); !strings.Contains(text, "YOUR OBJECTIVE") || !strings.Contains(text, "samples") {
+	if text := sceneText(h); !strings.Contains(text, "YOUR OBJECTIVE") || !strings.Contains(text, "samples") || !strings.Contains(text, "START") || !strings.Contains(text, "FINISH") {
 		t.Fatalf("objective frame missing: %s", text)
 	}
 	h.clickButton("Skip briefing")
@@ -105,6 +105,87 @@ func TestDailyBriefingFramesSkipAndObjective(t *testing.T) {
 	}
 	if h.g.Scene().Name != SceneBuild {
 		t.Fatal("builder did not receive the selected daily session")
+	}
+}
+
+func TestDailyLaunchBackAndFailureRetryKeepDailyOrigin(t *testing.T) {
+	old := Today
+	Today = func() string { return "2026-12-18" }
+	t.Cleanup(func() { Today = old })
+	h := openDailyCalendar(t)
+	h.click(dailyDayPoint(8).X, dailyDayPoint(8).Y)
+	h.frames(1, engine.Input{})
+	h.clickButton("Play mission")
+	h.clickButton("Skip briefing")
+	m, _ := DailyMissionFor("2026-12-08")
+	ses := newDailySession(h.h, m)
+	ses.Design = StarterDesign()
+	h.g.Load(SceneLaunch, ses)
+	h.frames(2, engine.Input{})
+	if h.g.Scene().Name != SceneLaunch {
+		t.Fatalf("daily launch scene failed to open: %s", h.g.Scene().Name)
+	}
+	h.clickButton("Back")
+	if h.g.Scene().Name != SceneBuild {
+		t.Fatalf("launch Back did not return to builder: %s", h.g.Scene().Name)
+	}
+	h.clickButton("Back")
+	if h.g.Scene().Name != SceneDaily || !strings.Contains(sceneText(h), "2026-12-08") {
+		t.Fatalf("daily launch/back route lost original date: %s", sceneText(h))
+	}
+
+	h.g.Load(SceneResult, &ResultArg{Session: newDailySession(h.h, m), Outcome: Fell, Recorded: true})
+	h.frames(2, engine.Input{})
+	h.clickButton("Retry daily mission")
+	if h.g.Scene().Name != SceneBuild {
+		t.Fatalf("retry did not reopen builder: %s", h.g.Scene().Name)
+	}
+	h.clickButton("Back")
+	if h.g.Scene().Name != SceneDaily || !strings.Contains(sceneText(h), "2026-12-08") {
+		t.Fatalf("retry/back route lost original date: %s", sceneText(h))
+	}
+}
+
+func TestDailyBuilderBackReturnsToSelectedDate(t *testing.T) {
+	// openDailyCalendar fixes Today to Dec 9 for deterministic schedule lookup.
+	for _, date := range []string{"2026-12-09", "2026-12-08"} {
+		t.Run(date, func(t *testing.T) {
+			h := openDailyCalendar(t)
+			if date != "2026-12-09" {
+				day := 8
+				h.click(dailyDayPoint(day).X, dailyDayPoint(day).Y)
+				h.frames(1, engine.Input{})
+			}
+			h.clickButton("Play mission") // real map → calendar → briefing entry
+			if h.g.Scene().Name != SceneDailyBriefing {
+				t.Fatalf("daily entry skipped briefing: %s", h.g.Scene().Name)
+			}
+			h.clickButton("Skip briefing")
+			if h.g.Scene().Name != SceneBuild {
+				t.Fatalf("skip did not enter builder: %s", h.g.Scene().Name)
+			}
+			h.clickButton("Back")
+			if h.g.Scene().Name != SceneDaily {
+				t.Fatalf("daily builder Back opened %s", h.g.Scene().Name)
+			}
+			if text := sceneText(h); !strings.Contains(text, date) {
+				t.Fatalf("calendar did not restore selected date %s: %s", date, text)
+			}
+		})
+	}
+}
+
+func TestCampaignBuilderBackStillReturnsToMissionSelectAndKeepsProgress(t *testing.T) {
+	h := newHarness(t)
+	before := string(h.h.Load(progressKey))
+	h.g.Load(SceneBuild, NewSessionFor(h.h, GetLevel(1)))
+	h.frames(2, engine.Input{})
+	h.clickButton("Back")
+	if h.g.Scene().Name != SceneMenu {
+		t.Fatalf("campaign builder Back opened %s", h.g.Scene().Name)
+	}
+	if got := string(h.h.Load(progressKey)); got != before {
+		t.Fatal("campaign builder Back changed saved progress")
 	}
 }
 
@@ -196,6 +277,10 @@ func TestDailyCalendarDistinguishesMissionStatesAndOpensScheduledMission(t *test
 	}
 	if h.button("Play mission").Disabled {
 		t.Fatal("completed authored mission should remain replayable")
+	}
+	h.clickButton("Play mission")
+	if h.g.Scene().Name != SceneDailyBriefing {
+		t.Fatalf("replaying a completed daily skipped briefing: %s", h.g.Scene().Name)
 	}
 }
 

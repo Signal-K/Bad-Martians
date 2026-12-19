@@ -631,7 +631,13 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 		}
 	}
 
-	back := AddButton(s, 16, 10, 60, 44, "Back", func() { g.Load(SceneMenu, nil) }).Pin(0, -1)
+	back := AddButton(s, 16, 10, 60, 44, "Back", func() {
+		if ses.DailyDate != "" {
+			g.Load(SceneDaily, dailyCalendarDate(ses.DailyDate))
+			return
+		}
+		g.Load(SceneMenu, nil)
+	}).Pin(0, -1)
 	back.Icon, back.HideLabel = IconBack, true
 	testBtn = AddButton(s, ScreenW-16-132, 10, 132, 44, "Test", func() {
 		if testing {

@@ -29,6 +29,10 @@ printf 'window.HM_CONFIG = { api: %s, clerk: %s, build: %s, posthog: { key: %s, 
   "$(json "$API_URL")" "$(json "$CLERK_KEY")" "$(json "$BUILD_ID")" "$(json "$POSTHOG_KEY")" "$(json "$POSTHOG_HOST")" > dist/config.js
 # A new build id makes returning players refetch the shell instead of keeping the old game.
 sed -i "s/haphazard-martians-v1/haphazard-martians-${BUILD_ID}/" dist/sw.js
+if ! grep -Fq "const CACHE = 'haphazard-martians-${BUILD_ID}'" dist/sw.js; then
+  echo "service worker cache revision was not stamped with build id ${BUILD_ID}" >&2
+  exit 1
+fi
 cp deploy/_headers dist/_headers
 # Which dated missions this build carries. The daily workflow reads the live copy to confirm the host really serves them.
 python3 - "$BUILD_ID" <<'PY'

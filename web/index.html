@@ -137,6 +137,17 @@ document.getElementById('rotateskip').addEventListener('click', () => document.g
 // offline afterwards.
 if (cfg.sw !== false && 'serviceWorker' in navigator) {
   const own = typeof cfg.sw !== 'string';
+  if (own) {
+    // skipWaiting + clients.claim makes an updated worker take control, but the
+    // already-running Go/WASM game keeps its old code. Reload once on that
+    // controller switch so installed PWAs do not keep playing a stale shell.
+    let reloadingForWorker = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!navigator.serviceWorker.controller || reloadingForWorker) return;
+      reloadingForWorker = true;
+      location.reload();
+    });
+  }
   navigator.serviceWorker.register(own ? 'sw.js' : cfg.sw).then(async () => {
     if (own) return; // the game's sw.js precaches its shell on install
     await navigator.serviceWorker.ready;
