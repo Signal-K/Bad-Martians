@@ -7,6 +7,31 @@ import (
 	"github.com/signal-k/haphazard-martians/engine"
 )
 
+type momentumHint struct {
+	active   bool
+	slowFor  float64
+	clearFor float64
+}
+
+func (h *momentumHint) Update(stalled bool, dt float64) bool {
+	if stalled {
+		h.slowFor += dt
+		h.clearFor = 0
+		if h.slowFor >= 0.8 {
+			h.active = true
+		}
+	} else {
+		h.slowFor = 0
+		if h.active {
+			h.clearFor += dt
+			if h.clearFor >= 0.35 {
+				h.active = false
+			}
+		}
+	}
+	return h.active
+}
+
 func runScene(g *engine.Game, arg any) *engine.Scene {
 	ses := arg.(*Session)
 	lvl := ses.Level
@@ -19,7 +44,8 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 	ghost := LoadGhost(g.Host, lvl.ID)
 	rec := NewGhostRecorder(run)
 	inputs := &InputRecorder{} // replayed by the server to check a win (MAR-62)
-	var popups []stuntPopup    // tricks just landed, floating up from the rover
+	var warning momentumHint
+	var popups []stuntPopup // tricks just landed, floating up from the rover
 	reported := false
 
 	ro := s.Spawn("rover")
@@ -81,6 +107,13 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 			r.Text(fmt.Sprintf("Stunts %d/%d · +%d", run.Stunts.Count(), lvl.StuntsRequired, run.Stunts.Points), 830, 62, sizeSmall, colChipLt, engine.AlignRight)
 		} else if run.Stunts.Points > 0 {
 			r.Text(fmt.Sprintf("Stunts +%d", run.Stunts.Points), 830, 62, sizeSmall, colChipLt, engine.AlignRight)
+		}
+	})
+	AddDrawAt(s, 10, -1, -1, func(_ engine.Camera, r engine.Renderer) {
+		if run.IsStuck() {
+			r.Text("Stuck", 480, 78, sizeSmall, colWarn, engine.AlignCenter)
+		} else if run.Outcome == Running && warning.active {
+			r.Text("Losing momentum", 480, 78, sizeSmall, colWarn, engine.AlignCenter)
 		}
 	})
 	// stunt callouts float over the rover: clear, brief, out of the way
@@ -180,26 +213,7 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 		boom = 0
 	}).Pin(0, 1)
 	restart.Icon, restart.Primary, restart.Hidden = IconRetry, true, true
-	// Stuck: say why, mark the parts to blame, and what to change next time.
-	var stuckCause Cause
-	AddDraw(s, 15, func(cam engine.Camera, r engine.Renderer) {
-		if restart.Hidden {
-			return
-		}
-		c := run.Diagnose()
-		stuckCause = c
-		p := 0.5 + 0.5*sinf(run.Time*6)
-		for _, i := range c.Culprits {
-			b := run.Rover.Bodies[i]
-			r.Circle(cam.ToScreen(b.Pos), (b.Radius+0.25)*cam.Zoom+3*p, colWarn.Alpha(uint8(150+100*p)), false)
-			r.Circle(cam.ToScreen(b.Pos), (b.Radius+0.25)*cam.Zoom+1+3*p, colWarn.Alpha(uint8(150+100*p)), false)
-		}
-	})
-	AddDrawAt(s, 15, 1, -1, func(_ engine.Camera, r engine.Renderer) {
-		if !restart.Hidden {
-			drawCause(r, stuckCause, ScreenW-24-500, 104, 500)
-		}
-	})
+	// The drive HUD stays brief; detailed, frozen advice belongs on the result.
 	AddDrawAt(s, 15, 0, 1, func(_ engine.Camera, r engine.Renderer) {
 		if restart.Hidden {
 			return
@@ -288,6 +302,7 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 		flash = max(0, flash-dt/1.6)
 		run.Lean = lean
 		run.Step(dt, th)
+		warning.Update(th != 0 && run.stuckFor > 0, dt)
 		rec.Observe(run)
 		run.Debris(dt)
 		for _, st := range run.Stunts.Take() {
