@@ -86,6 +86,7 @@ type Run struct {
 	bottom            int // lowest grid row of the design
 	gapSpeed          []float64
 	cause             Cause
+	causeWindow       []causeSample
 }
 
 // DriveSpeed is how much faster than real time the drive scene runs the sim.
@@ -261,6 +262,9 @@ func (r *Run) Step(dt, throttle float64) {
 			r.Scrapes++
 		}
 		r.scraping[i] = hit
+	}
+	if throttle != 0 {
+		r.recordCauseEvidence()
 	}
 
 	r.collectSamples()

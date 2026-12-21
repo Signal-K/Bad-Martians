@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"math"
+	"strings"
 
 	"github.com/signal-k/haphazard-martians/engine"
 )
@@ -11,10 +12,49 @@ import (
 // physically happened, why the parts behaved that way, and what to change.
 // Culprits are the body indices to mark in the world.
 type Cause struct {
+	What         string
+	Why          string
+	Fix          string
+	Culprits     []int
+	Contributors []string
+}
+
+type causeSample struct {
+	At       float64
 	What     string
-	Why      string
-	Fix      string
 	Culprits []int
+}
+
+const causeWindowSeconds = 3.0
+
+func (r *Run) recordCauseEvidence() {
+	p := r.pose()
+	add := func(what string, indices []int) {
+		if len(indices) > 0 {
+			r.causeWindow = append(r.causeWindow, causeSample{At: r.Time, What: what, Culprits: append([]int(nil), indices...)})
+		}
+	}
+	var frames, masts []int
+	for _, i := range p.dragging {
+		if r.Rover.Cells[i].K == KMast {
+			masts = append(masts, i)
+		} else {
+			frames = append(frames, i)
+		}
+	}
+	add("Frame dragging", frames)
+	add("Navcam mast dragging", masts)
+	if p.slipping {
+		add("Drive wheels slipping", p.downMotors)
+	}
+	cutoff := r.Time - causeWindowSeconds
+	keep := r.causeWindow[:0]
+	for _, sample := range r.causeWindow {
+		if sample.At >= cutoff {
+			keep = append(keep, sample)
+		}
+	}
+	r.causeWindow = keep
 }
 
 func (c Cause) Empty() bool { return c.What == "" }
@@ -122,9 +162,55 @@ func (r *Run) Diagnose() Cause {
 }
 
 func (r *Run) diagnose() Cause {
+	var c Cause
 	if r.Outcome == Fell {
-		return r.fellCause()
+		c = r.fellCause()
+	} else {
+		c = r.diagnosePose()
 	}
+	return r.withRecentContributors(c)
+}
+
+func (r *Run) withRecentContributors(c Cause) Cause {
+	counts := map[string]int{}
+	for _, sample := range r.causeWindow {
+		if sample.At >= r.Time-causeWindowSeconds {
+			counts[sample.What]++
+		}
+	}
+	contributing := map[string]bool{}
+	for _, what := range []string{"Frame dragging", "Navcam mast dragging", "Drive wheels slipping"} {
+		primary := strings.ToLower(c.What)
+		duplicate := (strings.Contains(what, "Frame") && strings.Contains(primary, "frame") && strings.Contains(primary, "drag")) ||
+			(strings.Contains(what, "mast") && strings.Contains(primary, "mast") && strings.Contains(primary, "drag")) ||
+			(strings.Contains(what, "wheels slipping") && (strings.Contains(primary, "spin") || strings.Contains(primary, "slip")))
+		if counts[what] >= 4 && !duplicate {
+			c.Contributors = append(c.Contributors, what)
+			contributing[what] = true
+		}
+	}
+	seenCulprit := map[int]bool{}
+	for _, i := range c.Culprits {
+		seenCulprit[i] = true
+	}
+	for _, sample := range r.causeWindow {
+		if sample.At < r.Time-causeWindowSeconds {
+			continue
+		}
+		if !contributing[sample.What] {
+			continue
+		}
+		for _, i := range sample.Culprits {
+			if !seenCulprit[i] {
+				c.Culprits = append(c.Culprits, i)
+				seenCulprit[i] = true
+			}
+		}
+	}
+	return c
+}
+
+func (r *Run) diagnosePose() Cause {
 	p := r.pose()
 	motorWord := partNoun(KMotor, p.motors)
 	switch {
@@ -297,51 +383,52 @@ func (r *Run) watchGaps(speed float64) {
 	}
 }
 
-// drawCause is the "why" panel: what happened, the reason, and what to try.
-// It returns the panel's height.
-func drawCause(r engine.Renderer, c Cause, x, y, w float64) float64 {
-	what := wrapText(c.What, sizeBody, w-36)
-	why := wrapText(c.Why, sizeSmall, w-36)
-	fix := wrapText("Try: "+c.Fix, sizeSmall, w-36)
-	h := 26 + 24*float64(len(what)) + 8 + 20*float64(len(why)+len(fix)) + 8
-	drawPanel(r, x, y, w, h, "Why it stopped")
-	ty := y + 18
-	for _, ln := range what {
-		r.Text(ln, x+18, ty, sizeBody, colWarn, engine.AlignLeft)
-		ty += 24
-	}
-	ty += 6
-	for _, ln := range why {
-		r.Text(ln, x+18, ty, sizeSmall, colInk, engine.AlignLeft)
-		ty += 20
-	}
-	ty += 2
-	for _, ln := range fix {
-		r.Text(ln, x+18, ty, sizeSmall, colNeon, engine.AlignLeft)
-		ty += 20
-	}
-	return h
-}
-
 // drawFailure fills the debrief panel of a failed mission with the cause, the
 // reason and what to change in the bay.
 func drawFailure(r engine.Renderer, c Cause, x, y, w, h float64) {
-	drawPanel(r, x, y, w, h, "What went wrong")
+	drawPanel(r, x, y, w, h, "Drive debrief")
 	ty := y + 24
-	for _, ln := range wrapText(c.What, sizeBody+1, w-48) {
+	r.Text("OUTCOME", x+24, ty, 11, colMuted, engine.AlignLeft)
+	ty += 18
+	for _, ln := range wrapLines(c.What, sizeBody+1, w-48, 2) {
 		r.Text(ln, x+24, ty, sizeBody+1, colWarn, engine.AlignLeft)
 		ty += 26
 	}
-	ty += 8
-	for _, ln := range wrapText(c.Why, sizeSmall+1, w-48) {
+	ty += 5
+	r.Text("WHY", x+24, ty, 11, colMuted, engine.AlignLeft)
+	ty += 16
+	for _, ln := range wrapLines(c.Why, sizeSmall+1, w-48, 2) {
 		r.Text(ln, x+24, ty, sizeSmall+1, colInk, engine.AlignLeft)
-		ty += 21
+		ty += 20
 	}
-	ty += 12
-	r.Text("Change in the bay", x+24, ty, sizeSmall, colMuted, engine.AlignLeft)
-	ty += 22
-	for _, ln := range wrapText(c.Fix, sizeSmall+1, w-48) {
+	if len(c.Contributors) > 0 {
+		ty += 4
+		r.Text("ALSO OBSERVED", x+24, ty, 11, colMuted, engine.AlignLeft)
+		ty += 16
+		for _, item := range c.Contributors[:min(3, len(c.Contributors))] {
+			r.Text("· "+item, x+24, ty, sizeSmall, colInk, engine.AlignLeft)
+			ty += 18
+		}
+	}
+	ty += 8
+	r.Text("TRY NEXT", x+24, ty, 11, colMuted, engine.AlignLeft)
+	ty += 16
+	for _, ln := range wrapLines(c.Fix, sizeSmall+1, w-48, 2) {
 		r.Text(ln, x+24, ty, sizeSmall+1, colNeon, engine.AlignLeft)
-		ty += 21
+		ty += 20
 	}
+}
+
+func wrapLines(text string, size, width float64, maxLines int) []string {
+	lines := wrapText(text, size, width)
+	if len(lines) <= maxLines {
+		return lines
+	}
+	lines = lines[:maxLines]
+	last := []rune(lines[maxLines-1])
+	if len(last) > 0 {
+		last[len(last)-1] = '…'
+	}
+	lines[maxLines-1] = string(last)
+	return lines
 }
