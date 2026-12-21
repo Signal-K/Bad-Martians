@@ -27,7 +27,7 @@ make run            # builds the WASM game, starts PocketBase + PWA on :8090
 make test           # engine, physics and gameplay tests (headless)
 make desktop        # native window (needs Ebitengine's platform deps)
 # any scene alone: http://127.0.0.1:8090/?scene=build   or   go run ./cmd/desktop -scene build
-# maintainer level editor: http://127.0.0.1:8090/?scene=level-editor
+make editor         # local maintainer editor build and static server on :8091
 ```
 
 Go 1.27 (the PocketBase dependency pins it; the Go tool fetches it automatically).
@@ -72,6 +72,20 @@ sample (and landing required stunts), and one for finishing under par time.
 | `cmd/desktop` | Native dev build. |
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for design decisions and [docs/PHYSICS.md](docs/PHYSICS.md) for the physics solver comparison.
+
+## Maintainer level editor
+
+The level authoring scene and in-game inspector are excluded from the normal
+player WASM build. To run the editor locally, use `make editor` and open
+`http://127.0.0.1:8091/maintainer/editor.html?scene=level-editor`. This builds
+the same Go/Ebitengine game with the `hm_editor` tag, then serves a separate
+maintainer shell from the repository root. The shell and editor WASM live
+outside `web/`, so the production server does not embed or publish them. The
+editor uses the existing level definitions, validation, playtest and local
+draft storage code; Playtest returns to the editor and Export writes level
+JSON. Drafts on another site origin remain there; use the editor's Export and
+Import actions to move a draft into the local maintainer origin.
+Run `make test-editor` to include the editor scene and inspector tests.
 
 ## Static demo (no backend)
 

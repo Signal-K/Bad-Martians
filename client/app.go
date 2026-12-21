@@ -106,10 +106,7 @@ func (a *App) toVirtual(x, y int) engine.Vec2 {
 
 func (a *App) readInput() engine.Input {
 	var in engine.Input
-	in.ToggleEdit = inpututil.IsKeyJustPressed(ebiten.KeyF1) || inpututil.IsKeyJustPressed(ebiten.KeyBackquote)
-	in.Pause = inpututil.IsKeyJustPressed(ebiten.KeyP)
-	in.Step = inpututil.IsKeyJustPressed(ebiten.KeyPeriod)
-	in.Delete = inpututil.IsKeyJustPressed(ebiten.KeyDelete) || inpututil.IsKeyJustPressed(ebiten.KeyBackspace)
+	readInspectorKeys(&in)
 	in.Cancel = inpututil.IsKeyJustPressed(ebiten.KeyEscape)
 	_, wheelY := ebiten.Wheel()
 	in.Wheel = -wheelY // browser and desktop wheel offsets are positive up
@@ -174,14 +171,7 @@ func (a *App) Update() error {
 	if txt != nil {
 		in.Replace, in.Replacing = *txt, true
 	}
-	switch ed {
-	case 1:
-		a.G.SetEditor(true)
-	case 2:
-		a.G.SetEditor(false)
-	case 3:
-		in.ToggleEdit = true
-	}
+	applyInspectorRequest(a, ed, &in)
 	a.G.Tick(1.0/float64(ebiten.TPS()), in)
 	return nil
 }

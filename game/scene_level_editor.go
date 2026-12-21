@@ -1,3 +1,5 @@
+//go:build hm_editor
+
 package game
 
 import (
@@ -11,21 +13,6 @@ import (
 
 	"github.com/signal-k/haphazard-martians/engine"
 )
-
-// editorArg is what the editor opens on and what a playtest returns to, so
-// Abort and the result screen come straight back with the edited document.
-type editorArg struct {
-	Def LevelDef
-	Cam engine.Camera
-
-	// KeepState is set for a playtest return so the editor also keeps the
-	// current selection, undo history and view toggles.
-	KeepState                                        bool
-	ShowGrid, ShowMarkers, Snap, Multi, InspectLevel bool
-	Selection                                        []editorSel
-	Undo, Redo                                       []LevelDef
-	HierScroll, PropScroll                           int
-}
 
 // returnArg clones the editing state for a fresh editor scene.
 func (a *editorArg) returnArg() editorArg {
@@ -75,11 +62,6 @@ const (
 // while keeping START at the left edge of the viewport. Tests use this helper.
 func editorDefaultZoom(length float64) float64 {
 	return math.Max(9, math.Min(16, ScreenW/math.Max(20, length)))
-}
-
-type editorSel struct {
-	Kind  string // "", "gap", "ramp", "feature", "sample"
-	Index int
 }
 
 type editorClip struct {

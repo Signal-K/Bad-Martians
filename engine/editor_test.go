@@ -1,3 +1,5 @@
+//go:build hm_editor
+
 package engine
 
 import "testing"

@@ -72,7 +72,7 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 	prog := LoadProgress(g.Host)
 	if !ra.Recorded {
 		ra.Recorded = true
-		if ses.Editor == nil {
+		if !editorPlaytest(ses) {
 			if ra.Outcome == Won {
 				before := DisclosureTier(prog)
 				if cur := prog.Levels[lvl.ID].Best; ra.Ghost.valid() && (cur == 0 || ra.Time < cur || LoadGhost(g.Host, lvl.ID) == nil) {
@@ -312,30 +312,16 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 			r.Text(msg, 56, 408, sizeSmall, colNeon, engine.AlignLeft)
 		}
 	})
+	if editorResult(g, ra, s) {
+		return s
+	}
 	addBack(s, func() {
-		if ses.Editor != nil {
-			g.Load(SceneLevelEditor, ses.Editor.returnArg())
-			return
-		}
 		if ses.DailyDate != "" {
 			g.Load(SceneDaily, dailyCalendarDate(ses.DailyDate))
 			return
 		}
 		g.Load(SceneMenu, nil)
 	})
-	if ses.Editor != nil {
-		retry := AddButton(s, 100, 470, 220, 60, "Retry", func() {
-			ns := NewSession(ses.Level)
-			ns.Design, ns.Name, ns.Editor = ses.Design, ses.Name, ses.Editor
-			g.Load(SceneRun, ns)
-		})
-		retry.Icon, retry.Primary = IconRetry, ra.Outcome != Won
-		edit := AddButton(s, 730, 470, 206, 60, "Back to editor", func() {
-			g.Load(SceneLevelEditor, ses.Editor.returnArg())
-		})
-		edit.Primary, edit.Icon = true, IconBack
-		return s
-	}
 	if ses.DailyDate != "" {
 		if ra.Outcome != Won {
 			retry := AddButton(s, 100, 470, 235, 60, "Retry daily mission", func() {

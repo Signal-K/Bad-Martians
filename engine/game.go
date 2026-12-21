@@ -85,7 +85,7 @@ func (g *Game) applyPending() {
 		s.Cam.Zoom = 1
 	}
 	g.scene = s
-	g.Ed.Selected = nil
+	g.editorSceneChanged()
 	g.Host.Emit("scene", []byte(`{"name":"`+p.name+`","type":"`+string(s.Meta.Type)+`"}`)) // hosts may adapt their chrome
 }
 
@@ -97,39 +97,7 @@ func (g *Game) Tick(frameDt float64, in Input) {
 	}
 	g.applyPending()
 	pressed, released := in.Down && !g.prevDown, !in.Down && g.prevDown
-	if in.ToggleEdit {
-		g.SetEditor(!g.Ed.On)
-	}
-	if g.Ed.On && g.scene != nil {
-		if in.Pause {
-			g.Do("Pause")
-		}
-		if in.Step {
-			g.Do("Step")
-		}
-		if in.Delete {
-			g.Do("Delete")
-		}
-		g.editorPointer(in, pressed, released)
-		// The scene sees an idle pointer while editing, so taps select instead of firing buttons.
-		g.prevDown = in.Down
-		g.pressL, g.releaseL = false, false
-		g.In = Input{Pointer: in.Pointer}
-		steps := g.Ed.steps
-		g.Ed.steps = 0
-		if !g.Ed.Paused {
-			g.acc += frameDt
-			for g.acc >= FixedDT {
-				g.acc -= FixedDT
-				steps++
-			}
-		}
-		for ; steps > 0 && g.scene != nil; steps-- {
-			g.scene.update(FixedDT)
-			if g.pending != nil {
-				break
-			}
-		}
+	if g.editorTick(frameDt, in, pressed, released) {
 		return
 	}
 	g.pressL = g.pressL || (in.Down && !g.prevDown)
@@ -171,8 +139,6 @@ func (g *Game) latchText(in Input) {
 func (g *Game) Draw(r Renderer) {
 	if g.scene != nil {
 		g.scene.draw(r)
-		if g.Ed.On {
-			g.drawEditor(r)
-		}
+		g.drawEditorIfActive(r)
 	}
 }

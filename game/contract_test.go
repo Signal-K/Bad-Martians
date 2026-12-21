@@ -81,8 +81,8 @@ func TestSceneTypesAndLayoutsAreDistinctAndUsed(t *testing.T) {
 		SceneMap: engine.TypeMenu, SceneMenu: engine.TypeMenu, SceneBuild: engine.TypeBuild, SceneLaunch: engine.TypeBuild, SceneRun: engine.TypePlay,
 		SceneResult: engine.TypeResults, SceneStyle: engine.TypeDebug,
 		SceneBriefing: engine.TypeMenu, SceneDailyBriefing: engine.TypeMenu, SceneAccount: engine.TypeMenu, SceneDaily: engine.TypeMenu, SceneTravel: engine.TypeTravel,
-		SceneLevelEditor: engine.TypeSandbox,
 	}
+	addEditorContract(want)
 	for _, m := range g.Scenes() {
 		if want[m.Name] != m.Type {
 			t.Errorf("%s: type %q, want %q", m.Name, m.Type, want[m.Name])

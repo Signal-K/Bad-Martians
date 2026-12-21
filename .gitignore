@@ -2,6 +2,7 @@ bin/
 pb_data/
 web/game.wasm
 web/wasm_exec.js
+maintainer/game-editor.wasm
 *.test
 .DS_Store
 dist/

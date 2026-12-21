@@ -1,3 +1,5 @@
+//go:build hm_editor
+
 package engine
 
 import (
@@ -62,6 +64,52 @@ func (g *Game) SetEditor(on bool) {
 	} else {
 		g.Ed.Paused = false
 		g.Ed.steps = 0
+	}
+}
+
+func (g *Game) editorSceneChanged() { g.Ed.Selected = nil }
+
+func (g *Game) editorTick(frameDt float64, in Input, pressed, released bool) bool {
+	if in.ToggleEdit {
+		g.SetEditor(!g.Ed.On)
+	}
+	if !g.Ed.On || g.scene == nil {
+		return false
+	}
+	if in.Pause {
+		g.Do("Pause")
+	}
+	if in.Step {
+		g.Do("Step")
+	}
+	if in.Delete {
+		g.Do("Delete")
+	}
+	g.editorPointer(in, pressed, released)
+	g.prevDown = in.Down
+	g.pressL, g.releaseL = false, false
+	g.In = Input{Pointer: in.Pointer}
+	steps := g.Ed.steps
+	g.Ed.steps = 0
+	if !g.Ed.Paused {
+		g.acc += frameDt
+		for g.acc >= FixedDT {
+			g.acc -= FixedDT
+			steps++
+		}
+	}
+	for ; steps > 0 && g.scene != nil; steps-- {
+		g.scene.update(FixedDT)
+		if g.pending != nil {
+			break
+		}
+	}
+	return true
+}
+
+func (g *Game) drawEditorIfActive(r Renderer) {
+	if g.Ed.On {
+		g.drawEditor(r)
 	}
 }
 

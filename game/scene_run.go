@@ -119,12 +119,12 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 		Track(g.Host, EvRunAbandoned, p)
 	}
 	ab := AddButton(s, 24, 10, 90, 44, "Abort", func() {
-		if run.Outcome == Running && ses.Editor == nil {
+		if run.Outcome == Running && !editorPlaytest(ses) {
 			abandoned("abort")
 		}
 		ses.NoteFailure(run)
-		if ses.Editor != nil {
-			g.Load(SceneLevelEditor, ses.Editor.returnArg())
+		if editorPlaytest(ses) {
+			returnToEditor(g, ses)
 			return
 		}
 		g.Load(SceneBuild, ses)
