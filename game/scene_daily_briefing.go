@@ -10,6 +10,7 @@ import (
 type dailyBriefingArg struct {
 	Mission Mission
 	Frame   int
+	Draft   *Session // set when rereading the briefing from an in-progress build
 }
 
 func dailyBriefingScene(g *engine.Game, arg any) *engine.Scene {
@@ -28,8 +29,8 @@ func dailyBriefingScene(g *engine.Game, arg any) *engine.Scene {
 	labels := [3]string{"MISSION", "WHAT HAPPENED", "YOUR OBJECTIVE"}
 	AddDraw(s, 2, func(_ engine.Camera, r engine.Renderer) {
 		r.Text("DAILY MISSION BRIEFING", 28, 18, sizeTitle, colInk, engine.AlignLeft)
+		r.Text(m.Date, 932, 18, sizeSmall, colNeon, engine.AlignRight)
 		drawPanel(r, 90, 88, 780, 330, labels[a.Frame])
-		r.Text(m.Date, 112, 124, sizeSmall, colNeon, engine.AlignLeft)
 		wrap := func(text string, maxChars int) []string {
 			words := strings.Fields(text)
 			var out []string
@@ -49,23 +50,31 @@ func dailyBriefingScene(g *engine.Game, arg any) *engine.Scene {
 			}
 			return out
 		}
+		r.Text("SITE · "+m.Level.Name, 126, 132, sizeSmall, colNeon, engine.AlignLeft)
 		for i, line := range wrap(frames[a.Frame], 61) {
-			r.Text(line, 126, 174+float64(i)*27, sizeBody, colInk, engine.AlignLeft)
+			r.Text(line, 126, 166+float64(i)*27, sizeBody, colInk, engine.AlignLeft)
 		}
 		if a.Frame == 2 {
 			drawDailyMissionProfile(r, m.Level)
-		}
-		if a.Frame == 1 {
-			r.Text("Mission control:", 126, 286, sizeSmall, colNeon, engine.AlignLeft)
-			r.Text("“We’ve marked the route. Bring the rover through safely.”", 126, 312, sizeSmall, colMuted, engine.AlignLeft)
+			l := BuildLevel(m.Level)
+			r.Rect(126, 366, 690, 32, colPanel2, true)
+			stats := fmt.Sprintf("COURSE  %.0f m     SAMPLES  %d", m.Level.Length, len(l.Samples))
+			if m.Level.Par > 0 {
+				stats += fmt.Sprintf("     PAR  %.0f s · optional time bonus", m.Level.Par)
+			}
+			r.Text(stats, 140, 374, sizeSmall, colInk, engine.AlignLeft)
 		}
 		r.Text(fmt.Sprintf("%d / 3", a.Frame+1), 840, 385, sizeSmall, colMuted, engine.AlignRight)
 	})
 	advance := func() {
 		if a.Frame < 2 {
-			g.Load(SceneDailyBriefing, dailyBriefingArg{Mission: m, Frame: a.Frame + 1})
+			g.Load(SceneDailyBriefing, dailyBriefingArg{Mission: m, Frame: a.Frame + 1, Draft: a.Draft})
 		} else {
-			g.Load(SceneBuild, newDailySession(g.Host, m))
+			draft := a.Draft
+			if draft == nil {
+				draft = newDailySession(g.Host, m)
+			}
+			g.Load(SceneBuild, draft)
 		}
 	}
 	next := "Next"
@@ -74,8 +83,19 @@ func dailyBriefingScene(g *engine.Game, arg any) *engine.Scene {
 	}
 	b := AddButton(s, 650, 454, 240, 58, next, advance)
 	b.Primary = true
-	AddButton(s, 390, 454, 220, 58, "Skip briefing", func() { g.Load(SceneBuild, newDailySession(g.Host, m)) })
-	addBack(s, func() { g.Load(SceneDaily, dailyCalendarDate(m.Date)) })
+	backLabel := "Back"
+	if a.Frame == 0 && a.Draft != nil {
+		backLabel = "Return to build"
+	}
+	AddButton(s, 390, 454, 220, 58, backLabel, func() {
+		if a.Frame > 0 {
+			g.Load(SceneDailyBriefing, dailyBriefingArg{Mission: m, Frame: a.Frame - 1, Draft: a.Draft})
+		} else if a.Draft != nil {
+			g.Load(SceneBuild, a.Draft)
+		} else {
+			g.Load(SceneDaily, dailyCalendarDate(m.Date))
+		}
+	})
 	return s
 }
 
@@ -118,13 +138,6 @@ func drawDailyMissionProfile(r engine.Renderer, def LevelDef) {
 }
 
 func dailyObjective(d LevelDef) string {
-	goal := "Reach the finish"
-	n := len(d.SamplePoints)
-	if n == 0 {
-		n = 3
-	}
-	if n > 0 {
-		goal = fmt.Sprintf("Collect %d samples and reach the finish", n)
-	}
-	return fmt.Sprintf("Build a rover for the %s terrain. %s Course: %.0f metres; finish under par (%.0f seconds) for a bonus.", d.Biome, goal, d.Length, d.Par)
+	n := len(BuildLevel(d).Samples)
+	return fmt.Sprintf("Build a rover for the %s terrain. Collect %d samples and reach the finish.", d.Biome, n)
 }

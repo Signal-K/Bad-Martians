@@ -639,6 +639,14 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 		g.Load(SceneMenu, nil)
 	}).Pin(0, -1)
 	back.Icon, back.HideLabel = IconBack, true
+	if ses.DailyDate != "" {
+		briefing := AddButton(s, 88, 10, 154, 44, "Mission briefing", func() {
+			if m, ok := DailyMissionFor(ses.DailyDate); ok {
+				g.Load(SceneDailyBriefing, dailyBriefingArg{Mission: m, Draft: ses})
+			}
+		}).Pin(0, -1)
+		bayButtons = append(bayButtons, briefing)
+	}
 	testBtn = AddButton(s, ScreenW-16-132, 10, 132, 44, "Test", func() {
 		if testing {
 			stopTest()
