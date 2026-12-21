@@ -82,24 +82,39 @@ func TestFailedDailyDebriefRetriesInTheSameBay(t *testing.T) {
 	}
 }
 
-func TestDailyBriefingFramesSkipAndObjective(t *testing.T) {
+func TestDailyBriefingNavigationAndObjective(t *testing.T) {
 	h := openDailyCalendar(t)
 	h.clickButton("Play mission")
 	if h.g.Scene().Name != SceneDailyBriefing {
 		t.Fatalf("scene=%s", h.g.Scene().Name)
 	}
-	if text := sceneText(h); !strings.Contains(text, "MISSION") || !strings.Contains(text, "Skip briefing") {
+	if text := sceneText(h); !strings.Contains(text, "MISSION") || strings.Contains(text, "Skip briefing") {
 		t.Fatalf("first frame missing: %s", text)
 	}
+	h.clickButton("Back")
+	if h.g.Scene().Name != SceneDaily || !strings.Contains(sceneText(h), "2026-12-09") {
+		t.Fatalf("first-frame Back did not restore selected date: %s", sceneText(h))
+	}
+	h.clickButton("Play mission")
 	h.clickButton("Next")
-	if text := sceneText(h); !strings.Contains(text, "WHAT HAPPENED") || !strings.Contains(text, "Mission control:") {
+	if text := sceneText(h); !strings.Contains(text, "WHAT HAPPENED") || strings.Contains(text, "Mission control:") {
 		t.Fatalf("second frame missing: %s", text)
 	}
 	h.clickButton("Next")
 	if text := sceneText(h); !strings.Contains(text, "YOUR OBJECTIVE") || !strings.Contains(text, "samples") || !strings.Contains(text, "START") || !strings.Contains(text, "FINISH") {
 		t.Fatalf("objective frame missing: %s", text)
 	}
-	h.clickButton("Skip briefing")
+	h.clickButton("Back")
+	if !strings.Contains(sceneText(h), "WHAT HAPPENED") {
+		t.Fatal("third-frame Back did not return to second frame")
+	}
+	h.clickButton("Back")
+	if !strings.Contains(sceneText(h), "MISSION") {
+		t.Fatal("second-frame Back did not return to first frame")
+	}
+	h.clickButton("Next")
+	h.clickButton("Next")
+	h.clickButton("Build rover")
 	if h.g.Scene().Name != SceneBuild {
 		t.Fatalf("skip scene=%s", h.g.Scene().Name)
 	}
@@ -116,7 +131,9 @@ func TestDailyLaunchBackAndFailureRetryKeepDailyOrigin(t *testing.T) {
 	h.click(dailyDayPoint(8).X, dailyDayPoint(8).Y)
 	h.frames(1, engine.Input{})
 	h.clickButton("Play mission")
-	h.clickButton("Skip briefing")
+	h.clickButton("Next")
+	h.clickButton("Next")
+	h.clickButton("Build rover")
 	m, _ := DailyMissionFor("2026-12-08")
 	ses := newDailySession(h.h, m)
 	ses.Design = StarterDesign()
@@ -160,7 +177,9 @@ func TestDailyBuilderBackReturnsToSelectedDate(t *testing.T) {
 			if h.g.Scene().Name != SceneDailyBriefing {
 				t.Fatalf("daily entry skipped briefing: %s", h.g.Scene().Name)
 			}
-			h.clickButton("Skip briefing")
+			h.clickButton("Next")
+			h.clickButton("Next")
+			h.clickButton("Build rover")
 			if h.g.Scene().Name != SceneBuild {
 				t.Fatalf("skip did not enter builder: %s", h.g.Scene().Name)
 			}
@@ -172,6 +191,73 @@ func TestDailyBuilderBackReturnsToSelectedDate(t *testing.T) {
 				t.Fatalf("calendar did not restore selected date %s: %s", date, text)
 			}
 		})
+	}
+}
+
+func TestDailyBriefingRereadKeepsSameDraft(t *testing.T) {
+	h := openDailyCalendar(t)
+	h.clickButton("Play mission")
+	h.clickButton("Next")
+	h.clickButton("Next")
+	h.clickButton("Build rover")
+	if h.g.Scene().Name != SceneBuild {
+		t.Fatal("briefing did not enter builder")
+	}
+	h.clickButton("Mission briefing")
+	if h.g.Scene().Name != SceneDailyBriefing {
+		t.Fatal("builder did not reopen briefing")
+	}
+	h.clickButton("Next")
+	h.clickButton("Next")
+	h.clickButton("Build rover")
+	if h.g.Scene().Name != SceneBuild {
+		t.Fatal("reopened briefing did not return to the daily builder")
+	}
+	h.clickButton("Mission briefing")
+	h.clickButton("Return to build")
+	if h.g.Scene().Name != SceneBuild {
+		t.Fatal("first-frame Back did not return to the daily builder")
+	}
+}
+
+func TestDailyCalendarCompletionGrantStatesPersist(t *testing.T) {
+	old := Today
+	Today = func() string { return "2026-12-21" }
+	t.Cleanup(func() { Today = old })
+	h := newHarness(t)
+	m, ok := DailyMissionFor("2026-12-21")
+	if !ok {
+		t.Fatal("missing Kicker Flats")
+	}
+	// Unplayed dates start neutral: the saved stars map has no entry.
+	if p := LoadProgress(h.h); p.Levels[m.Level.ID].Stars != 0 {
+		t.Fatal("fixture unexpectedly completed")
+	}
+	// A date-keyed grant above the 2-credit base is durable evidence of the
+	// on-date first clear and must remain gold after Today advances.
+	p := LoadProgress(h.h)
+	p.Levels[m.Level.ID] = LevelProgress{Stars: 2, Score: 400}
+	p.DailyCreditGrants = map[string]int{m.Date: 6}
+	p.Save(h.h)
+	Today = func() string { return "2026-12-22" }
+	h.g.Load(SceneDaily, dailyCalendarDate(m.Date))
+	h.frames(1, engine.Input{})
+	if text := sceneText(h); !strings.Contains(text, "First clear earned +6 credits.") || !strings.Contains(text, "Today's bonus was included.") {
+		t.Fatalf("saved on-date reward lost after reload/next day: %s", text)
+	}
+	// Catch-up grants are exactly the base and stay green when viewed later.
+	m2, _ := DailyMissionFor("2026-12-20")
+	p = LoadProgress(h.h)
+	p.Levels[m2.Level.ID] = LevelProgress{Stars: 1, Score: 100}
+	if p.DailyCreditGrants == nil {
+		p.DailyCreditGrants = map[string]int{}
+	}
+	p.DailyCreditGrants[m2.Date] = dailyBaseCredits
+	p.Save(h.h)
+	h.g.Load(SceneDaily, dailyCalendarDate(m2.Date))
+	h.frames(1, engine.Input{})
+	if text := sceneText(h); !strings.Contains(text, "First clear earned +2 credits.") {
+		t.Fatalf("catch-up reward state missing: %s", text)
 	}
 }
 

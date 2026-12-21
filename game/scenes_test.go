@@ -261,7 +261,9 @@ func TestDailyMissionOpensWithReward(t *testing.T) {
 	if want := m.Level.Credits; ses.Budget() != want {
 		t.Fatalf("budget %d, want %d", ses.Budget(), want)
 	}
-	h.clickButton("Skip briefing")
+	h.clickButton("Next")
+	h.clickButton("Next")
+	h.clickButton("Build rover")
 	if h.g.Scene().Name != SceneBuild {
 		t.Fatalf("skip did not open builder: %s", h.g.Scene().Name)
 	}

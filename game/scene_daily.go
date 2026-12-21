@@ -84,6 +84,10 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 		date := dateAt(d - 1)
 		m, scheduled := missionAt(date)
 		won := scheduled && prog.Levels[m.Level.ID].Stars > 0
+		grant := 0
+		if scheduled {
+			grant = prog.DailyCreditGrants[m.Date]
+		}
 		b := AddButton(s, x, y, cw, ch, fmt.Sprint(d), func() { selected = date })
 		b.Custom = func(b *Button, r engine.Renderer) {
 			fill, line, ink := colTile.Alpha(210), colInk.Alpha(75), colInk
@@ -94,7 +98,7 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 				fill, line = colNeon.Alpha(65), colNeon
 			}
 			if scheduled && won {
-				if date == today {
+				if grant > dailyBaseCredits {
 					fill = colWarn.Alpha(42)
 				} else {
 					fill = colGood.Alpha(42)
@@ -110,9 +114,9 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 			outline(r, b.X, b.Y, b.W, b.H, line)
 			r.Text(fmt.Sprint(d), b.X+8, b.Y+5, 16, ink, engine.AlignLeft)
 			if scheduled {
-				dot := colWarn
+				dot := colMuted
 				if won {
-					if date == today {
+					if grant > dailyBaseCredits {
 						dot = colWarn
 					} else {
 						dot = colGood
@@ -148,15 +152,17 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 			r.Text(clip(m.Title, 28), 640, 190, sizeBody, colInk, engine.AlignLeft)
 			r.Text(fmt.Sprintf("%d stars · best score %d", prog.Levels[m.Level.ID].Stars, prog.Levels[m.Level.ID].Score), 640, 220, sizeSmall, colMuted, engine.AlignLeft)
 			grant := prog.DailyCreditGrants[m.Date]
-			if grant > 0 {
-				r.Text(fmt.Sprintf("First clear earned +%d credits", grant), 640, 270, sizeSmall, colGood, engine.AlignLeft)
-			}
-			if selected == today {
-				r.Text("First clear today earns the configured daily reward.", 640, 250, sizeSmall, colWarn, engine.AlignLeft)
+			if grant > dailyBaseCredits {
+				r.Text(fmt.Sprintf("First clear earned +%d credits.", grant), 640, 254, sizeSmall, colGood, engine.AlignLeft)
+				r.Text("Today's bonus was included.", 640, 273, 11, colGood, engine.AlignLeft)
+			} else if grant > 0 {
+				r.Text(fmt.Sprintf("First clear earned +%d credits.", grant), 640, 254, sizeSmall, colGood, engine.AlignLeft)
 			} else if selected > today {
-				r.Text("Replay opens on its date.", 640, 250, sizeSmall, colMuted, engine.AlignLeft)
+				r.Text("Replay opens on its date.", 640, 254, sizeSmall, colMuted, engine.AlignLeft)
+			} else if selected == today {
+				r.Text("Completed · legacy reward details unavailable.", 640, 254, 11, colMuted, engine.AlignLeft)
 			} else {
-				r.Text("You can play it again.", 640, 250, sizeSmall, colMuted, engine.AlignLeft)
+				r.Text("Completed · legacy timing unavailable.", 640, 254, 11, colMuted, engine.AlignLeft)
 			}
 		case selected > today:
 			r.Text("Scheduled", 640, 154, 20, colInk, engine.AlignLeft)
@@ -165,7 +171,8 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 			r.Text("Not completed", 640, 154, 20, colWarn, engine.AlignLeft)
 			r.Text(clip(m.Title, 28), 640, 190, sizeBody, colInk, engine.AlignLeft)
 			r.Text("This scheduled mission is still open.", 640, 220, sizeSmall, colMuted, engine.AlignLeft)
-			r.Text("First clear earns 2 credits; today's clear also earns its reward.", 640, 270, 11, colMuted, engine.AlignLeft)
+			r.Text("First clear earns 2 credits.", 640, 254, 11, colMuted, engine.AlignLeft)
+			r.Text("Today's clear also earns its reward.", 640, 272, 11, colMuted, engine.AlignLeft)
 		}
 	})
 	play := AddButton(s, 640, 390, 272, 52, "Play mission", func() {
