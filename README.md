@@ -27,6 +27,7 @@ make run            # builds the WASM game, starts PocketBase + PWA on :8090
 make test           # engine, physics and gameplay tests (headless)
 make desktop        # native window (needs Ebitengine's platform deps)
 # any scene alone: http://127.0.0.1:8090/?scene=build   or   go run ./cmd/desktop -scene build
+# maintainer level editor: http://127.0.0.1:8090/?scene=level-editor
 ```
 
 Go 1.27 (the PocketBase dependency pins it; the Go tool fetches it automatically).
