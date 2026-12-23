@@ -242,7 +242,7 @@ func TestDailyCalendarCompletionGrantStatesPersist(t *testing.T) {
 	Today = func() string { return "2026-12-22" }
 	h.g.Load(SceneDaily, dailyCalendarDate(m.Date))
 	h.frames(1, engine.Input{})
-	if text := sceneText(h); !strings.Contains(text, "First clear earned +6 credits.") || !strings.Contains(text, "Today's bonus was included.") {
+	if text := sceneText(h); !strings.Contains(text, "First clear earned +6 credits.") || !strings.Contains(text, "2 base + 4 day bonus = 6 credits") {
 		t.Fatalf("saved on-date reward lost after reload/next day: %s", text)
 	}
 	// Catch-up grants are exactly the base and stay green when viewed later.
@@ -372,10 +372,9 @@ func TestDailyCalendarDistinguishesMissionStatesAndOpensScheduledMission(t *test
 
 func TestDailyCalendarMarksUnscheduledAndFutureDates(t *testing.T) {
 	h := openDailyCalendar(t)
-	// January 2027 has no missions yet. January 2 is a Saturday, in the
-	// sixth column of the Monday-first calendar.
+	// January 4 follows the scheduled week.
 	h.clickButton("›")
-	h.click(28+5*82+39, 164+24)
+	h.click(28+39, 164+52+24)
 	h.frames(1, engine.Input{})
 	if text := sceneText(h); !strings.Contains(text, "No mission scheduled") || !strings.Contains(text, "No dot = no mission") {
 		t.Fatalf("unscheduled date is unclear: %s", text)
@@ -436,8 +435,13 @@ func TestDailyCalendarMonthNavigationShowsRealEmptyMonth(t *testing.T) {
 		t.Fatalf("next month opened %q", h.g.Scene().Name)
 	}
 	text := sceneText(h)
-	if !strings.Contains(text, "January 2027") || !strings.Contains(text, "No daily missions are scheduled this month.") {
-		t.Fatalf("month navigation did not show the empty January schedule: %s", text)
+	if !strings.Contains(text, "January 2027") || !strings.Contains(text, "Scheduled") {
+		t.Fatal(text)
+	}
+	h.clickButton("›")
+	text = sceneText(h)
+	if !strings.Contains(text, "February 2027") || !strings.Contains(text, "No daily missions are scheduled this month.") {
+		t.Fatalf("month navigation did not show the empty February schedule: %s", text)
 	}
 }
 
@@ -454,7 +458,7 @@ func TestDailyMissionBoundaryRotationAndReloadStability(t *testing.T) {
 	if !ok || authored.Title != "Rescue" {
 		t.Fatalf("Dec 11 must resolve to its authored mission: %+v %v", authored, ok)
 	}
-	if _, ok := DailyMissionFor("2027-01-01"); ok {
+	if _, ok := DailyMissionFor("2027-01-04"); ok {
 		t.Fatal("a post-boundary date without an authored file must remain unscheduled")
 	}
 	first, _ := DailyMissionFor("2026-12-01")

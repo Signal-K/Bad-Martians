@@ -1,7 +1,7 @@
 {
   "date": "2026-12-30",
-  "title": "Cold finish",
-  "story": "Ice at the end of the year. The final stretch is the slippery one.",
+  "title": "Brine cores",
+  "story": "A drill struck brine under the ice. Four core tubes are lined up along the frozen shelf.",
   "reward": {
     "credits": 6,
     "free_retry": 1
@@ -10,14 +10,14 @@
     "schema_version": 1,
     "physics_version": 1,
     "id": 141,
-    "name": "Cold Finish",
-    "blurb": "Ice at the end of the year.",
+    "name": "Brine cores",
+    "blurb": "Brake before the sloping ice shelf.",
     "theme": {
       "biome": "ice"
     },
     "rules": {
       "credits": 34,
-      "par": 22,
+      "par": 26,
       "parts_kit": {
         "frame": 10,
         "wheel": 5,
@@ -30,26 +30,38 @@
       "length": 120,
       "generator": {
         "seed": 909,
-        "hill": 2.0,
+        "hill": 0.9,
         "traction": 0.65,
         "mix": {
           "bedrock": 3,
           "soil": 2
         }
-      }
+      },
+      "features": [
+        {
+          "type": "bank",
+          "at": 0.65,
+          "width": 30,
+          "height": 1.8
+        }
+      ]
     },
     "markers": {
       "samples": [
         {
-          "at": 0.3,
+          "at": 0.22,
           "height": 1.0
         },
         {
-          "at": 0.55,
-          "height": 1.2
+          "at": 0.42,
+          "height": 1.0
         },
         {
-          "at": 0.8,
+          "at": 0.62,
+          "height": 1.0
+        },
+        {
+          "at": 0.81,
           "height": 1.0
         }
       ]

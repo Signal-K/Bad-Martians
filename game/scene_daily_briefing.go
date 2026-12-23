@@ -2,7 +2,6 @@ package game
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/signal-k/haphazard-martians/engine"
 )
@@ -25,46 +24,36 @@ func dailyBriefingScene(g *engine.Game, arg any) *engine.Scene {
 	m := a.Mission
 	s := newScene()
 	addBackdrop(s)
-	frames := [3]string{m.Title, m.Story, dailyObjective(m.Level)}
 	labels := [3]string{"MISSION", "WHAT HAPPENED", "YOUR OBJECTIVE"}
+	level := BuildLevel(m.Level)
 	AddDraw(s, 2, func(_ engine.Camera, r engine.Renderer) {
 		r.Text("DAILY MISSION BRIEFING", 28, 18, sizeTitle, colInk, engine.AlignLeft)
-		r.Text(m.Date, 932, 18, sizeSmall, colNeon, engine.AlignRight)
-		drawPanel(r, 90, 88, 780, 330, labels[a.Frame])
-		wrap := func(text string, maxChars int) []string {
-			words := strings.Fields(text)
-			var out []string
-			line := ""
-			for _, word := range words {
-				if line != "" && len(line)+1+len(word) > maxChars {
-					out = append(out, line)
-					line = word
-				} else if line == "" {
-					line = word
-				} else {
-					line += " " + word
-				}
+		r.Text(m.Date, 932, 18, 20, colNeon, engine.AlignRight)
+		drawPanel(r, 42, 90, 876, 334, labels[a.Frame])
+		r.Text(fmt.Sprintf("%d / 3", a.Frame+1), 874, 375, 20, colMuted, engine.AlignRight)
+		if a.Frame < 2 {
+			drawDailyArt(r, m, a.Frame, 68, 127, 1.12)
+			r.Text(m.Title, 493, 129, 26, colInk, engine.AlignLeft)
+			caption := m.Level.Blurb
+			if a.Frame == 1 {
+				caption = m.Story
 			}
-			if line != "" {
-				out = append(out, line)
+			for i, t := range wrapText(caption, 20, 391) {
+				r.Text(t, 493, 180+float64(i)*26, 20, colInk, engine.AlignLeft)
 			}
-			return out
-		}
-		r.Text("SITE · "+m.Level.Name, 126, 132, sizeSmall, colNeon, engine.AlignLeft)
-		for i, line := range wrap(frames[a.Frame], 61) {
-			r.Text(line, 126, 166+float64(i)*27, sizeBody, colInk, engine.AlignLeft)
-		}
-		if a.Frame == 2 {
+			r.Text(fmt.Sprintf("%s  /  %.0f m", m.Level.Biome, m.Level.Length), 70, 376, 19, colNeon, engine.AlignLeft)
+		} else {
+			drawDailyArt(r, m, 2, 68, 114, .55)
+			for i, t := range wrapText(dailyObjective(m.Level), 20, 560) {
+				r.Text(t, 290, 117+float64(i)*25, 20, colInk, engine.AlignLeft)
+			}
 			drawDailyMissionProfile(r, m.Level)
-			l := BuildLevel(m.Level)
-			r.Rect(126, 366, 690, 32, colPanel2, true)
-			stats := fmt.Sprintf("COURSE  %.0f m     SAMPLES  %d", m.Level.Length, len(l.Samples))
+			stats := fmt.Sprintf("COURSE  %.0f m     SAMPLES  %d", m.Level.Length, len(level.Samples))
 			if m.Level.Par > 0 {
 				stats += fmt.Sprintf("     PAR  %.0f s · optional time bonus", m.Level.Par)
 			}
-			r.Text(stats, 140, 374, sizeSmall, colInk, engine.AlignLeft)
+			r.Text(stats, 76, 379, 17, colInk, engine.AlignLeft)
 		}
-		r.Text(fmt.Sprintf("%d / 3", a.Frame+1), 840, 385, sizeSmall, colMuted, engine.AlignRight)
 	})
 	advance := func() {
 		if a.Frame < 2 {
@@ -139,5 +128,12 @@ func drawDailyMissionProfile(r engine.Renderer, def LevelDef) {
 
 func dailyObjective(d LevelDef) string {
 	n := len(BuildLevel(d).Samples)
-	return fmt.Sprintf("Build a rover for the %s terrain. Collect %d samples and reach the finish.", d.Biome, n)
+	goal := fmt.Sprintf("Reach the finish. Collect %d samples for the survey star.", n)
+	if d.StuntsRequired > 0 {
+		return fmt.Sprintf("Reach the finish with %d stunts. Collect %d samples.", d.StuntsRequired, n)
+	}
+	if d.ID >= 139 && d.ID <= 145 {
+		return d.Blurb + " " + goal
+	}
+	return goal
 }

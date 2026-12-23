@@ -1,7 +1,7 @@
 {
   "date": "2026-12-29",
-  "title": "Shifting sands",
-  "story": "The dunes move under your wheels. Keep the rover balanced.",
+  "title": "Sand tide",
+  "story": "A dust front buried two pressure gauges. The dark strip between them is loose sand.",
   "reward": {
     "credits": 4,
     "free_retry": 1
@@ -10,8 +10,8 @@
     "schema_version": 1,
     "physics_version": 1,
     "id": 140,
-    "name": "Shifting Sands",
-    "blurb": "The dunes move under your wheels.",
+    "name": "Sand tide",
+    "blurb": "Keep rolling through the soft middle.",
     "theme": {
       "biome": "dunes"
     },
@@ -30,27 +30,43 @@
       "length": 120,
       "generator": {
         "seed": 908,
-        "hill": 2.2,
+        "hill": 1.2,
         "traction": 1.0,
         "mix": {
           "sand": 4,
           "soil": 2,
           "big_rock": 1
         }
-      }
+      },
+      "features": [
+        {
+          "type": "dune",
+          "at": 0.29,
+          "width": 18,
+          "height": 1.4
+        },
+        {
+          "type": "quicksand",
+          "at": 0.52,
+          "width": 14,
+          "height": 0.45
+        },
+        {
+          "type": "dune",
+          "at": 0.73,
+          "width": 18,
+          "height": 2
+        }
+      ]
     },
     "markers": {
       "samples": [
         {
-          "at": 0.3,
+          "at": 0.29,
           "height": 1.0
         },
         {
-          "at": 0.55,
-          "height": 1.2
-        },
-        {
-          "at": 0.8,
+          "at": 0.73,
           "height": 1.0
         }
       ]

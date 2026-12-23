@@ -41,7 +41,7 @@ function browser(initial = {}) {
 const auth = JSON.stringify({token:'token-a', record:{id:'a',email:'a'}});
 const wait = async () => { for (let i=0; i<30; i++) await new Promise(r => setImmediate(r)); };
 (async () => {
-  const ipad = browser({'hm.auth': auth, 'hm.hm.progress': JSON.stringify({levels:{1:{stars:3,best:12,score:90}}, free_retries:2, unlocked_parts:['grip_motor'], daily_credits:4, daily_credit_grants:{'2026-12-11':4}})});
+  const ipad = browser({'hm.auth': auth, 'hm.hm.progress': JSON.stringify({levels:{1:{stars:3,best:12,score:90}}, free_retries:2, unlocked_parts:['grip_motor'], daily_salvage:{'2026-12-11':'motor'},daily_rovers:{'2026-12-11':{name:'One'}},daily_credits:4, daily_credit_grants:{'2026-12-11':4}})});
   ipad.bridge.emit('scene', JSON.stringify({name:'map'}));
   assert.equal(ipad.element('acct').hidden, true, 'the map has its own in-game Account button');
   ipad.bridge.emit('scene', JSON.stringify({name:'menu'}));
@@ -57,7 +57,7 @@ const wait = async () => { for (let i=0; i<30; i++) await new Promise(r => setIm
   assert.deepEqual(JSON.parse(mac.bridge.load('hm.progress')).unlocked_parts, ['grip_motor'], 'part unlocks sync to another device');
   assert.equal(JSON.parse(mac.bridge.load('hm.progress')).daily_credits, 4, 'earned daily credits sync');
   offline = true;
-  mac.bridge.save('hm.progress', JSON.stringify({levels:{1:{stars:2,best:15,score:70},2:{stars:1,best:30,score:20}},free_retries:1,unlocked_parts:['grip_motor','wheel'],daily_credits:4,daily_credit_grants:{'2026-12-11':4,'2026-12-12':0}}));
+  mac.bridge.save('hm.progress', JSON.stringify({levels:{1:{stars:2,best:15,score:70},2:{stars:1,best:30,score:20}},free_retries:1,unlocked_parts:['grip_motor','wheel'],daily_salvage:{'2026-12-12':'wheel'},daily_rovers:{'2026-12-12':{name:'Two'}},daily_credits:4,daily_credit_grants:{'2026-12-11':2,'2026-12-12':0}}));
   await wait();
   assert.match(mac.element('acct').textContent, /sync pending/, 'offline synchronization is visible');
   assert.equal(JSON.parse(mac.bridge.load('hm.progress')).levels['2'].stars, 1, 'offline save kept');
@@ -70,6 +70,9 @@ const wait = async () => { for (let i=0; i<30; i++) await new Promise(r => setIm
   assert.equal(JSON.parse(mac.bridge.load('hm.progress')).free_retries, 1, 'spent retry stays spent');
   assert.deepEqual(JSON.parse(mac.bridge.load('hm.progress')).unlocked_parts, ['grip_motor', 'wheel'], 'part unlocks merge without duplicates');
   assert.equal(JSON.parse(mac.bridge.load('hm.progress')).daily_credits, 4, 'date-keyed grant merges without duplicating credits');
+  const ledger=JSON.parse(mac.bridge.load('hm.progress'));
+  assert.deepEqual(ledger.daily_salvage,{'2026-12-11':'motor','2026-12-12':'wheel'});
+  assert.deepEqual(ledger.daily_rovers,{'2026-12-11':{name:'One'},'2026-12-12':{name:'Two'}});
   // what the Account page reads: signed in, synced, with the leaderboard fetched on open
   const account = () => JSON.parse(mac.bridge.load('account'));
   assert.equal(account().signed_in, true, 'account state says signed in');

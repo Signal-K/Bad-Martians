@@ -93,7 +93,14 @@
     out.best_expedition = Math.max(a.best_expedition || 0, b.best_expedition || 0);
     out.launched = Math.max(a.launched || 0, b.launched || 0);
     out.claimed_missions = { ...(a.claimed_missions || {}), ...(b.claimed_missions || {}) };
-    out.daily_credit_grants = { ...(a.daily_credit_grants || {}), ...(b.daily_credit_grants || {}) };
+    // Entries arrive oldest first. A newer rover replaces the same day's
+    // design, but cannot erase another day's save or claim a second part.
+    out.daily_rovers = { ...a.daily_rovers, ...b.daily_rovers };
+    out.daily_salvage = { ...b.daily_salvage, ...a.daily_salvage };
+    out.daily_credit_grants = { ...a.daily_credit_grants };
+    for (const [date, amount] of Object.entries(b.daily_credit_grants || {})) {
+      out.daily_credit_grants[date] = Math.max(Number(amount) || 0, Number(out.daily_credit_grants[date]) || 0);
+    }
     out.daily_credits = Object.values(out.daily_credit_grants).reduce((sum, amount) => sum + (Number(amount) || 0), 0);
     out.unlocked_parts = Array.from(new Set([...(a.unlocked_parts || []), ...(b.unlocked_parts || [])]));
     return out;

@@ -23,6 +23,7 @@ type Session struct {
 	Spare     Kind          // part salvaged on the mission before: its credits add to the budget
 	Lesson    int           // 1-based Shape school lesson; 0 outside the school
 	Editor    *editorArg    // set when this attempt is an editor playtest
+	Stock     map[Kind]int  // reusable daily salvage, loaded from the per-date ledger
 	DailyDate string        // the calendar entry this attempt started from, if any
 
 	// Last is why the last drive failed, shown in the bay with the parts to
@@ -92,12 +93,24 @@ func (s *Session) Bonus() int {
 	return b
 }
 
+// StockValue covers only matching parts actually fitted. Removing a
+// part puts it back in stock and never mints wallet credits.
+func (s *Session) StockValue() int {
+	total := 0
+	for k, n := range s.Stock {
+		if p, ok := PartOf(k); ok {
+			total += p.Cost * min(n, countPart(s.Design, k))
+		}
+	}
+	return total
+}
+
 // Budget is the credits a rover may cost, including the shared expedition budget.
 func (s *Session) Budget() int {
 	if s.Exp != nil {
 		return s.Exp.Credits
 	}
-	return s.Level.Credits + s.Reward + s.Bonus() + s.SpareCredits()
+	return s.Level.Credits + s.Reward + s.Bonus() + s.SpareCredits() + s.StockValue()
 }
 
 // SpareCredits is what the part salvaged on the previous mission is worth.
@@ -112,7 +125,11 @@ func (s *Session) SpareCredits() int {
 // CanAdd enforces the credit budget, the mission kit and the lander's part
 // and power limits.
 func (s *Session) CanAdd(k Kind) int {
-	n := CanAdd(s.Design, k, s.Budget())
+	budget := s.Budget()
+	if p, ok := PartOf(k); ok {
+		budget += p.Cost * max(0, s.Stock[k]-countPart(s.Design, k))
+	}
+	n := CanAdd(s.Design, k, budget)
 	if !s.Level.Offers(k) {
 		return 0
 	}

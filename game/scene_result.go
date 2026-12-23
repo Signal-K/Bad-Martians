@@ -75,6 +75,7 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 		ra.Recorded = true
 		if ses.Editor == nil {
 			if ra.Outcome == Won {
+				cleared := prog.Levels[lvl.ID].Stars > 0
 				before := DisclosureTier(prog)
 				if cur := prog.Levels[lvl.ID].Best; ra.Ghost.valid() && (cur == 0 || ra.Time < cur || LoadGhost(g.Host, lvl.ID) == nil) {
 					SaveGhost(g.Host, lvl.ID, ra.Ghost)
@@ -95,14 +96,14 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 							}
 						}
 					}
-					if ok && m.Level.ID == lvl.ID && !prog.ClaimedMissions[m.Date] {
+					if ok && m.Level.ID == lvl.ID && !cleared && !prog.ClaimedMissions[m.Date] && prog.DailyCreditGrants[m.Date] == 0 {
 						if prog.ClaimedMissions == nil {
 							prog.ClaimedMissions = map[string]bool{}
 						}
 						prog.ClaimedMissions[m.Date] = true
-						credits := dailyBaseCredits
-						if Today() == m.Date {
-							credits += m.Reward.Credits
+						today := Today()
+						credits := dailyPayout(m, today)
+						if today == m.Date {
 							prog.FreeRetries += m.FreeRetry
 							ra.AwardedRetries = m.FreeRetry
 							for _, k := range m.Unlocks {
@@ -151,7 +152,8 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 							prog.DailySalvage = map[string]Kind{}
 						}
 						prog.DailySalvage[m.Date] = k
-						ra.DailySalvageAdded = prog.UnlockPart(k)
+						prog.UnlockPart(k)
+						ra.DailySalvageAdded = true
 						prog.Save(g.Host)
 					}
 				}
@@ -224,9 +226,9 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 			// KES-518: no salvage credits inside an expedition; the kept rover is the reward.
 		case ra.Salvaged != "" && ses.DailyDate != "":
 			if ra.DailySalvageAdded {
-				r.Text(fmt.Sprintf("No damage: %s added to inventory.", partName(ra.Salvaged)), 28, 88, sizeSmall, colGood, engine.AlignLeft)
-			} else if prog.HasPart(ra.Salvaged) {
-				r.Text(fmt.Sprintf("No damage: %s already in inventory.", partName(ra.Salvaged)), 28, 88, sizeSmall, colGood, engine.AlignLeft)
+				r.Text(fmt.Sprintf("Salvaged 1 %s for other days.", partName(ra.Salvaged)), 28, 88, sizeSmall, colGood, engine.AlignLeft)
+			} else if prog.DailySalvage[ses.DailyDate] != "" {
+				r.Text(fmt.Sprintf("Already salvaged a %s.", partName(prog.DailySalvage[ses.DailyDate])), 28, 88, sizeSmall, colGood, engine.AlignLeft)
 			} else {
 				r.Text("No damage: salvage already claimed for this mission.", 28, 88, sizeSmall, colMuted, engine.AlignLeft)
 			}
@@ -304,8 +306,8 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 			596, 194, sizeBody, colMuted, engine.AlignLeft)
 		if ses.DailyDate != "" {
 			r.Text(fmt.Sprintf("Daily credit balance: %d", prog.DailyCredits), 596, 218, sizeSmall, colNeon, engine.AlignLeft)
-			if ra.AwardedCredits > 0 {
-				r.Text(fmt.Sprintf("First clear: +%d credits", ra.AwardedCredits), 596, 238, sizeSmall, colGood, engine.AlignLeft)
+			if ra.Outcome == Won {
+				r.Text(dailyBreakdown(ra.AwardedCredits), 596, 238, sizeSmall, colGood, engine.AlignLeft)
 			}
 		}
 		if exp != nil && exp.Done {
@@ -313,6 +315,9 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 		} else if exp != nil && exp.Failed {
 			r.Text("Not enough credits to continue.", 596, 240, sizeSmall, colWarn, engine.AlignLeft)
 		} else if ra.Outcome == Won && ses.DailyDate != "" {
+			if ses.StockValue() > 0 {
+				r.Text(fmt.Sprintf("From stock: %d build credits", ses.StockValue()), 596, 290, sizeSmall, colGood, engine.AlignLeft)
+			}
 			r.Text("Credits spent to play: 0", 596, 264, sizeSmall, colMuted, engine.AlignLeft)
 		} else if ra.Outcome == Won {
 			r.Text("Ready for the next mission.", 596, 240, sizeSmall, colGood, engine.AlignLeft)

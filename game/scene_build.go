@@ -239,12 +239,15 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 		tool, blk = k, -1
 		if p, ok := PartOf(k); ok {
 			tip, tipUntil, ideaUntil = p.Name+": "+p.Guide[0], clock+6, 0
+
 		} else {
 			tip, tipUntil, ideaUntil = "Erase: tap or drag over parts to take them off.", clock+6, 0
 		}
 	}
 	stopTest := func() { testing, testWorld, testRover = false, nil, nil }
-	var testBtn *Button
+	var testBtn, briefing *Button
+	daily := ses.DailyDate != ""
+	tall := func() bool { return daily && engine.Overscan.Y > 128 }
 	startTest := func() {
 		if len(ses.Design.Cells) == 0 {
 			return
@@ -400,58 +403,98 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 		if lastWhy.Empty() || testing || guide || painting || dragging {
 			return
 		}
-		lines := wrapText("Try: "+lastWhy.Fix, sizeSmall, bCell*GridW-28)
+		top, font := 70., sizeSmall
+		if tall() {
+			top, font = 116, 18
+		}
+		lines := wrapText("Try: "+lastWhy.Fix, font, bCell*GridW-28)
 		h := 12 + 20*float64(len(lines))
-		r.Rect(bGX, 70, bCell*GridW, h, colSpace.Alpha(225), true)
-		outline(r, bGX, 70, bCell*GridW, h, colWarn.Alpha(170))
+		r.Rect(bGX, top, bCell*GridW, h, colSpace.Alpha(225), true)
+		outline(r, bGX, top, bCell*GridW, h, colWarn.Alpha(170))
 		for i, ln := range lines {
-			r.Text(ln, bGX+14, 76+20*float64(i), sizeSmall, colNeon, engine.AlignLeft)
+			r.Text(ln, bGX+14, top+6+20*float64(i), font, colNeon, engine.AlignLeft)
 		}
 	})
 
 	emptyHint := "Drag a shape or a part onto the grid."
 	if !showShapes {
-		emptyHint = "Drag parts up from the tray below onto the grid."
+		emptyHint = "Pick a part, then tap the grid."
 	}
 	// chrome: the top bar hangs from the top edge, the tray and course map sit on
 	// the bottom edge and the shapes sidebar hangs under the bar, so the bay in
 	// the middle gets whatever height the display has to spare
 	AddDrawAt(s, 9, 0, -1, func(_ engine.Camera, r engine.Renderer) {
-		r.Rect(viewL(), 0, viewR()-viewL(), 64, colTile.Alpha(215), true)
-		r.Rect(viewL(), 63, viewR()-viewL(), 2, colInk.Alpha(60), true)
+		height := 64.
+		if tall() {
+			height = 108
+		}
+		r.Rect(viewL(), 0, viewR()-viewL(), height, colTile.Alpha(215), true)
+		r.Rect(viewL(), height-1, viewR()-viewL(), 2, colInk.Alpha(60), true)
 		title := fmt.Sprintf("Rover bay · Mission %d", lvl.ID)
 		if lesson != nil {
 			title = fmt.Sprintf("Shape school %d/%d · %s", ses.Lesson, len(Lessons), lesson.Title)
 		}
-		r.Text(title, 92, 8, 22, colInk, engine.AlignLeft)
+		left := 92.
+		if daily {
+			left = 258
+			title = lvl.Name
+		}
+		if tall() {
+			left = 330
+		}
+		if tall() {
+			title = clip(title, 23)
+		}
+		r.Text(title, left, 8, 22, colInk, engine.AlignLeft)
+		status := func(msg string, size float64, c engine.Color) {
+			if tall() {
+				font := 20.
+				for font > 14 && len(wrapText(msg, font, 440)) > 3 {
+					font--
+				}
+				for i, line := range wrapText(msg, font, 440) {
+					r.Text(line, left, 40+float64(i)*22, font, c, engine.AlignLeft)
+				}
+				return
+			}
+			if daily {
+				size = min(size, 548/(0.6*float64(max(1, len([]rune(msg))))))
+			}
+			r.Text(msg, left, 38, size, c, engine.AlignLeft)
+		}
 		switch {
 		case testing:
 			msg, col := testVerdict(testRover, lvl.Terrain, testT)
-			r.Text(msg, 92, 38, sizeSmall+1, col, engine.AlignLeft)
+			status(msg, sizeSmall+1, col)
 		case tut != nil && !tut.Done: // the tutorial speaks in the status line
 			msg := tutBuildText[tut.BuildStep(ses.Design)]
 			if tut.BuildStep(ses.Design) >= tutTest && len(errs) > 0 {
 				msg = "Almost: " + errs[0] + "."
 			}
-			r.Text(msg, 92, 38, sizeSmall+1, colNeon, engine.AlignLeft)
+			status(msg, sizeSmall+1, colNeon)
 		case clock < tipUntil:
-			r.Text(tip, 92, 38, sizeSmall, colChipLt, engine.AlignLeft)
+			if stock := ses.Stock[tool]; stock > 0 {
+				fitted := min(stock, countPart(ses.Design, tool))
+				status(fmt.Sprintf("%s · %d fitted from stock, %d available.", partName(tool), fitted, stock-fitted), sizeSmall, colChipLt)
+			} else {
+				status(tip, sizeSmall, colChipLt)
+			}
 		case idea >= 0 && clock < ideaUntil:
-			r.Text(Blocks[idea].Idea, 92, 38, sizeSmall, colChipLt, engine.AlignLeft)
+			status(Blocks[idea].Idea, sizeSmall, colChipLt)
 		case !lastWhy.Empty():
-			r.Text("Last drive: "+lastWhy.What, 92, 38, sizeSmall, colWarn, engine.AlignLeft)
+			status(lastWhy.What, sizeSmall, colWarn)
 		case len(ses.Design.Cells) == 0:
-			r.Text(emptyHint, 92, 38, sizeSmall, colChipLt, engine.AlignLeft)
+			status(emptyHint, sizeSmall, colChipLt)
 		case len(errs) > 0:
-			r.Text(errs[0], 92, 38, sizeSmall, colWarn, engine.AlignLeft)
+			status(errs[0], sizeSmall, colWarn)
 		case lesson != nil: // the lesson's one instruction stays up while fixing
-			r.Text(lesson.Teach, 92, 38, sizeSmall+1, colNeon, engine.AlignLeft)
+			status(lesson.Teach, sizeSmall+1, colNeon)
 		case UnbracedSpan(ses.Design):
-			r.Text("Long frame may bend. Add a row to make triangles, then test.", 92, 38, sizeSmall, colWarn, engine.AlignLeft)
+			status("Long frame may bend. Add a row to make triangles, then test.", sizeSmall, colWarn)
 		default:
-			r.Text("Ready. Test to see how it sits, or GO to drive.", 92, 38, sizeSmall, colGood, engine.AlignLeft)
+			status("Ready. Test to see how it sits, or GO to drive.", sizeSmall, colGood)
 		}
-		used, budget := ses.Design.Cost(), ses.Budget()
+		used, budget := ses.Design.Cost()-ses.StockValue(), ses.Budget()-ses.StockValue()
 		col := colChip
 		if used > budget {
 			col = colWarn
@@ -461,7 +504,11 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 			txt = fmt.Sprintf("Credits %d / %d", used, budget)
 		}
 		w := textW(txt, sizeBody) + 46
-		drawChip(r, testBtn.X-14-w, 14, IconCredit, txt, col)
+		if tall() {
+			r.Text(txt, 785, 8, 22, colNeon, engine.AlignRight)
+		} else {
+			drawChip(r, testBtn.X-14-w, 8, IconCredit, txt, col)
+		}
 		if ses.Spare != "" { // salvage from the mission before, under the budget it raised
 			r.Text(fmt.Sprintf("+%d salvaged %s", ses.SpareCredits(), partNoun(ses.Spare, 1)), testBtn.X-14, 46, sizeSmall, colGood, engine.AlignRight)
 		}
@@ -584,7 +631,13 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 				sub = colMuted
 			}
 			r.Text(label, cx, b.Y+56, sizeSmall, ink, engine.AlignCenter)
-			r.Text(does, cx, b.Y+76, sizeSmall, sub, engine.AlignCenter)
+			if daily && k != "" {
+				if left := ses.Stock[k] - countPart(ses.Design, k); left > 0 {
+					does = fmt.Sprintf("%d in stock", left)
+					cost = "free"
+				}
+			}
+			r.Text(does, cx, b.Y+76, min(float64(sizeSmall), 94/(.6*float64(len([]rune(does))))), sub, engine.AlignCenter)
 			r.Text(cost, b.X+8, b.Y+6, sizeSmall, colMuted, engine.AlignLeft)
 			if k != "" { // quantity badge: how many more fit
 				bc := colChip
@@ -640,11 +693,20 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 	}).Pin(0, -1)
 	back.Icon, back.HideLabel = IconBack, true
 	if ses.DailyDate != "" {
-		briefing := AddButton(s, 88, 10, 154, 44, "Mission briefing", func() {
+		briefing = AddButton(s, 88, 10, 154, 44, "Mission briefing", func() {
 			if m, ok := DailyMissionFor(ses.DailyDate); ok {
 				g.Load(SceneDailyBriefing, dailyBriefingArg{Mission: m, Draft: ses})
 			}
 		}).Pin(0, -1)
+		briefing.Custom = func(b *Button, r engine.Renderer) {
+			fill := colTile
+			if b.Held {
+				fill = colPanel2
+			}
+			r.Rect(b.X, b.Y, b.W, b.H, fill, true)
+			outline(r, b.X, b.Y, b.W, b.H, colInk)
+			r.Text("Briefing", b.X+b.W/2, b.Y+b.H/2-11, 20, colInk, engine.AlignCenter)
+		}
 		bayButtons = append(bayButtons, briefing)
 	}
 	testBtn = AddButton(s, ScreenW-16-132, 10, 132, 44, "Test", func() {
@@ -668,7 +730,15 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 		if testing {
 			label = "Back to grid"
 		}
-		r.Text(label, b.X+b.W/2, b.Y+12, sizeSmall+1, ink, engine.AlignCenter)
+		font := sizeSmall + 1.
+		if tall() {
+			font = 20
+			label = "Test"
+			if testing {
+				label = "Reset"
+			}
+		}
+		r.Text(label, b.X+b.W/2, b.Y+(b.H-font)/2, font, ink, engine.AlignCenter)
 	}
 	launch := AddButton(s, ScreenW-20-170, bTrayY+22, 170, 72, "GO", func() {
 		p := sessionProps(ses)
@@ -683,6 +753,9 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 		g.Load(SceneLaunch, ses)
 	}).Pin(0, 1)
 	launch.Primary, launch.Icon = true, IconRight
+	if daily {
+		launch.Y, launch.H = bTrayY+8, bTileH
+	}
 	bayButtons = append(bayButtons, back, testBtn, launch)
 
 	// parts guide: what every part does, side by side
@@ -816,6 +889,16 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 			if st := tut.BuildStep(ses.Design); st != tutStep {
 				tutStep = st
 				Track(g.Host, EvTutorialStep, map[string]any{"step": st + 1, "name": tutStepNames[st]})
+			}
+		}
+		if daily {
+			back.W, back.H = 60, 44
+			briefing.X, briefing.W, briefing.H = 88, 154, 44
+			testBtn.H = 44
+			if tall() {
+				back.W, back.H = 100, 88
+				briefing.X, briefing.W, briefing.H = 130, 180, 88
+				testBtn.H = 88
 			}
 		}
 		for _, b := range bayButtons {

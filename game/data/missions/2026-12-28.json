@@ -1,7 +1,7 @@
 {
   "date": "2026-12-28",
-  "title": "Rille run",
-  "story": "A long ridge with a rough crest. The supply drop is on the far side.",
+  "title": "Rille relay",
+  "story": "A parachute snagged on the far lip of a rille. The radio crate is still transmitting.",
   "reward": {
     "credits": 4,
     "free_retry": 1
@@ -10,8 +10,8 @@
     "schema_version": 1,
     "physics_version": 1,
     "id": 139,
-    "name": "Rille Run",
-    "blurb": "A long ridge with a rough crest.",
+    "name": "Rille relay",
+    "blurb": "Mark both lips and the cargo site.",
     "theme": {
       "biome": "ridge"
     },
@@ -30,27 +30,35 @@
       "length": 130,
       "generator": {
         "seed": 907,
-        "hill": 3.2,
+        "hill": 1.4,
         "traction": 1.0,
         "mix": {
           "bedrock": 3,
           "sand": 1,
           "soil": 2
         }
-      }
+      },
+      "features": [
+        {
+          "type": "crater",
+          "at": 0.45,
+          "width": 24,
+          "height": 2.8
+        }
+      ]
     },
     "markers": {
       "samples": [
         {
-          "at": 0.3,
+          "at": 0.31,
           "height": 1.0
         },
         {
-          "at": 0.55,
-          "height": 1.2
+          "at": 0.59,
+          "height": 1.0
         },
         {
-          "at": 0.8,
+          "at": 0.85,
           "height": 1.0
         }
       ]

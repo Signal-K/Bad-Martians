@@ -1,0 +1,78 @@
+{
+  "date": "2027-01-03",
+  "title": "Return window",
+  "story": "A capsule is waiting beyond the basalt steps. The heavy cargo limits the drive to two motors.",
+  "reward": {
+    "credits": 4,
+    "free_retry": 1
+  },
+  "level": {
+    "schema_version": 1,
+    "physics_version": 1,
+    "id": 145,
+    "name": "Return window",
+    "blurb": "Fit two motors at most and cross both banks.",
+    "theme": {
+      "biome": "ridge"
+    },
+    "rules": {
+      "credits": 40,
+      "par": 28,
+      "parts_kit": {
+        "frame": 10,
+        "wheel": 5,
+        "motor": 4,
+        "grip_motor": 3,
+        "mast": 1
+      },
+      "max_motors": 2
+    },
+    "world": {
+      "length": 126,
+      "generator": {
+        "seed": 913,
+        "hill": 1.1,
+        "traction": 1.0,
+        "mix": {
+          "bedrock": 3,
+          "sand": 1,
+          "soil": 2
+        }
+      },
+      "features": [
+        {
+          "type": "bank",
+          "at": 0.33,
+          "width": 19,
+          "height": 1.4
+        },
+        {
+          "type": "bank",
+          "at": 0.68,
+          "width": 21,
+          "height": 2.1
+        }
+      ]
+    },
+    "markers": {
+      "samples": [
+        {
+          "at": 0.2,
+          "height": 1.0
+        },
+        {
+          "at": 0.44,
+          "height": 1.0
+        },
+        {
+          "at": 0.6,
+          "height": 1.0
+        },
+        {
+          "at": 0.82,
+          "height": 1.0
+        }
+      ]
+    }
+  }
+}

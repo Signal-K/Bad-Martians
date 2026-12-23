@@ -1,0 +1,79 @@
+{
+  "date": "2027-01-02",
+  "title": "Meteor census",
+  "story": "Three fresh impacts cut across the old haul road. Each crater holds a different mineral.",
+  "reward": {
+    "credits": 4,
+    "free_retry": 1
+  },
+  "level": {
+    "schema_version": 1,
+    "physics_version": 1,
+    "id": 144,
+    "name": "Meteor census",
+    "blurb": "Collect a reading in each impact bowl.",
+    "theme": {
+      "biome": "crater"
+    },
+    "rules": {
+      "credits": 40,
+      "par": 28,
+      "parts_kit": {
+        "frame": 10,
+        "wheel": 5,
+        "motor": 4,
+        "grip_motor": 3,
+        "mast": 1
+      }
+    },
+    "world": {
+      "length": 138,
+      "generator": {
+        "seed": 923,
+        "hill": 0.8,
+        "traction": 1.0,
+        "mix": {
+          "bedrock": 3,
+          "sand": 1,
+          "soil": 2
+        }
+      },
+      "features": [
+        {
+          "type": "crater",
+          "at": 0.23,
+          "width": 18,
+          "height": 1.8
+        },
+        {
+          "type": "crater",
+          "at": 0.5,
+          "width": 22,
+          "height": 2.3
+        },
+        {
+          "type": "crater",
+          "at": 0.77,
+          "width": 20,
+          "height": 2
+        }
+      ]
+    },
+    "markers": {
+      "samples": [
+        {
+          "at": 0.23,
+          "height": 1.4
+        },
+        {
+          "at": 0.5,
+          "height": 1.4
+        },
+        {
+          "at": 0.77,
+          "height": 1.4
+        }
+      ]
+    }
+  }
+}
