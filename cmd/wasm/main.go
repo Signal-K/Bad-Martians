@@ -33,6 +33,23 @@ func (h jsHost) Photo(name string, png []byte) {
 	h.bridge.Call("photo", name, u8)
 }
 
+// firstFrameGame dismisses the web loading screen only after drawing.
+type firstFrameGame struct {
+	*client.App
+	bridge js.Value
+	ready  bool
+}
+
+func (g *firstFrameGame) Draw(screen *ebiten.Image) {
+	g.App.Draw(screen)
+	if !g.ready {
+		g.ready = true
+		if f := g.bridge.Get("frameReady"); f.Type() == js.TypeFunction {
+			f.Invoke()
+		}
+	}
+}
+
 func main() {
 	bridge := js.Global().Get("haphazard")
 	ebiten.SetWindowTitle("Haphazard Martians")
@@ -48,11 +65,6 @@ func main() {
 		}
 	}
 	app := client.New(jsHost{bridge}, name)
-	app.FirstFrame = func() {
-		if bridge.Get("frameReady").Type() == js.TypeFunction {
-			bridge.Call("frameReady")
-		}
-	}
 	if q := js.Global().Get("URLSearchParams").New(js.Global().Get("location").Get("search")).Call("get", "edit"); !q.IsNull() {
 		app.Edit("on")
 	}
@@ -74,7 +86,7 @@ func main() {
 		return nil
 	}))
 	bridge.Set("open", js.FuncOf(func(_ js.Value, a []js.Value) any { app.Open(a[0].String()); return nil }))
-	if err := ebiten.RunGame(app); err != nil {
+	if err := ebiten.RunGame(&firstFrameGame{App: app, bridge: bridge}); err != nil {
 		panic(err)
 	}
 }

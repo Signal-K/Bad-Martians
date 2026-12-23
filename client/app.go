@@ -18,9 +18,8 @@ import (
 
 // App implements ebiten.Game around an engine.Game.
 type App struct {
-	FirstFrame func() // Browser loading overlay waits for the first completed draw.
-	G          *engine.Game
-	r          *ebitenRenderer
+	G *engine.Game
+	r *ebitenRenderer
 
 	mu      sync.Mutex
 	refresh bool    // refresh a progress screen on the next update
@@ -200,10 +199,6 @@ func (a *App) Draw(screen *ebiten.Image) {
 		}
 	}
 	a.frame(screen)
-	if a.FirstFrame != nil {
-		a.FirstFrame()
-		a.FirstFrame = nil
-	}
 }
 
 func (a *App) frame(screen *ebiten.Image) {
