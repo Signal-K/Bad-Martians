@@ -214,14 +214,16 @@ type Progress struct {
 	Levels map[int]LevelProgress `json:"levels"`
 	Labels map[int]map[int]int   `json:"labels"` // level -> segment -> class
 
-	BestExpedition    int             `json:"best_expedition"`
-	Launched          int             `json:"launched"` // rovers sent out; picks the next suggested name
-	FreeRetries       int             `json:"free_retries,omitempty"`
-	ClaimedMissions   map[string]bool `json:"claimed_missions,omitempty"`
-	DailyCredits      int             `json:"daily_credits,omitempty"`
-	DailyCreditGrants map[string]int  `json:"daily_credit_grants,omitempty"`
-	UnlockedParts     []Kind          `json:"unlocked_parts,omitempty"` // part keys owned, in Parts order
-	RulesVersion      int             `json:"rules_version,omitempty"`
+	BestExpedition    int                        `json:"best_expedition"`
+	Launched          int                        `json:"launched"` // rovers sent out; picks the next suggested name
+	FreeRetries       int                        `json:"free_retries,omitempty"`
+	ClaimedMissions   map[string]bool            `json:"claimed_missions,omitempty"`
+	DailyCredits      int                        `json:"daily_credits,omitempty"`
+	DailyRovers       map[string]savedDailyRover `json:"daily_rovers,omitempty"`
+	DailySalvage      map[string]Kind            `json:"daily_salvage,omitempty"`
+	DailyCreditGrants map[string]int             `json:"daily_credit_grants,omitempty"`
+	UnlockedParts     []Kind                     `json:"unlocked_parts,omitempty"` // part keys owned, in Parts order
+	RulesVersion      int                        `json:"rules_version,omitempty"`
 }
 
 const dailyBaseCredits = 2

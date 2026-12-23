@@ -48,6 +48,11 @@ func main() {
 		}
 	}
 	app := client.New(jsHost{bridge}, name)
+	app.FirstFrame = func() {
+		if bridge.Get("frameReady").Type() == js.TypeFunction {
+			bridge.Call("frameReady")
+		}
+	}
 	if q := js.Global().Get("URLSearchParams").New(js.Global().Get("location").Get("search")).Call("get", "edit"); !q.IsNull() {
 		app.Edit("on")
 	}

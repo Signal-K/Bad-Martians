@@ -10,9 +10,26 @@ import (
 // dailyCalendarDate opens the calendar on the mission the player just left.
 type dailyCalendarDate string
 
+func dailyCompletion(p *Progress, m Mission) bool {
+	return p.Levels[m.Level.ID].Stars > 0
+}
+
+func dailyDot(won bool, date, today string) engine.Color {
+	if won {
+		return colGood
+	}
+	if date > today {
+		return colMuted
+	}
+	return colWarn
+}
+
 func newDailySession(h engine.Host, m Mission) *Session {
 	ses := NewSessionFor(h, BuildLevel(m.Level))
 	ses.DailyDate = m.Date
+	if saved := LoadProgress(h).DailyRovers[m.Date]; saved.Version == 1 && saved.Date == m.Date && validDailyDesign(saved.Design) {
+		ses.Design, ses.Name = saved.Design, saved.Name
+	}
 	return ses
 }
 
@@ -83,11 +100,7 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 		y := gy + float64(idx/7)*(ch+gap)
 		date := dateAt(d - 1)
 		m, scheduled := missionAt(date)
-		won := scheduled && prog.Levels[m.Level.ID].Stars > 0
-		grant := 0
-		if scheduled {
-			grant = prog.DailyCreditGrants[m.Date]
-		}
+		won := scheduled && dailyCompletion(prog, m)
 		b := AddButton(s, x, y, cw, ch, fmt.Sprint(d), func() { selected = date })
 		b.Custom = func(b *Button, r engine.Renderer) {
 			fill, line, ink := colTile.Alpha(210), colInk.Alpha(75), colInk
@@ -98,13 +111,9 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 				fill, line = colNeon.Alpha(65), colNeon
 			}
 			if scheduled && won {
-				if grant > dailyBaseCredits {
-					fill = colWarn.Alpha(42)
-				} else {
-					fill = colGood.Alpha(42)
-				}
+				fill = colGood.Alpha(42)
 			}
-			if scheduled && date > today {
+			if scheduled && !won && date > today {
 				fill = colMuted.Alpha(34)
 			}
 			if b.Held {
@@ -114,16 +123,7 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 			outline(r, b.X, b.Y, b.W, b.H, line)
 			r.Text(fmt.Sprint(d), b.X+8, b.Y+5, 16, ink, engine.AlignLeft)
 			if scheduled {
-				dot := colMuted
-				if won {
-					if grant > dailyBaseCredits {
-						dot = colWarn
-					} else {
-						dot = colGood
-					}
-				} else if date > today {
-					dot = colMuted
-				}
+				dot := dailyDot(won, date, today)
 				r.Circle(engine.V(b.X+b.W-12, b.Y+b.H-12), 4, dot, true)
 			}
 		}
@@ -141,13 +141,13 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 		outline(r, 620, 98, 312, 362, colInk.Alpha(90))
 		r.Text(selected, 640, 115, sizeSmall, colNeon, engine.AlignLeft)
 		m, ok := missionAt(selected)
-		r.Text(fmt.Sprintf("Earned credits: %d", prog.DailyCredits), 640, 355, sizeSmall, colNeon, engine.AlignLeft)
+		r.Text(fmt.Sprintf("Daily credit balance: %d", prog.DailyCredits), 640, 355, sizeSmall, colNeon, engine.AlignLeft)
 		switch {
 		case !ok:
 			r.Text("No mission scheduled", 640, 154, 20, colInk, engine.AlignLeft)
 			r.Text("No daily mission is scheduled", 640, 188, sizeSmall, colMuted, engine.AlignLeft)
 			r.Text("for this date.", 640, 208, sizeSmall, colMuted, engine.AlignLeft)
-		case prog.Levels[m.Level.ID].Stars > 0:
+		case dailyCompletion(prog, m):
 			r.Text("Completed", 640, 154, 20, colGood, engine.AlignLeft)
 			r.Text(clip(m.Title, 28), 640, 190, sizeBody, colInk, engine.AlignLeft)
 			r.Text(fmt.Sprintf("%d stars · best score %d", prog.Levels[m.Level.ID].Stars, prog.Levels[m.Level.ID].Score), 640, 220, sizeSmall, colMuted, engine.AlignLeft)
@@ -195,8 +195,12 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 		r.Text("No dot = no mission", 640, 500, 11, colMuted, engine.AlignLeft)
 	})
 	s.OnUpdate = func(float64) {
-		_, ok := missionAt(selected)
+		m, ok := missionAt(selected)
 		play.Disabled = !ok || selected > today
+		play.Label = "Play mission"
+		if ok && dailyCompletion(prog, m) && !play.Disabled {
+			play.Label = "Replay mission"
+		}
 	}
 	return s
 }

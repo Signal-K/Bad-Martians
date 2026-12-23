@@ -713,6 +713,16 @@
       if (ev === 'account_sync') { syncProgress(); return; }
       if (ev === 'account_toggle') { if (auth) signOut(); else startSignIn(); return; }
       if (ev === 'prompt') { setTimeout(() => askText(p), 0); return; } // a text field in the game
+      if (ev === 'export_rover') {
+        const name = p.filename || 'martians-rover.json', body = p.body || '';
+        const file = new File([body], name, {type:'application/json'});
+        if (typeof navigator.share === 'function' && navigator.canShare?.({files:[file]})) {
+          navigator.share({files:[file],title:'Haphazard Martians rover'}).catch(error => {
+            if (error?.name !== 'AbortError') downloadText(name, body);
+          });
+        } else downloadText(name, body);
+        return;
+      }
       if (ev === 'export_level') { downloadText(p.filename || 'level.json', p.body || ''); return; }
       if (ev === 'import_level') { setTimeout(() => askImport(p), 0); return; }
       if (DEMO) return; // nothing to send to: progress is already saved locally

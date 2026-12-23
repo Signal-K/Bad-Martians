@@ -234,7 +234,7 @@ func TestDailyCalendarCompletionGrantStatesPersist(t *testing.T) {
 		t.Fatal("fixture unexpectedly completed")
 	}
 	// A date-keyed grant above the 2-credit base is durable evidence of the
-	// on-date first clear and must remain gold after Today advances.
+	// on-date first clear; the calendar still marks it completed after rollover.
 	p := LoadProgress(h.h)
 	p.Levels[m.Level.ID] = LevelProgress{Stars: 2, Score: 400}
 	p.DailyCreditGrants = map[string]int{m.Date: 6}
@@ -361,10 +361,10 @@ func TestDailyCalendarDistinguishesMissionStatesAndOpensScheduledMission(t *test
 	if !strings.Contains(text, "Completed") || !strings.Contains(text, "2 stars · best score 321") {
 		t.Fatalf("saved completion is missing from its date: %s", text)
 	}
-	if h.button("Play mission").Disabled {
+	if h.button("Replay mission").Disabled {
 		t.Fatal("completed authored mission should remain replayable")
 	}
-	h.clickButton("Play mission")
+	h.clickButton("Replay mission")
 	if h.g.Scene().Name != SceneDailyBriefing {
 		t.Fatalf("replaying a completed daily skipped briefing: %s", h.g.Scene().Name)
 	}
@@ -461,5 +461,86 @@ func TestDailyMissionBoundaryRotationAndReloadStability(t *testing.T) {
 	second, _ := DailyMissionFor("2026-12-02")
 	if first.Level.Name == second.Level.Name {
 		t.Fatalf("adjacent preset dates should rotate: %q", first.Level.Name)
+	}
+}
+
+func TestDailyCompletedDotAndReplayAgreeAfterDateRollover(t *testing.T) {
+	old := Today
+	Today = func() string { return "2026-12-22" }
+	t.Cleanup(func() { Today = old })
+	h := newHarness(t)
+	m, _ := DailyMissionFor("2026-12-22")
+	p := LoadProgress(h.h)
+	p.Levels[m.Level.ID] = LevelProgress{Stars: 2, Score: 1301}
+	p.DailyCreditGrants = map[string]int{m.Date: 6}
+	p.Save(h.h)
+	for _, today := range []string{"2026-12-22", "2026-12-23"} {
+		Today = func() string { return today }
+		q := LoadProgress(h.h)
+		if dailyDot(dailyCompletion(q, m), m.Date, today) != colGood {
+			t.Fatal("completed dot is not green")
+		}
+		h.g.Load(SceneDaily, dailyCalendarDate(m.Date))
+		h.frames(2, engine.Input{})
+		if text := sceneText(h); !strings.Contains(text, "Completed") || !strings.Contains(text, "First clear earned +6 credits.") {
+			t.Fatalf("inconsistent completed state: %s", text)
+		}
+		found := false
+		for _, o := range h.g.Scene().Objects {
+			if button, ok := engine.Get[*Button](o); ok && button.Label == "Replay mission" && !button.Disabled {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatal("missing replay action")
+		}
+	}
+}
+
+func TestDailyRoverSavedFromRunAndRestored(t *testing.T) {
+	h := newHarness(t)
+	m, _ := DailyMissionFor("2026-12-22")
+	ses := newDailySession(h.h, m)
+	ses.Design = StarterDesign()
+	ses.Name = "Sleepy Crab"
+	h.g.Load(SceneResult, &ResultArg{Session: ses, Outcome: Won, Stars: 2, Recorded: true})
+	h.frames(1, engine.Input{})
+	h.clickButton("Save rover")
+	if got := newDailySession(h.h, m); got.Name != ses.Name || fmt.Sprint(got.Design.Cells) != fmt.Sprint(ses.Design.Cells) {
+		t.Fatalf("rover round trip changed: %+v", got.Design)
+	}
+	h.clickButton("Share rover")
+	seen := false
+	for _, ev := range h.h.Events {
+		if ev.Name == "export_rover" && strings.Contains(string(ev.Payload), "Sleepy Crab") {
+			seen = true
+		}
+	}
+	if !seen {
+		t.Fatal("expected a file-ready exact rover snapshot")
+	}
+}
+
+func TestDailyUndamagedSalvageEntersInventoryOnce(t *testing.T) {
+	old := Today
+	Today = func() string { return "2026-12-23" } // replay yesterday, no same-day unlocks
+	t.Cleanup(func() { Today = old })
+	h := newHarness(t)
+	m, _ := DailyMissionFor("2026-12-22")
+	for _, damaged := range []bool{true, false, false} {
+		ses := newDailySession(h.h, m)
+		ses.Design = Design{Cells: []Cell{{0, 0, KGripMotor}, {1, 0, KFrame}, {1, 1, KMast}}}
+		h.g.Load(SceneResult, &ResultArg{Session: ses, Outcome: Won, Stars: 2, Damaged: damaged})
+		h.frames(1, engine.Input{})
+		p := LoadProgress(h.h)
+		if p.DailyCredits != dailyBaseCredits {
+			t.Fatalf("salvage/replay changed daily credits: %d", p.DailyCredits)
+		}
+		if damaged && p.DailySalvage[m.Date] != "" {
+			t.Fatal("damaged rover produced salvage")
+		}
+		if !damaged && (p.DailySalvage[m.Date] != KGripMotor || !p.HasPart(KGripMotor) || len(p.DailySalvage) != 1) {
+			t.Fatalf("daily salvage not durably awarded exactly once: %+v", p.DailySalvage)
+		}
 	}
 }
