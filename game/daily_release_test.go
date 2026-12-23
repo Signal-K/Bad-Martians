@@ -153,3 +153,26 @@ func TestDailyBuilderControls(t *testing.T) {
 		h.g.Draw(probe)
 	}
 }
+
+func TestDailyScrapRetainsParts(t *testing.T) {
+	h := newHarness(t)
+	m, _ := DailyMissionFor("2026-12-22")
+	ses := newDailySession(h.h, m)
+	ses.Design = StarterDesign()
+	before := designKey(ses.Design)
+	h.g.Load(SceneResult, &ResultArg{Session: ses, Outcome: Scrapped})
+	h.frames(2, engine.Input{})
+	if msg := sceneText(h); !strings.Contains(msg, "Retry keeps your design") || strings.Contains(msg, "parts are gone") {
+		t.Fatal(msg)
+	}
+	for _, name := range []string{"Retry daily mission", "Back to Daily Missions"} {
+		b := h.button(name)
+		if b.W-b.H < textW(name, sizeBody+1) {
+			t.Fatal("clipped action", name)
+		}
+	}
+	h.clickButton("Retry daily mission")
+	if h.g.Scene().Name != SceneBuild || designKey(ses.Design) != before {
+		t.Fatal("scrapping changed the build")
+	}
+}
