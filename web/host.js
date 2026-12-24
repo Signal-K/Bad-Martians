@@ -96,6 +96,7 @@
     // Entries arrive oldest first. A newer rover replaces the same day's
     // design, but cannot erase another day's save or claim a second part.
     out.daily_rovers = { ...a.daily_rovers, ...b.daily_rovers };
+    out.scrapbook = { ...a.scrapbook, ...b.scrapbook };
     out.daily_salvage = { ...b.daily_salvage, ...a.daily_salvage };
     out.daily_credit_grants = { ...a.daily_credit_grants };
     for (const [date, amount] of Object.entries(b.daily_credit_grants || {})) {
@@ -575,6 +576,76 @@
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
 
+  // A collectible portrait PNG drawn from the actual saved rover blueprint.
+  // The location is a mission's world, never the player's physical location.
+  function openRoverPostcard(p) {
+    const cells = p.design?.cells;
+    if (!Array.isArray(cells) || !cells.length || cells.length > 60 ||
+        cells.some(c => !Number.isInteger(c.X) || !Number.isInteger(c.Y) ||
+          c.X<0 || c.X>11 || c.Y<0 || c.Y>4 ||
+          !['frame','wheel','motor','grip_motor','mast'].includes(c.K))) return;
+    const canvas = document.createElement('canvas');
+    canvas.width=720; canvas.height=960;
+    const ctx=canvas.getContext('2d'); if(!ctx) return;
+    const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h);};
+    const circle=(x,y,r,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();};
+    const line=(x,y,x2,y2,color,width)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x2,y2);ctx.stroke();};
+    const label=(v,x,y,size,color,bold=false,max=602)=>{ctx.fillStyle=color; ctx.font=(bold?'700 ':'500 ')+size+'px system-ui,sans-serif';ctx.fillText(String(v||''),x,y,max);};
+    rect(0,0,720,960,'#101827');rect(18,18,684,924,'#e4b37d');rect(24,24,672,912,'#182535');
+    label('HAPHAZARD MARTIANS',52,76,25,'#f0c791',true);label('ROVER POSTCARD',52,108,19,'#8ed9e6');
+    label(p.name||'Rover',52,168,46,'#f6f1e8',true);
+    const sky=ctx.createLinearGradient(0,205,0,630);sky.addColorStop(0,'#222f4b');sky.addColorStop(.7,'#ad624c');sky.addColorStop(1,'#db9767');
+    rect(52,205,616,472,sky);
+    circle(592,290,60,'#e2a76b');rect(52,616,616,61,'#794739');
+    for(let i=0;i<9;i++) { const x=80+i*68;circle(x,640+Math.sin(i*9)*14,4,'#ae7057'); }
+    const xs=cells.map(c=>c.X), ys=cells.map(c=>c.Y);
+    const lx=Math.min(...xs), hx=Math.max(...xs), ly=Math.min(...ys), hy=Math.max(...ys);
+    const z=Math.min(540/(hx-lx+2),335/(hy-ly+2),126);
+    const point=c=>[360+(c.X-(lx+hx)/2)*z, 431-(c.Y-(ly+hy)/2)*z];
+    for(const a of cells) for(const b of cells) if(a!==b && Math.abs(a.X-b.X)<=1 && Math.abs(a.Y-b.Y)<=1) {
+      const [x,y]=point(a),[xx,yy]=point(b);line(x,y,xx,yy,'#252d35',.20*z);line(x,y,xx,yy,'#a8b1b7',.10*z);
+    }
+    for(const c of cells){
+      const [x,y]=point(c);
+      if(c.K==='mast') {
+        rect(x-.14*z,y-.3*z,.28*z,.63*z,'#394c5d');rect(x-.30*z,y-.48*z,.6*z,.22*z,'#7ecadf');
+        circle(x-.14*z,y-.37*z,.07*z,'#172638');circle(x+.14*z,y-.37*z,.07*z,'#172638');
+      } else if(c.K==='frame'){
+        circle(x,y,.36*z,'#3e4652');circle(x,y,.30*z,'#c1c6ce');circle(x,y,.13*z,'#54606c');
+        for(let a=0;a<4;a++){const th=a*Math.PI/2;circle(x+Math.cos(th)*z*.21,y+Math.sin(th)*z*.21,z*.025,'#555f6a');}
+      } else {
+        const rim=c.K==='motor'?'#dc905b':c.K==='grip_motor'?'#8fc6a5':'#a9b6c3';
+        circle(x,y,z*.52,'#151b25'); for(let a=0;a<14;a++){const th=a*Math.PI/7;line(x+Math.cos(th)*z*.40,y+Math.sin(th)*z*.40,x+Math.cos(th)*z*.50,y+Math.sin(th)*z*.50,'#303a47',z*.06);}
+        circle(x,y,z*.35,rim);circle(x,y,z*.24,'#4a5660');
+        for(let a=0;a<5;a++){const th=a*Math.PI*2/5;line(x,y,x+Math.cos(th)*z*.26,y+Math.sin(th)*z*.26,rim,z*.045);}
+        circle(x,y,z*.10,c.K==='wheel'?'#b9c3cb':'#f0c791');
+      }
+    }
+    label(p.mission||'DAILY MISSION',52,730,30,'#f0c791',true);
+    label([p.body,p.date].filter(Boolean).join('  •  '),52,770,24,'#f6f1e8');
+    label(cells.length+' PARTS'+(p.stars?'   •   '+p.stars+' STARS':''),52,822,25,'#8ed9e6',true);
+    if(p.stars) label('SCORE '+p.score+(p.time>0?'   •   '+p.time.toFixed(1)+' SEC':''),52,856,23,'#f6f1e8');
+    label('FIELD NOTES  /  BUILT TO EXPLORE',52,904,19,'#d4ba9b',true);
+    const old=document.getElementById('rover-postcard-dialog'); if(old) old.remove();
+    const d=document.createElement('dialog');d.id='rover-postcard-dialog';d.className='editor-dialog';
+    d.setAttribute('aria-label','Rover postcard');d.style.cssText='max-width:90vw;max-height:92dvh;padding:12px;background:#182535;color:#f5f2eb;border:1px solid #d4ba9b;border-radius:12px';
+    canvas.style.cssText='display:block;max-width:min(72vw,400px);max-height:70dvh;width:auto;height:auto;margin:auto';
+    d.appendChild(canvas); const row=document.createElement('div');row.style.cssText='display:flex;gap:10px;justify-content:center;margin-top:12px';
+    const share=document.createElement('button');share.type='button';share.textContent='Share postcard';share.disabled=true;
+    const close=document.createElement('button');close.type='button';close.textContent='Close';close.onclick=()=>d.close();
+    row.append(share,close);d.appendChild(row);document.body.appendChild(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();
+    canvas.toBlob(blob=>{
+      if(!blob)return;
+      const date=String(p.date||'').replace(/[^0-9-]/g,'');
+      const file=new File([blob],'martians-rover-'+(date||'postcard')+'.png',{type:'image/png'});
+      const download=()=>{const url=URL.createObjectURL(file);const a=document.createElement('a');a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);};
+      share.disabled=false;share.onclick=()=>{
+        if(typeof navigator.share==='function'&&navigator.canShare?.({files:[file]})) navigator.share({files:[file],title:'Haphazard Martians rover postcard'}).catch(e=>{if(e?.name!=='AbortError')download();});
+        else download();
+      };
+    },'image/png');
+  }
+
   // Download a text file produced by the game (the level editor's Export).
   function downloadText(name, body) {
     const url = URL.createObjectURL(new Blob([body], { type: 'application/json' }));
@@ -720,6 +791,7 @@
       if (ev === 'account_sync') { syncProgress(); return; }
       if (ev === 'account_toggle') { if (auth) signOut(); else startSignIn(); return; }
       if (ev === 'prompt') { setTimeout(() => askText(p), 0); return; } // a text field in the game
+      if (ev === 'rover_postcard') { openRoverPostcard(p); return; }
       if (ev === 'export_rover') {
         const name = p.filename || 'martians-rover.json', body = p.body || '';
         const file = new File([body], name, {type:'application/json'});

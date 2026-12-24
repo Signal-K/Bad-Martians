@@ -236,6 +236,7 @@ type Progress struct {
 	FreeRetries       int                        `json:"free_retries,omitempty"`
 	ClaimedMissions   map[string]bool            `json:"claimed_missions,omitempty"`
 	DailyCredits      int                        `json:"daily_credits,omitempty"`
+	Scrapbook         map[string]RoverCard       `json:"scrapbook,omitempty"`
 	DailyRovers       map[string]savedDailyRover `json:"daily_rovers,omitempty"`
 	DailySalvage      map[string]Kind            `json:"daily_salvage,omitempty"`
 	DailyCreditGrants map[string]int             `json:"daily_credit_grants,omitempty"`

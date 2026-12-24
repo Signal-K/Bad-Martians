@@ -17,6 +17,8 @@ const (
 	SceneStyle  = "style"
 	// SceneAccount shows sync state, username, daily history and the leaderboard.
 	SceneAccount = "account"
+	// SceneScrapbook presents saved rover designs and reusable presets.
+	SceneScrapbook = "scrapbook"
 	// SceneDaily shows the authored daily schedule and the player's results.
 	SceneDaily         = "daily"
 	SceneDailyBriefing = "daily-briefing"
@@ -85,6 +87,10 @@ func Setup(g *engine.Game) {
 		Name: SceneDaily, Title: "Daily Missions", Type: engine.TypeMenu, Layout: LayoutDaily,
 		Fixture: func(*engine.Game) any { return nil },
 	}, dailyScene)
+	g.RegisterScene(engine.SceneMeta{
+		Name: SceneScrapbook, Title: "Rover scrapbook", Type: engine.TypeMenu, Layout: LayoutCenter,
+		Fixture: func(*engine.Game) any { m, _ := DailyMissionFor(Today()); return m },
+	}, scrapbookScene)
 	g.RegisterScene(engine.SceneMeta{
 		Name: SceneDailyBriefing, Title: "Daily briefing", Type: engine.TypeMenu, Layout: LayoutCenter,
 		Fixture: func(*engine.Game) any { m, _ := DailyMissionFor(Today()); return m },

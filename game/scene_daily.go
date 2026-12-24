@@ -224,6 +224,13 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 		g.Load(SceneDailyBriefing, dailyBriefingArg{Mission: m})
 	})
 	play.Primary = true
+	AddButton(s, 98, 470, 225, 60, "Rover scrapbook", func() {
+		if m, ok := missionAt(selected); ok && selected <= today {
+			g.Load(SceneScrapbook, m)
+		} else {
+			g.Load(SceneScrapbook, nil)
+		}
+	})
 	addBack(s, func() { g.Load(SceneMap, nil) })
 	AddDraw(s, 2, func(_ engine.Camera, r engine.Renderer) {
 		r.Circle(engine.V(646, 475), 5, colGood, true)

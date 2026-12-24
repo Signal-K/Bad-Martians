@@ -368,21 +368,18 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 			save.OnClick = func() {
 				snapshot, payload := dailyRoverSnapshot(ses)
 				if len(payload) > 0 {
-					if prog.DailyRovers == nil {
-						prog.DailyRovers = map[string]savedDailyRover{}
+					latest := LoadProgress(g.Host)
+					if latest.DailyRovers == nil {
+						latest.DailyRovers = map[string]savedDailyRover{}
 					}
-					prog.DailyRovers[ses.DailyDate] = snapshot
-					prog.Save(g.Host)
+					latest.DailyRovers[ses.DailyDate] = snapshot
+					latest.AddRoverCard(ra.card())
+					latest.Save(g.Host)
 					save.Label = "Rover saved"
 				}
 			}
 			AddButton(s, 222, 470, 190, 60, "Share rover", func() {
-				_, payload := dailyRoverSnapshot(ses)
-				if len(payload) == 0 {
-					return
-				}
-				msg, _ := json.Marshal(map[string]string{"filename": "martians-rover-" + ses.DailyDate + ".json", "body": string(payload)})
-				g.Host.Emit("export_rover", msg)
+				shareRoverCard(g.Host, ra.card())
 			})
 		}
 		if ra.Outcome != Won {

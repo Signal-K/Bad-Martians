@@ -516,12 +516,12 @@ func TestDailyRoverSavedFromRunAndRestored(t *testing.T) {
 	h.clickButton("Share rover")
 	seen := false
 	for _, ev := range h.h.Events {
-		if ev.Name == "export_rover" && strings.Contains(string(ev.Payload), "Sleepy Crab") {
+		if ev.Name == "rover_postcard" && strings.Contains(string(ev.Payload), "Sleepy Crab") {
 			seen = true
 		}
 	}
 	if !seen {
-		t.Fatal("expected a file-ready exact rover snapshot")
+		t.Fatal("expected an exact rover postcard payload")
 	}
 }
 
