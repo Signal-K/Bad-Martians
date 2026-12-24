@@ -343,19 +343,28 @@ func mapScene(g *engine.Game, _ any) *engine.Scene {
 		if savedExpedition != nil {
 			expeditionLabel = "Resume expedition"
 		}
-		ex := AddButton(s, 24, 466, 284, 60, expeditionLabel, func() {
+		ex := AddButton(s, 24, 466, 210, 60, expeditionLabel, func() {
 			if savedExpedition != nil {
 				g.Load(SceneBriefing, savedExpedition)
 			} else {
 				g.Load(SceneBriefing, NewExpedition())
 			}
 		}).Pin(0, 1)
-		ex.Icon = IconRover
+		ex.Custom = func(b *Button, r engine.Renderer) {
+			fill, ink := colTile, colInk
+			if b.Held {
+				fill, ink = colInk, colTile
+			}
+			r.Rect(b.X, b.Y, b.W, b.H, fill, true)
+			outline(r, b.X, b.Y, b.W, b.H, colInk)
+			r.Text(expeditionLabel, b.X+b.W/2, b.Y+22, sizeSmall, ink, engine.AlignCenter)
+		}
 	}
 	// Keep the calendar reachable on a fresh or private device. A returning
 	// player may need it before the delayed account restore has arrived.
-	dm := AddButton(s, 320, 466, 280, 60, "Daily Missions", func() { g.Load(SceneDaily, nil) }).Pin(0, 1)
+	dm := AddButton(s, 246, 466, 208, 60, "Daily Missions", func() { g.Load(SceneDaily, nil) }).Pin(0, 1)
 	dm.Icon = IconRight
+	AddButton(s, 466, 466, 218, 60, "Driving school", func() { g.Load(SceneTraining, nil) }).Pin(0, 1)
 	// Shape school and the style sheet are archived for the first release (MAR):
 	// their scenes and tests stay, but nothing on the map opens them.
 	acct := LoadAccount(g.Host)
@@ -368,7 +377,7 @@ func mapScene(g *engine.Game, _ any) *engine.Scene {
 	case acct.Sync != SyncDemo:
 		label = "Sign in"
 	}
-	ac := AddButton(s, 620, 466, 316, 60, clip(label, 18), func() { g.Load(SceneAccount, nil) }).Pin(0, 1)
+	ac := AddButton(s, 696, 466, 240, 60, clip(label, 18), func() { g.Load(SceneAccount, nil) }).Pin(0, 1)
 	ac.Icon = IconGear
 	ac.Custom = func(b *Button, r engine.Renderer) {
 		fill, ink, line := colTile, colInk, colInk
@@ -378,7 +387,7 @@ func mapScene(g *engine.Game, _ any) *engine.Scene {
 		r.Rect(b.X, b.Y, b.W, b.H, fill, true)
 		outline(r, b.X, b.Y, b.W, b.H, line)
 		r.Text("Account", b.X+14, b.Y+8, sizeSmall, colNeon, engine.AlignLeft)
-		r.Text(clip(label, 18), b.X+14, b.Y+28, 18, ink, engine.AlignLeft)
+		r.Text(clip(label, 13), b.X+14, b.Y+28, 18, ink, engine.AlignLeft)
 		_, good := acct.SyncLine(time.Now())
 		dot := colWarn
 		if good {

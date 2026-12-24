@@ -78,7 +78,7 @@ func TestEverySceneHonoursTheContract(t *testing.T) {
 func TestSceneTypesAndLayoutsAreDistinctAndUsed(t *testing.T) {
 	g, _ := newGame()
 	want := map[string]engine.SceneType{
-		SceneMap: engine.TypeMenu, SceneMenu: engine.TypeMenu, SceneBuild: engine.TypeBuild, SceneLaunch: engine.TypeBuild, SceneRun: engine.TypePlay,
+		SceneTraining: engine.TypeMenu, SceneMap: engine.TypeMenu, SceneMenu: engine.TypeMenu, SceneBuild: engine.TypeBuild, SceneLaunch: engine.TypeBuild, SceneRun: engine.TypePlay,
 		SceneResult: engine.TypeResults, SceneStyle: engine.TypeDebug,
 		SceneBriefing: engine.TypeMenu, SceneDailyBriefing: engine.TypeMenu, SceneAccount: engine.TypeMenu, SceneScrapbook: engine.TypeMenu, SceneDaily: engine.TypeMenu, SceneTravel: engine.TypeTravel,
 		SceneLevelEditor: engine.TypeSandbox,

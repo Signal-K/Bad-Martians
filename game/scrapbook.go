@@ -68,6 +68,10 @@ func (p *Progress) AddRoverCard(c RoverCard) {
 
 func scrapbookCards(p *Progress) []RoverCard {
 	cards := map[string]RoverCard{}
+	if p.TrainingCount(true) == TrainingFlatCount {
+		c := RoverCard{Version: 1, Name: "Certified grip rover", Mission: "Rover driving school", Body: "Mars", Design: gripTrainingDesign()}
+		cards[cardKey(c)] = c
+	}
 	for _, c := range p.Scrapbook {
 		if c.Version == 1 && validDailyDesign(c.Design) {
 			cards[cardKey(c)] = c

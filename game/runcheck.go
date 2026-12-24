@@ -37,6 +37,9 @@ const FrozenRunVersion = 3
 
 // RunVersionFor is the version a new client sends for its authoritative level.
 func RunVersionFor(level int) int {
+	if TrainingTrialFor(level) != nil {
+		return TrainingRunVersion
+	}
 	switch level {
 	case 135, 138, 141:
 		return FrozenRunVersion
@@ -108,6 +111,9 @@ func CheckRun(c RunClaim) string {
 	d := Design{}
 	for _, p := range raw {
 		d.Cells = append(d.Cells, Cell{p.X, p.Y, p.K})
+	}
+	if t := TrainingTrialFor(c.Level); t != nil && designKey(d) != designKey(t.Design) {
+		return "training trial requires its fixed comparison rover"
 	}
 	if errs := d.Validate(math.MaxInt32); len(errs) > 0 {
 		return "illegal design: " + errs[0]

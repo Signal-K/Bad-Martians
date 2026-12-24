@@ -44,6 +44,8 @@
         }
       }
     }
+    progress.training_verified = {};
+    progress.training_trials = progress.training_trials || {};
     let page = 1;
     let totalPages = 1;
     do {
@@ -54,6 +56,16 @@
         const level = Number(run.level);
         if (!Number.isInteger(level) || level < 1 || run.won !== true) continue;
         const key = String(level);
+        if (level >= 821 && level <= 826) {
+          if (Number(run.rules_version) === 4 && (runBits(run) & 1)) {
+            progress.training_verified[key] = true;
+            const previous = progress.training_trials[key] || {};
+            const time = Number(run.time);
+            if (time > 0) progress.training_trials[key] = {...previous,best: previous.best > 0 ? Math.min(previous.best,time) : time};
+          }
+          delete progress.levels[key];
+          continue;
+        }
         const current = progress.levels[key] && typeof progress.levels[key] === 'object'
           ? progress.levels[key] : {};
         const time = Number(run.time) || 0;

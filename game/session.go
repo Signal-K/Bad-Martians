@@ -233,8 +233,10 @@ type DailyClear struct {
 }
 
 type Progress struct {
-	Levels map[int]LevelProgress `json:"levels"`
-	Labels map[int]map[int]int   `json:"labels"` // level -> segment -> class
+	TrainingTrials   map[int]TrainingStats `json:"training_trials,omitempty"`
+	TrainingVerified map[int]bool          `json:"training_verified,omitempty"`
+	Levels           map[int]LevelProgress `json:"levels"`
+	Labels           map[int]map[int]int   `json:"labels"` // level -> segment -> class
 
 	BestExpedition    int                        `json:"best_expedition"`
 	Launched          int                        `json:"launched"` // rovers sent out; picks the next suggested name
@@ -266,6 +268,9 @@ func (p *Progress) HasPart(k Kind) bool {
 		}
 	}
 	if p != nil {
+		if k == KGripMotor && p.TrainingCount(true) == TrainingFlatCount {
+			return true
+		}
 		for _, u := range p.UnlockedParts {
 			if u == k {
 				return true

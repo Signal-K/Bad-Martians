@@ -87,6 +87,11 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 		outline(r, 146, 22, 300, 14, colInk)
 		drawIcon(r, IconClock, 474, 29, 22, colInk)
 		r.Text(fmtTime(run.Time), 490, 19, sizeBody, colInk, engine.AlignLeft)
+		if TrainingTrialFor(lvl.ID) != nil {
+			r.Text(fmt.Sprintf("Peak %.1f m/s", run.TopSpeed), 700, 19, sizeSmall, colMuted, engine.AlignLeft)
+			r.Text(runName()+" · Reach the flag", 146, 62, sizeSmall, colInk, engine.AlignLeft)
+			return
+		}
 		for i, got := range run.Got {
 			c := colStarOff
 			if got {
@@ -160,6 +165,10 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 			g.Load(SceneLevelEditor, ses.Editor.returnArg())
 			return
 		}
+		if TrainingTrialFor(lvl.ID) != nil {
+			g.Load(SceneTraining, lvl.ID)
+			return
+		}
 		g.Load(SceneBuild, ses)
 	})
 	ab.Pin(-1, -1).Icon = IconBack
@@ -220,6 +229,9 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 		}
 		p := 0.5 + 0.5*sinf(run.Time*6)
 		msg := "Restart scraps this rover."
+		if TrainingTrialFor(lvl.ID) != nil {
+			msg = "Restart costs nothing in training."
+		}
 		if ses.Exp != nil {
 			msg = fmt.Sprintf("Restart scraps this rover: %d parts lost.", ses.Design.Cost())
 		}

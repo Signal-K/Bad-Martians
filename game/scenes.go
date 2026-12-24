@@ -6,15 +6,16 @@ import (
 
 // Scene names. Every scene below registers a type, a layout and a fixture.
 const (
-	SceneMap    = "map"
-	SceneMenu   = "menu"
-	SceneBuild  = "build"
-	SceneLaunch = "launch"
-	SceneRun    = "run"
-	SceneResult = "result"
-	SceneTravel = "travel"
-	SceneReview = "review"
-	SceneStyle  = "style"
+	SceneTraining = "training"
+	SceneMap      = "map"
+	SceneMenu     = "menu"
+	SceneBuild    = "build"
+	SceneLaunch   = "launch"
+	SceneRun      = "run"
+	SceneResult   = "result"
+	SceneTravel   = "travel"
+	SceneReview   = "review"
+	SceneStyle    = "style"
 	// SceneAccount shows sync state, username, daily history and the leaderboard.
 	SceneAccount = "account"
 	// SceneScrapbook presents saved rover designs and reusable presets.
@@ -38,6 +39,7 @@ func Setup(g *engine.Game) {
 		Name: SceneMap, Title: "Mars map", Type: engine.TypeMenu, Layout: LayoutMap,
 		Fixture: func(*engine.Game) any { return nil },
 	}, mapScene)
+	g.RegisterScene(engine.SceneMeta{Name: SceneTraining, Title: "Rover driving school", Type: engine.TypeMenu, Layout: LayoutCenter, Fixture: func(*engine.Game) any { return nil }}, trainingScene)
 	g.RegisterScene(engine.SceneMeta{
 		Name: SceneMenu, Title: "Mission select", Type: engine.TypeMenu, Layout: LayoutCenter,
 		Fixture: func(*engine.Game) any { return nil },

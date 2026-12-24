@@ -40,18 +40,26 @@
     flushing = true;
     try {
       while (queue.length) {
-        const [col, data] = queue[0];
+        const id = auth.record.id;
+        const index = queue.findIndex(entry => entry[2] == null || entry[2] === id);
+        if (index < 0) break;
+        const entry = queue[index];
+        const [col, data] = entry;
+        // Guest records are claimed by the first signed-in account; records
+        // created while signed in never migrate to a different account.
+        entry[2] = id; saveQueue();
         try {
-          await pb(`/api/collections/${col}/records`, { method: 'POST', body: JSON.stringify({ ...data, user: auth.record.id }) });
+          await pb(`/api/collections/${col}/records`, { method: 'POST', body: JSON.stringify({ ...data, user: id }) });
         } catch (e) {
           if (e.status === 400) { /* invalid or duplicate: drop it */ }
           else throw e; // offline / auth expired: keep for later
         }
-        queue.shift(); saveQueue();
+        queue.splice(index, 1); saveQueue();
+        if (!auth || auth.record.id !== id) break;
       }
     } catch (e) {
       if (e.status === 401 || e.status === 403) signOut();
-    } finally { flushing = false; }
+    } finally { flushing = false; syncProgress(); }
   }
 
   // A private row per browser avoids two devices overwriting each other's
@@ -90,6 +98,14 @@
       out.levels[id] = { ...prev, ...level, objectives: bits, stars: Math.max(prev.stars || 0, level.stars || 0, bitCount(bits)), score: Math.max(prev.score || 0, level.score || 0), best: times.length ? Math.min(...times) : 0 };
     }
     for (const [id, labels] of Object.entries(b.labels || {})) out.labels[id] = { ...(out.labels[id] || {}), ...labels };
+    out.training_trials = {};
+    for (const source of [a.training_trials || {}, b.training_trials || {}]) {
+      for (const [id, trial] of Object.entries(source)) {
+        if (!/^82[1-6]$/.test(id) || !(Number(trial?.best) > 0)) continue;
+        const previous = out.training_trials[id];
+        out.training_trials[id] = {best: previous ? Math.min(previous.best, Number(trial.best)) : Number(trial.best), top_speed: Math.max(previous?.top_speed || 0, Number(trial.top_speed) || 0)};
+      }
+    }
     out.best_expedition = Math.max(a.best_expedition || 0, b.best_expedition || 0);
     out.launched = Math.max(a.launched || 0, b.launched || 0);
     out.claimed_missions = { ...(a.claimed_missions || {}), ...(b.claimed_missions || {}) };
@@ -145,6 +161,11 @@
       const v = LS.get('hm.sync.guest.' + k);
       if (v !== null) { try { guest[k] = JSON.parse(v); } catch {} }
     }
+    if (guest["hm.progress"]) {
+      const p = parseProgress(guest["hm.progress"].value);
+      delete p.training_verified;
+      guest["hm.progress"].value = JSON.stringify(p);
+    }
     state = mergeStates([state, guest]);
     for (const k of saveKeys) {
       let v = LS.get('hm.sync.local.' + id + '.' + k);
@@ -198,6 +219,11 @@
       const current = readState(id);
       const fromRuns = recovered.changed ? { 'hm.progress': {time: 0, value: JSON.stringify(recovered.progress)} } : {};
       const merged = mergeStates([fromRuns, ...records.map(r => r.state), current]);
+      // Only server-replayed run records grant the training award; never
+      // trust an uploaded save claiming verification.
+      const progress = parseProgress(merged["hm.progress"]?.value);
+      progress.training_verified = recovered.progress.training_verified || {};
+      merged["hm.progress"] = {time: merged["hm.progress"]?.time || 0, value: JSON.stringify(progress)};
       let changed = false;
       for (const [key, entry] of Object.entries(merged)) {
         if (LS.get(storageKey(key)) !== entry.value) changed = true;
@@ -818,7 +844,7 @@
       if (ev === 'review') { queueReview(p); return; }
       const rec = toRecord(ev, p);
       if (!rec) return;
-      queue.push(rec); saveQueue(); flush();
+      queue.push([...rec, owner]); saveQueue(); flush();
     },
   };
 })();

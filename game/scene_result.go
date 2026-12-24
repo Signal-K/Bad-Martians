@@ -63,6 +63,9 @@ func sampleResult(g *engine.Game) *ResultArg {
 func resultScene(g *engine.Game, arg any) *engine.Scene {
 	ra := arg.(*ResultArg)
 	ses := ra.Session
+	if TrainingTrialFor(ses.Level.ID) != nil {
+		return trainingResult(g, ra)
+	}
 	if ses.Lesson > 0 {
 		return lessonResult(g, ra)
 	}

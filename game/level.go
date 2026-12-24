@@ -398,6 +398,9 @@ func BuildLevel(def LevelDef) *Level {
 }
 
 func GetLevel(id int) *Level {
+	if t := TrainingTrialFor(id); t != nil {
+		return BuildLevel(t.Level)
+	}
 	for _, d := range LevelDefs {
 		if d.ID == id {
 			return BuildLevel(d)
