@@ -59,5 +59,57 @@ func TestReportedMission8Chassis(t *testing.T) {
 			r.Step(engine.FixedDT, 1)
 		}
 		t.Logf("%s actual drive: time %.2fs speed %.2fm/s progress %.3f scrapes %d outcome %d cause %+v", l.Name, r.Time, r.TopSpeed, r.Progress(), r.Scrapes, r.Outcome, r.Diagnose())
+		if r.Progress() > .10 || r.Scrapes < 1 || !r.hasBentFrame() {
+			t.Fatal("legacy reported collapse fixture changed unexpectedly")
+		}
+
+	}
+}
+
+func TestPrototypeStructuralFrameBend(t *testing.T) {
+	d := reportedChassis()
+	short := design(Cell{0, 0, KWheel}, Cell{1, 0, KFrame}, Cell{2, 0, KFrame}, Cell{3, 0, KFrame}, Cell{4, 0, KMotor}, Cell{2, 1, KMast})
+	long := longFrame(6, false)
+	bad := design(Cell{0, 0, KWheel}, Cell{1, 0, KMotor}, Cell{1, 1, KFrame}, Cell{2, 1, KFrame}, Cell{3, 1, KFrame}, Cell{4, 1, KFrame}, Cell{5, 1, KFrame}, Cell{5, 2, KFrame}, Cell{5, 3, KMast})
+	gap := trainingLevel(821, "wide gap", false)
+	gap.Gaps = []Gap{{At: .55, Width: 8}}
+	for _, x := range []struct {
+		name  string
+		d     Design
+		level LevelDef
+	}{{"reported flat", d, trainingLevel(821, "flat", false)}, {"reported Dune Sea", d, GetLevel(8).LevelDef}, {"short", short, trainingLevel(821, "flat", false)}, {"long", long, trainingLevel(821, "flat", false)}, {"overloaded nose", bad, trainingLevel(821, "flat", false)}, {"unbridgeable gap", short, gap}} {
+		for _, stiff := range []float64{0, .025, .12, .35} {
+			l := x.level
+			l.StructuralStiffness = stiff
+			r := NewRun(BuildLevel(l), x.d)
+			r.Speed = DriveSpeed
+			for i := 0; i < 180 && r.Outcome == Running; i++ {
+				r.Step(engine.FixedDT, 0)
+			}
+			for i := 0; i < 4000 && r.Outcome == Running && !r.IsStuck(); i++ {
+				r.Step(engine.FixedDT, 1)
+			}
+			t.Logf("%s stiffness %.3f: %.1fs, peak %.2f, progress %.2f, scrapes %d, outcome %v", x.name, stiff, r.Time, r.TopSpeed, r.Progress(), r.Scrapes, r.Outcome)
+			if stiff == .12 {
+				switch x.name {
+				case "reported flat", "short":
+					if r.Outcome != Won || r.Scrapes != 0 {
+						t.Errorf("%s still folds", x.name)
+					}
+				case "reported Dune Sea":
+					if r.Progress() < .15 || r.Scrapes != 0 {
+						t.Error("reported rover still folding")
+					}
+				case "overloaded nose":
+					if r.TopSpeed >= 2 || r.Scrapes == 0 {
+						t.Error("heavy overhang became immune to weight")
+					}
+				case "unbridgeable gap":
+					if r.Outcome == Won {
+						t.Error("unbridgeable gap became trivial")
+					}
+				}
+			}
+		}
 	}
 }

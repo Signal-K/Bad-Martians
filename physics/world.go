@@ -111,11 +111,20 @@ const (
 	wheelTraction = 0.5  // share of slip taken by body (rest goes to spin)
 )
 
+// Bend gives a bolted frame a modest rotational stiffness without coupling wheel spin.
+// Its central structural member tends towards the midpoint between two linked cells.
+type Bend struct {
+	A, B, C   *Body
+	Stiffness float64
+}
+
 type World struct {
-	Gravity Vec
-	Terrain *Terrain
-	Bodies  []*Body
-	Cons    []*Constraint
+	Bends               []Bend
+	StructuralStiffness float64 // zero preserves all shipped replay physics
+	Gravity             Vec
+	Terrain             *Terrain
+	Bodies              []*Body
+	Cons                []*Constraint
 	// Grip scales every contact's friction (a loose, dusty world is below 1).
 	// Zero means 1, so a hand-built World keeps its old behaviour.
 	Grip       float64
@@ -154,6 +163,7 @@ func (w *World) Step(dt float64) {
 		w.integrate(h)
 		for it := 0; it < w.Iterations; it++ {
 			w.solveConstraints()
+			w.solveBends()
 		}
 		w.collide(h)
 	}
@@ -199,6 +209,21 @@ func (w *World) solveConstraints() {
 		k := (l - c.Rest) / l / wsum * c.Stiffness
 		c.A.Pos = c.A.Pos.Add(d.Mul(k * c.A.InvMass))
 		c.B.Pos = c.B.Pos.Sub(d.Mul(k * c.B.InvMass))
+	}
+}
+
+// Three collinear links retain modest bending resistance. Corrections
+// preserve the mass-weighted center and do not constrain wheel angular state.
+func (w *World) solveBends() {
+	for _, b := range w.Bends {
+		sum := b.B.InvMass + .25*(b.A.InvMass+b.C.InvMass)
+		if sum == 0 {
+			continue
+		}
+		delta := b.B.Pos.Sub(b.A.Pos.Add(b.C.Pos).Mul(.5)).Mul(b.Stiffness / sum)
+		b.B.Pos = b.B.Pos.Sub(delta.Mul(b.B.InvMass))
+		b.A.Pos = b.A.Pos.Add(delta.Mul(.5 * b.A.InvMass))
+		b.C.Pos = b.C.Pos.Add(delta.Mul(.5 * b.C.InvMass))
 	}
 }
 

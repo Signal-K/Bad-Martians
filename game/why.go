@@ -210,6 +210,24 @@ func (r *Run) withRecentContributors(c Cause) Cause {
 	return c
 }
 
+// hasBentFrame detects an actual fold, rather than mistaking a past
+// scrape or a sand traction problem for structural collapse.
+func (r *Run) hasBentFrame() bool {
+	for i, c := range r.Rover.Cells {
+		if c.K != KFrame {
+			continue
+		}
+		for _, o := range [][2]int{{1, 0}, {0, 1}, {1, 1}, {1, -1}} {
+			a, aok := r.Rover.index[[2]int{c.X - o[0], c.Y - o[1]}]
+			b, bok := r.Rover.index[[2]int{c.X + o[0], c.Y + o[1]}]
+			if aok && bok && r.Rover.Bodies[i].Pos.Sub(r.Rover.Bodies[a].Pos.Add(r.Rover.Bodies[b].Pos).Mul(.5)).Len() > .25 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (r *Run) diagnosePose() Cause {
 	p := r.pose()
 	motorWord := partNoun(KMotor, p.motors)
@@ -226,6 +244,17 @@ func (r *Run) diagnosePose() Cause {
 			Culprits: p.dragging,
 		}
 	case p.motorsDown == 0 && p.lowAir:
+		if p.motors > 1 {
+			fix := "Shift weight onto the powered wheels, or put the motor wheels where the free wheels currently touch."
+			why := "The existing motor wheels are off the ground, so they cannot push."
+			what := "Both drive wheels lost contact."
+			if (len(p.dragging) > 0 || r.Scrapes > 0) && r.hasBentFrame() {
+				what = "The chassis sagged and lifted the drive wheels."
+				why = "Frames joined in a straight row can hinge under load. The free wheels and dragging frame are carrying the weight."
+				fix = "Brace the chassis with a second row of frames. Keep powered wheels under the supported weight."
+			}
+			return Cause{What: what, Why: why, Fix: fix, Culprits: append(append([]int(nil), p.airMotors...), p.dragging...)}
+		}
 		return Cause{
 			What:     "The ground dropped away under the motor wheel.",
 			Why:      fmt.Sprintf("With %d %s, one bump lifts it off and nothing pushes. Free wheels and frames cannot drive.", p.motors, partNoun(KMotor, p.motors)),

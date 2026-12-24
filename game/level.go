@@ -18,19 +18,20 @@ type Segment struct {
 }
 
 type LevelDef struct {
-	ID       int
-	Name     string
-	Blurb    string
-	Biome    string
-	Body     string  // "mars" (or empty), "phobos", "deimos" or "moon" (KES-490)
-	Gravity  float64 // optional per-level surface gravity override, m/s²
-	Length   float64
-	Seed     uint64
-	Credits  int     // base parts budget
-	Par      float64 // seconds for the time star
-	Hill     float64 // hill amplitude (m)
-	Traction float64 // multiplies every class's friction; 1 is as labelled
-	Mix      [NumClasses]float64
+	ID                  int
+	Name                string
+	Blurb               string
+	Biome               string
+	Body                string  // "mars" (or empty), "phobos", "deimos" or "moon" (KES-490)
+	Gravity             float64 // optional per-level surface gravity override, m/s²
+	Length              float64
+	Seed                uint64
+	Credits             int     // base parts budget
+	Par                 float64 // seconds for the time star
+	Hill                float64 // hill amplitude (m)
+	Traction            float64 // multiplies every class's friction; 1 is as labelled
+	StructuralStiffness float64 // experimental, zero for historical replay
+	Mix                 [NumClasses]float64
 
 	// Rules that ask for a particular kind of rover. Zero means no rule.
 	Gaps           []Gap // crevasses across the course: a short rover drops in

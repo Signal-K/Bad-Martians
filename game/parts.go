@@ -235,6 +235,20 @@ func SpawnRover(w *physics.World, d Design, originX, groundY float64) *Rover {
 			}
 		}
 	}
+	if w.StructuralStiffness > 0 {
+		for i, c := range cells {
+			if c.K != KFrame {
+				continue
+			} // not a motor axle or a mast
+			for _, o := range [][2]int{{1, 0}, {0, 1}, {1, 1}, {1, -1}} {
+				a, aok := r.index[[2]int{c.X - o[0], c.Y - o[1]}]
+				b, bok := r.index[[2]int{c.X + o[0], c.Y + o[1]}]
+				if aok && bok {
+					w.Bends = append(w.Bends, physics.Bend{A: r.Bodies[a], B: r.Bodies[i], C: r.Bodies[b], Stiffness: w.StructuralStiffness})
+				}
+			}
+		}
+	}
 	return r
 }
 

@@ -136,6 +136,7 @@ func (r *Run) Scrap() {
 	c := r.Rover.Center()
 	r.World.Cons = r.World.Cons[:0]
 	r.Rover.Links = nil
+	r.World.Bends = nil
 	rg := newRng(uint64(len(r.Rover.Bodies))*977 + uint64(r.Time*60))
 	h := physH
 	for _, b := range r.Rover.Bodies {

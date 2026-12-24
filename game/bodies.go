@@ -66,6 +66,7 @@ func NewWorldFor(d LevelDef) *physics.World {
 	}
 	w.Gravity = physics.V(0, -gravity)
 	w.Grip = b.Grip
+	w.StructuralStiffness = d.StructuralStiffness
 	return w
 }
 
