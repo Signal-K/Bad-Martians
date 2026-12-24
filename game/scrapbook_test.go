@@ -22,7 +22,8 @@ func TestScrapbookPersistsDistinctDesignsAndPresets(t *testing.T) {
 	if len(cards) != 2 {
 		t.Fatalf("saved cards = %d", len(cards))
 	}
-	next := newDailySession(h, m)
+	nextMission, _ := DailyMissionFor("2026-12-23")
+	next := newDailySession(h, nextMission)
 	if !applyRoverPreset(next, cards[0]) {
 		t.Fatalf("preset does not fit: %v", presetProblems(next, cards[0]))
 	}
@@ -57,6 +58,7 @@ func TestScrapbookUIFromDailyResult(t *testing.T) {
 	h.frames(2, engine.Input{})
 	h.clickButton("Save rover")
 	h.clickButton("Back to Daily Missions")
+	h.clickButton("23") // a different daily mission, not replaying the source date
 	h.clickButton("Rover scrapbook")
 	if h.g.Scene().Name != SceneScrapbook {
 		t.Fatalf("scrapbook inaccessible: %s", h.g.Scene().Name)

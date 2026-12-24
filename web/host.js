@@ -627,7 +627,7 @@
     label([p.body,p.date].filter(Boolean).join('  •  '),52,770,24,'#f6f1e8');
     label(cells.length+' PARTS'+(p.stars?'   •   '+p.stars+' STARS':''),52,822,25,'#8ed9e6',true);
     if(p.stars) label('SCORE '+p.score+(p.time>0?'   •   '+p.time.toFixed(1)+' SEC':''),52,856,23,'#f6f1e8');
-    label('FIELD NOTES  /  BUILT TO EXPLORE',52,904,19,'#d4ba9b',true);
+    label(p.saved_on&&p.saved_on!==p.date?'SAVED '+p.saved_on+'  /  FIELD NOTES':'FIELD NOTES  /  BUILT TO EXPLORE',52,904,19,'#d4ba9b',true);
     const old=document.getElementById('rover-postcard-dialog'); if(old) old.remove();
     const d=document.createElement('dialog');d.id='rover-postcard-dialog';d.className='editor-dialog';
     d.setAttribute('aria-label','Rover postcard');d.style.cssText='width:fit-content;max-width:90vw;max-height:92dvh;padding:12px;background:#182535;color:#f5f2eb;border:1px solid #d4ba9b;border-radius:12px';
