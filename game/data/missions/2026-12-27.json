@@ -32,7 +32,7 @@
       "generator": {
         "seed": 906,
         "hill": 1.4,
-        "traction": 0.55,
+        "traction": 0.44000000000000006,
         "mix": {
           "soil": 2,
           "bedrock": 3

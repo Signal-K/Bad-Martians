@@ -93,6 +93,14 @@
     out.best_expedition = Math.max(a.best_expedition || 0, b.best_expedition || 0);
     out.launched = Math.max(a.launched || 0, b.launched || 0);
     out.claimed_missions = { ...(a.claimed_missions || {}), ...(b.claimed_missions || {}) };
+    out.daily_completions = {};
+    for (const source of [a.daily_completions || {}, b.daily_completions || {}]) {
+      for (const [date, clear] of Object.entries(source)) {
+        if (!clear || !/^\d{4}-\d{2}-\d{2}$/.test(clear.day) || clear.day < date || !Number.isFinite(Date.parse(clear.at))) continue;
+        const current = out.daily_completions[date];
+        if (!current || Date.parse(clear.at) < Date.parse(current.at)) out.daily_completions[date] = clear;
+      }
+    }
     // Entries arrive oldest first. A newer rover replaces the same day's
     // design, but cannot erase another day's save or claim a second part.
     out.daily_rovers = { ...a.daily_rovers, ...b.daily_rovers };

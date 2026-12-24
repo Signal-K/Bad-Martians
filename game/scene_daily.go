@@ -12,14 +12,32 @@ import (
 type dailyCalendarDate string
 
 func dailyCompletion(p *Progress, m Mission) bool {
-	return p.Levels[m.Level.ID].Stars > 0 || p.ClaimedMissions[m.Date] || p.DailyCreditGrants[m.Date] > 0
+	return p.Levels[m.Level.ID].Stars > 0 || p.ClaimedMissions[m.Date] || p.DailyCreditGrants[m.Date] > 0 || p.DailyCompletions[m.Date].Day >= m.Date
 }
 
-func dailyDot(won bool, date, today string) engine.Color {
-	if won {
-		return colGood
+func dailyClearStatus(p *Progress, m Mission) (string, engine.Color) {
+	if c := p.DailyCompletions[m.Date]; c.Day == m.Date {
+		return "Completed on time", colStar
+	} else if c.Day > m.Date {
+		return "Completed late", colGood
 	}
-	if date > today {
+	// Old saves with a distinct authored day bonus have durable timing evidence.
+	if m.Credits > 0 {
+		if n := p.DailyCreditGrants[m.Date]; n == dailyBaseCredits+m.Credits {
+			return "Completed on time", colStar
+		} else if n == dailyBaseCredits {
+			return "Completed late", colGood
+		}
+	}
+	return "Completed (date unknown)", colChipLt
+}
+
+func dailyDot(p *Progress, m Mission, today string) engine.Color {
+	if dailyCompletion(p, m) {
+		_, c := dailyClearStatus(p, m)
+		return c
+	}
+	if m.Date > today {
 		return colMuted
 	}
 	return colWarn
@@ -143,7 +161,8 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 				fill, line = colNeon.Alpha(65), colNeon
 			}
 			if scheduled && won {
-				fill = colGood.Alpha(42)
+				_, c := dailyClearStatus(prog, m)
+				fill = c.Alpha(52)
 			}
 			if scheduled && !won && date > today {
 				fill = colMuted.Alpha(34)
@@ -155,7 +174,7 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 			outline(r, b.X, b.Y, b.W, b.H, line)
 			r.Text(fmt.Sprint(d), b.X+8, b.Y+5, 16, ink, engine.AlignLeft)
 			if scheduled {
-				dot := dailyDot(won, date, today)
+				dot := dailyDot(prog, m, today)
 				r.Circle(engine.V(b.X+b.W-12, b.Y+b.H-12), 4, dot, true)
 			}
 		}
@@ -180,7 +199,8 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 			r.Text("No daily mission is scheduled", 640, 188, sizeSmall, colMuted, engine.AlignLeft)
 			r.Text("for this date.", 640, 208, sizeSmall, colMuted, engine.AlignLeft)
 		case dailyCompletion(prog, m):
-			r.Text("Completed", 640, 154, 20, colGood, engine.AlignLeft)
+			status, color := dailyClearStatus(prog, m)
+			r.Text(status, 640, 154, 19, color, engine.AlignLeft)
 			r.Text(clip(m.Title, 28), 640, 190, sizeBody, colInk, engine.AlignLeft)
 			r.Text(fmt.Sprintf("%d stars · best score %d", prog.Levels[m.Level.ID].Stars, prog.Levels[m.Level.ID].Score), 640, 220, sizeSmall, colMuted, engine.AlignLeft)
 			grant := prog.DailyCreditGrants[m.Date]
@@ -233,13 +253,17 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 	})
 	addBack(s, func() { g.Load(SceneMap, nil) })
 	AddDraw(s, 2, func(_ engine.Camera, r engine.Renderer) {
-		r.Circle(engine.V(646, 475), 5, colGood, true)
-		r.Text("Completed", 657, 468, 11, colMuted, engine.AlignLeft)
-		r.Circle(engine.V(749, 475), 5, colWarn, true)
-		r.Text("Open", 760, 468, 11, colMuted, engine.AlignLeft)
-		r.Circle(engine.V(827, 475), 5, colMuted, true)
-		r.Text("Upcoming", 838, 468, 11, colMuted, engine.AlignLeft)
-		r.Text("No dot = no mission", 640, 500, 11, colMuted, engine.AlignLeft)
+		r.Circle(engine.V(646, 475), 5, colStar, true)
+		r.Text("On time", 657, 468, 11, colMuted, engine.AlignLeft)
+		r.Circle(engine.V(725, 475), 5, colGood, true)
+		r.Text("Late", 736, 468, 11, colMuted, engine.AlignLeft)
+		r.Circle(engine.V(789, 475), 5, colWarn, true)
+		r.Text("Open", 800, 468, 11, colMuted, engine.AlignLeft)
+		r.Circle(engine.V(854, 475), 5, colMuted, true)
+		r.Text("Upcoming", 865, 468, 11, colMuted, engine.AlignLeft)
+		r.Circle(engine.V(646, 500), 5, colChipLt, true)
+		r.Text("Date unknown", 657, 493, 11, colMuted, engine.AlignLeft)
+		r.Text("No dot = no mission", 770, 493, 11, colMuted, engine.AlignLeft)
 	})
 	s.OnUpdate = func(float64) {
 		m, ok := missionAt(selected)

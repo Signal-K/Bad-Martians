@@ -393,20 +393,26 @@ func drawTerrain(r engine.Renderer, cam engine.Camera, t *physics.Terrain, body 
 				r.Line(p, p.Add(engine.V(rg.rangef(-0.2, 0.2)*z, rg.rangef(0.3, 0.8)*z)), 1.4, shade(rockCol, -0.3))
 			}
 		}
-		switch cls {
-		case Sand:
+		switch {
+		case t.Frozen:
+			// Bright blue-white ice rim plus sharp glassy fissures rather than regolith.
+			if rg.float() < 0.65 {
+				p := at(rg.float(), 0.025)
+				r.Line(p, p.Add(engine.V(rg.rangef(-0.12, 0.12)*z, rg.rangef(0.12, 0.24)*z)), 1.6, engine.RGB(79, 146, 180))
+			}
+		case cls == Sand:
 			// cross-bedding in the sand crust
 			f := rg.float()
 			if d := lerpD(g.CrustD, f); d > 0.4 {
 				p := at(f*0.6, rg.rangef(0.3, d-0.1))
 				r.Line(p, p.Add(engine.V(0.4*z, rg.rangef(-0.05, 0.05)*z)), 1.4, shade(base, 0.22))
 			}
-		case Bedrock:
+		case cls == Bedrock:
 			if rg.float() < 0.5 {
 				p := at(rg.float(), 0.06)
 				r.Line(p, p.Add(engine.V(rg.rangef(-0.1, 0.1)*z, rg.rangef(0.2, 0.6)*z)), 2, shade(rockCol, -0.32))
 			}
-		case BigRock:
+		case cls == BigRock:
 			if rg.float() < 0.55 {
 				drawRock(r, at(rg.float(), 0.1), rg.rangef(0.16, 0.34)*z, base, rg)
 			}
@@ -415,10 +421,14 @@ func drawTerrain(r engine.Renderer, cam engine.Camera, t *physics.Terrain, body 
 				drawRock(r, at(rg.float(), 0.03), rg.rangef(0.05, 0.11)*z, base, rg)
 			}
 		}
-		if cls == Sand && rg.float() < 0.08 || cls == Bedrock && rg.float() < 0.15 {
+		if !t.Frozen && (cls == Sand && rg.float() < 0.08 || cls == Bedrock && rg.float() < 0.15) {
 			drawRock(r, at(rg.float(), 0.02), rg.rangef(0.04, 0.08)*z, shade(body.ground(Classes[BigRock].Color), 0.2), rg)
 		}
-		r.Line(a, b, math.Max(2, 0.07*z), shade(base, 0.32))
+		if t.Frozen {
+			r.Line(a, b, math.Max(2, 0.09*z), engine.RGB(220, 245, 255))
+		} else {
+			r.Line(a, b, math.Max(2, 0.07*z), shade(base, 0.32))
+		}
 	}
 	for _, f := range g.Finds {
 		c := cam.ToScreen(engine.V(f.X, t.HeightAt(f.X)+0))

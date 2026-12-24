@@ -294,15 +294,27 @@ func TestDailyClearRewardsOnlyOnScheduleDay(t *testing.T) {
 			h.g.Load(SceneResult, &ResultArg{Session: ses, Outcome: Won, Stars: 1})
 			h.frames(1, engine.Input{})
 			p := LoadProgress(h.h)
+			want := colGood
+			if tc.color == "gold" {
+				want = colStar
+			}
+			if p.DailyCompletions[m.Date].Day != Today() || dailyDot(p, m, Today()) != want {
+				t.Fatal("first completion date or calendar marker mismatch")
+			}
 			if p.DailyCredits != tc.credits || p.FreeRetries != tc.retries {
 				t.Fatalf("credits/retries %d/%d", p.DailyCredits, p.FreeRetries)
 			}
+			first := p.DailyCompletions[m.Date]
+			Today = func() string { return "2026-12-12" }
 			// A reload/replay cannot issue a second grant.
 			h.g.Load(SceneResult, &ResultArg{Session: ses, Outcome: Won, Stars: 1})
 			h.frames(1, engine.Input{})
 			p = LoadProgress(h.h)
 			if p.DailyCredits != tc.credits || p.FreeRetries != tc.retries {
 				t.Fatal("replay duplicated award")
+			}
+			if p.DailyCompletions[m.Date] != first || dailyDot(p, m, Today()) != want {
+				t.Fatal("replay changed first clear date or calendar marker")
 			}
 			if tc.color != "gold" && (p.FreeRetries != 0 || p.DailyCredits != dailyBaseCredits) {
 				t.Fatal("past clear base currency/extras mismatch")
@@ -481,8 +493,8 @@ func TestDailyCompletedDotAndReplayAgreeAfterDateRollover(t *testing.T) {
 	for _, today := range []string{"2026-12-22", "2026-12-23"} {
 		Today = func() string { return today }
 		q := LoadProgress(h.h)
-		if dailyDot(dailyCompletion(q, m), m.Date, today) != colGood {
-			t.Fatal("completed dot is not green")
+		if dailyDot(q, m, today) != colStar {
+			t.Fatal("verified day bonus should remain gold")
 		}
 		h.g.Load(SceneDaily, dailyCalendarDate(m.Date))
 		h.frames(2, engine.Input{})

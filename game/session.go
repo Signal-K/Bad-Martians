@@ -227,6 +227,11 @@ type LevelProgress struct {
 }
 
 // Progress is the player's saved campaign state.
+type DailyClear struct {
+	Day string `json:"day"`
+	At  string `json:"at"`
+}
+
 type Progress struct {
 	Levels map[int]LevelProgress `json:"levels"`
 	Labels map[int]map[int]int   `json:"labels"` // level -> segment -> class
@@ -234,6 +239,7 @@ type Progress struct {
 	BestExpedition    int                        `json:"best_expedition"`
 	Launched          int                        `json:"launched"` // rovers sent out; picks the next suggested name
 	FreeRetries       int                        `json:"free_retries,omitempty"`
+	DailyCompletions  map[string]DailyClear      `json:"daily_completions,omitempty"`
 	ClaimedMissions   map[string]bool            `json:"claimed_missions,omitempty"`
 	DailyCredits      int                        `json:"daily_credits,omitempty"`
 	Scrapbook         map[string]RoverCard       `json:"scrapbook,omitempty"`

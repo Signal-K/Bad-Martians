@@ -381,7 +381,7 @@ func BuildLevel(def LevelDef) *Level {
 			Material: physics.Material{Friction: feature.Friction * def.Traction, Drag: feature.Drag},
 		})
 	}
-	L.Terrain = &physics.Terrain{X0: -terrainPad, DX: terrainDX, H: h, Seg: seg, Materials: mats, Zones: zones}
+	L.Terrain = &physics.Terrain{X0: -terrainPad, DX: terrainDX, H: h, Seg: seg, Materials: mats, Zones: zones, Frozen: def.Biome == "ice"}
 
 	// Default samples sit low along the driving line, where any rover body
 	// can collect them. A level can author different points when height or

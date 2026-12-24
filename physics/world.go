@@ -36,6 +36,7 @@ type Terrain struct {
 	Seg       []uint8 // material index per segment (len(H)-1)
 	Materials []Material
 	Zones     []MaterialZone // localized surfaces, such as quicksand
+	Frozen    bool           // ice-coated terrain; geological labels remain unchanged
 }
 
 func (t *Terrain) Len() int     { return len(t.H) }

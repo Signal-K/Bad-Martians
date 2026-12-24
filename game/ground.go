@@ -102,6 +102,9 @@ func BuildGround(t *physics.Terrain) *Ground {
 			w := (1 - f*f) * (1 - f*f)
 			c := cls(i + k)
 			col := Classes[c].Color
+			if t.Frozen {
+				col = lerpColor(col, engine.RGB(174, 222, 238), 0.87)
+			}
 			r += float64(col.R) * w
 			gg += float64(col.G) * w
 			b += float64(col.B) * w

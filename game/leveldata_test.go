@@ -305,3 +305,27 @@ func TestTodayIsLocal(t *testing.T) {
 		}
 	}
 }
+
+func TestFrozenDailyUsesDistinctGroundAndGrip(t *testing.T) {
+	m, ok := DailyMissionFor("2026-12-24")
+	if !ok {
+		t.Fatal("missing Frozen Track")
+	}
+	ice := BuildLevel(m.Level)
+	d := m.Level
+	d.Biome = "plains"
+	d.Traction = 1
+	ground := BuildLevel(d)
+	if !ice.Terrain.Frozen || ground.Terrain.Frozen {
+		t.Fatal("wrong ice coating flag")
+	}
+	for _, x := range []float64{0, 30, 55, 100, m.Level.Length} {
+		if ice.Terrain.MaterialAt(x).Friction >= ground.Terrain.MaterialAt(x).Friction*0.5 {
+			t.Fatalf("ice not slippery at %v", x)
+		}
+	}
+	a, b := GroundOf(ice.Terrain).Crust[50], GroundOf(ground.Terrain).Crust[50]
+	if a == b || a.B <= a.R {
+		t.Fatalf("ice crust not visibly distinct: %v vs %v", a, b)
+	}
+}

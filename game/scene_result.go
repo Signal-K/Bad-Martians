@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"time"
 
 	"github.com/signal-k/haphazard-martians/engine"
 )
@@ -96,12 +97,20 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 							}
 						}
 					}
-					if ok && m.Level.ID == lvl.ID && !cleared && !prog.ClaimedMissions[m.Date] && prog.DailyCreditGrants[m.Date] == 0 {
+					if ok && m.Level.ID == lvl.ID && !cleared && !prog.ClaimedMissions[m.Date] && prog.DailyCreditGrants[m.Date] == 0 && prog.DailyCompletions[m.Date].Day == "" {
 						if prog.ClaimedMissions == nil {
 							prog.ClaimedMissions = map[string]bool{}
 						}
 						prog.ClaimedMissions[m.Date] = true
 						today := Today()
+						if today >= m.Date {
+							if prog.DailyCompletions == nil {
+								prog.DailyCompletions = map[string]DailyClear{}
+							}
+							if _, exists := prog.DailyCompletions[m.Date]; !exists {
+								prog.DailyCompletions[m.Date] = DailyClear{Day: today, At: time.Now().UTC().Format(time.RFC3339Nano)}
+							}
+						}
 						credits := dailyPayout(m, today)
 						if today == m.Date {
 							prog.FreeRetries += m.FreeRetry

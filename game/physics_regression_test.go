@@ -129,3 +129,34 @@ func TestReferenceRoverClimbs(t *testing.T) {
 		}
 	}
 }
+
+func TestFrozenTrackRoverAccelerationDiffers(t *testing.T) {
+	m, ok := DailyMissionFor("2026-12-24")
+	if !ok {
+		t.Fatal("Frozen track missing")
+	}
+	drive := func(biome string, traction float64) float64 {
+		def := m.Level
+		def.Biome = biome
+		def.Traction = traction
+		level := BuildLevel(def)
+		w, r := rover(level.Terrain, referenceDesign(), 1)
+		for i := 0; i < 120; i++ {
+			w.Step(engine.FixedDT)
+		}
+		start := r.Center().X
+		r.SetThrottle(1)
+		for i := 0; i < 180; i++ {
+			w.Step(engine.FixedDT)
+		}
+		return r.Center().X - start
+	}
+	easy, oldIce, icy := drive("plains", 1), drive("ice", 0.6), drive("ice", m.Level.Traction)
+	t.Logf("same rover, same geometry, 3 s throttle: normal %.3f m, previous ice %.3f m, new ice %.3f m", easy, oldIce, icy)
+	if icy >= oldIce*0.95 {
+		t.Fatalf("new frozen track handling indistinguishable from old: %.3f vs %.3f", icy, oldIce)
+	}
+	if icy >= easy*0.90 {
+		t.Fatalf("ice handling not distinctly slower: %.3f vs %.3f", icy, easy)
+	}
+}
