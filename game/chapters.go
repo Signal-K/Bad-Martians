@@ -29,11 +29,11 @@ var Chapters = []Chapter{
 		Blurb: "Frosted dunes and frozen hills under a low sun. Short, heavy rovers on weak batteries."},
 	{Key: "sharp", Name: "Mount Sharp", First: 16, Last: 20, Pin: engine.V(0.75, 0.42), Climb: true,
 		Blurb: "Knife ridges, thin air and a last crevasse. The climb ends at the summit."},
-	{Key: "phobos", Name: "Phobos", First: 21, Last: 21, Body: "phobos", Pin: engine.V(1.7, -0.4),
+	{Key: "phobos", Name: "Phobos", First: 21, Last: 21, Body: "phobos", Pin: engine.V(1.7, -0.32),
 		Blurb: "The nearer moon: dark, grooved ground at a third of Mars's pull. Every bump is a long hop."},
 	{Key: "deimos", Name: "Deimos", First: 22, Last: 22, Body: "deimos", Pin: engine.V(2.7, 0.1),
 		Blurb: "The far moon: smooth pale dust and almost no grip. Keep the wheels on the ground."},
-	{Key: "moon", Name: "The Moon", First: 23, Last: 23, Body: "moon", Pin: engine.V(3.55, -0.3),
+	{Key: "moon", Name: "The Moon", First: 23, Last: 23, Body: "moon", Pin: engine.V(3.55, -0.22),
 		Blurb: "Earth's Moon: grey regolith and rilles under a blue Earth. The last stop of the expedition."},
 }
 

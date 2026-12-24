@@ -33,11 +33,11 @@ func placePos(c *Chapter) engine.Vec2 {
 func moonRad(c *Chapter) float64 {
 	switch c.Key {
 	case "phobos":
-		return 20
+		return 32
 	case "deimos":
-		return 15
+		return 26
 	case "moon":
-		return 18
+		return 46
 	}
 	return 0
 }
@@ -95,17 +95,45 @@ func drawMars(r engine.Renderer, c engine.Vec2, R float64) {
 	r.Circle(c, R, engine.RGB(60, 24, 20).Alpha(40), false)
 }
 
-// drawMoon paints a small lumpy moon at c.
+// drawMoon paints a schematic chapter body at readable map scale.
+// Earth’s Moon is spherical; only the two Martian moons are irregular.
 func drawMoon(r engine.Renderer, c engine.Vec2, rad float64, body *Body, seed uint64) {
+	if body.Earth {
+		// A sphere's limb is circular. All mare and crater marks stay inside it.
+		base := engine.RGB(170, 175, 183)
+		r.Circle(c, rad, engine.RGB(94, 101, 113), true)
+		r.Circle(c.Add(engine.V(-rad*.06, -rad*.065)), rad*.90, base, true)
+		r.Circle(c.Add(engine.V(-rad*.27, -rad*.21)), rad*.31, engine.RGB(132, 139, 151), true)
+		r.Circle(c.Add(engine.V(rad*.20, rad*.21)), rad*.23, engine.RGB(142, 149, 159), true)
+		for _, cr := range [][3]float64{{-.42, .22, .12}, {.24, -.38, .15}, {.43, .10, .09}, {-.10, .42, .10}, {-.10, -.49, .065}} {
+			at := c.Add(engine.V(cr[0]*rad, cr[1]*rad))
+			r.Circle(at, rad*cr[2], engine.RGB(115, 122, 135), true)
+			r.Circle(at.Add(engine.V(rad*cr[2]*.10, rad*cr[2]*.13)), rad*cr[2]*.72, engine.RGB(158, 164, 176), true)
+		}
+		r.Circle(c, rad, engine.RGB(211, 216, 221).Alpha(90), false)
+		return
+	}
 	rg := newRng(seed)
 	var pts []engine.Vec2
+	stretch := 1.08
+	if body.Key == "phobos" {
+		stretch = 1.18
+	}
 	for k := 0; k < 18; k++ {
 		a := float64(k) / 18 * 2 * math.Pi
-		pts = append(pts, c.Add(engine.V(math.Cos(a)*rad*(1.18-0.3*rg.float()), math.Sin(a)*rad*(0.95-0.2*rg.float()))))
+		pts = append(pts, c.Add(engine.V(math.Cos(a)*rad*stretch*(.85+.15*rg.float()), math.Sin(a)*rad*(.79+.18*rg.float()))))
 	}
 	r.Poly(pts, body.Tint)
 	r.Circle(c.Add(engine.V(-rad*0.25, -rad*0.1)), rad*0.3, shade(body.Tint, 0.18), true)
 	r.Circle(c.Add(engine.V(rad*0.3, rad*0.2)), rad*0.2, shade(body.Tint, 0.18), true)
+	if body.Key == "phobos" {
+		for i := 0; i < 4; i++ {
+			y := float64(i)*.13 - .28
+			r.Line(c.Add(engine.V(-.55*rad, y*rad)), c.Add(engine.V(.45*rad, (y+.18)*rad)), max(1, rad*.045), shade(body.Tint, -.23))
+		}
+	} else {
+		r.Circle(c.Add(engine.V(-rad*.10, rad*.38)), rad*.09, shade(body.Tint, -.12), true)
+	}
 }
 
 // arcLine draws a circle's arc from angle a0 to a1.
@@ -133,6 +161,19 @@ func legPoints(a, b engine.Vec2) []engine.Vec2 {
 		pts[k] = a.Mul(u * u).Add(ctrl.Mul(2 * u * t)).Add(b.Mul(t * t))
 	}
 	return pts
+}
+
+// Both numerator and denominator describe the same authored campaign set.
+// Daily/unknown historic records remain fully intact in Progress and sync.
+func campaignMapProgress(p *Progress) (stars, won int) {
+	for _, d := range LevelDefs {
+		lp := p.Levels[d.ID]
+		stars += lp.Stars
+		if lp.Stars > 0 {
+			won++
+		}
+	}
+	return
 }
 
 func mapScene(g *engine.Game, _ any) *engine.Scene {
@@ -261,19 +302,12 @@ func mapScene(g *engine.Game, _ any) *engine.Scene {
 		if tier < TierLearning { // nothing to count yet
 			return
 		}
-		stars, total, won := 0, 0, 0
-		for _, lp := range prog.Levels {
-			stars += lp.Stars
-			total += lp.Score
-			if lp.Stars > 0 {
-				won++
-			}
-		}
-		r.Text(fmt.Sprintf("%d of %d stars · %d points", stars, 3*len(LevelDefs), total), 25, 40, sizeSmall, colMuted, engine.AlignLeft)
+		stars, won := campaignMapProgress(prog)
+		r.Text(fmt.Sprintf("Campaign · %d of %d stars", stars, 3*len(LevelDefs)), 25, 40, sizeSmall, colMuted, engine.AlignLeft)
 		if prog.FreeRetries > 0 {
 			r.Text(fmt.Sprintf("Free retries: %d", prog.FreeRetries), ScreenW-24, 10, sizeSmall, colGood, engine.AlignRight)
 		}
-		r.Text(fmt.Sprintf("Travelled %.1f km · %d of %d missions", DistanceDriven(prog)/1000, won, len(LevelDefs)), ScreenW-24, 40, sizeSmall, colMuted, engine.AlignRight)
+		r.Text(fmt.Sprintf("Campaign %.1f km · %d of %d missions", DistanceDriven(prog)/1000, won, len(LevelDefs)), ScreenW-24, 40, sizeSmall, colMuted, engine.AlignRight)
 	})
 
 	// the chapter panel, on the bottom edge
