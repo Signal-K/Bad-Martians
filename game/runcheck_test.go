@@ -137,3 +137,69 @@ func TestInputRecorderQuantisesAndCodes(t *testing.T) {
 		t.Fatalf("log is %d bytes", len(raw))
 	}
 }
+
+// Record actual quantised driving inputs for the old and current frozen track.
+// The verifier must select exactly the authored version, rather than permit
+// one of several physics variants until an inflated claim happens to match.
+func frozenVersionClaim(t *testing.T, l *Level, version int) RunClaim {
+	t.Helper()
+	for _, d := range referenceDesigns() {
+		if d.Cost() > l.Credits || len(RuleProblems(l.LevelDef, d)) > 0 {
+			continue
+		}
+		r := NewRun(l, d)
+		r.Speed = DriveSpeed
+		rec := &InputRecorder{}
+		for i := 0; i < 60*130 && r.Outcome == Running; i++ {
+			th, lean := rec.Next(1, 0)
+			r.Lean = lean
+			r.Step(engine.FixedDT, th)
+		}
+		if r.Outcome != Won {
+			continue
+		}
+		raw := make([]map[string]any, 0, len(d.Cells))
+		for _, c := range d.Cells {
+			raw = append(raw, map[string]any{"x": c.X, "y": c.Y, "k": c.K})
+		}
+		data, _ := json.Marshal(raw)
+		return RunClaim{Level: l.ID, Won: true, Stars: r.Stars(), Objectives: r.Objectives(), RulesVersion: version, Samples: r.SamplesGot(), Score: r.Score().Total(), Cost: d.Cost(), Time: math.Round(r.Time*10) / 10, Design: data, Inputs: rec.Encode()}
+	}
+	t.Fatal("no actual affordable winning rover for frozen level")
+	return RunClaim{}
+}
+func TestFrozenTrackVersionedReplay(t *testing.T) {
+	l := GetLevel(135)
+	old := l.LevelDef
+	old.Traction = 0.6
+	legacy := frozenVersionClaim(t, BuildLevel(old), RulesVersion)
+	modern := frozenVersionClaim(t, l, FrozenRunVersion)
+	for _, claim := range []RunClaim{legacy, modern} {
+		if why := CheckRun(claim); why != "" {
+			t.Fatalf("recorded version %d run rejected: %s", claim.RulesVersion, why)
+		}
+		wrong := claim
+		wrong.RulesVersion = RulesVersion + FrozenRunVersion - claim.RulesVersion
+		if why := CheckRun(wrong); why == "" {
+			t.Fatalf("wrong version %d accepted drive from %d; replay must match exact physics", wrong.RulesVersion, claim.RulesVersion)
+		}
+		forged := claim
+		forged.Inputs = "PGQA"
+		if why := CheckRun(forged); why == "" {
+			t.Fatalf("forged %d win accepted", claim.RulesVersion)
+		}
+	}
+	if RunVersionFor(135) != FrozenRunVersion || RunVersionFor(138) != FrozenRunVersion || RunVersionFor(141) != FrozenRunVersion || RunVersionFor(1) != RulesVersion {
+		t.Fatal("unexpected client version mapping")
+	}
+	for _, id := range []int{138, 141} {
+		if _, why := runClaimLevel(id, RulesVersion); why == "" {
+			t.Fatalf("pre-release legacy downgrade accepted for %d", id)
+		}
+	}
+	ordinary := drivenClaim(t)
+	ordinary.RulesVersion = FrozenRunVersion
+	if why := CheckRun(ordinary); why == "" {
+		t.Fatal("frozen run version accepted on unrelated course")
+	}
+}

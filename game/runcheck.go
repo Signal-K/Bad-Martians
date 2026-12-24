@@ -30,13 +30,45 @@ type RunClaim struct {
 // have come from the real game: unknown level, a score the scoring rules cannot
 // produce for those samples and that time, more samples than the level holds, or
 // a rover that is illegal or does not cost what it says.
-func CheckRun(c RunClaim) string {
-	l := GetLevel(c.Level)
-	if l == nil {
-		return fmt.Sprintf("unknown level %d", c.Level)
+// FrozenRunVersion differentiates the altered ice-course physics from the
+// already shipped objective rules. Progress.RulesVersion stays at 2 so
+// historical earned objectives and rewards are not migrated again.
+const FrozenRunVersion = 3
+
+// RunVersionFor is the version a new client sends for its authoritative level.
+func RunVersionFor(level int) int {
+	switch level {
+	case 135, 138, 141:
+		return FrozenRunVersion
+	default:
+		return RulesVersion
 	}
-	if c.RulesVersion != RulesVersion {
-		return fmt.Sprintf("rules version %d, this server needs %d", c.RulesVersion, RulesVersion)
+}
+
+func runClaimLevel(level, version int) (*Level, string) {
+	l := GetLevel(level)
+	if l == nil {
+		return nil, fmt.Sprintf("unknown level %d", level)
+	}
+	if version == RunVersionFor(level) {
+		return l, ""
+	}
+	// Frozen Track was already open when the revision shipped. Replay its
+	// exact older, public, authored traction for the version already queued.
+	// Every other aspect of the claim still passes the same strict verifier.
+	// We do not accept arbitrary versions or downgrade future unopened courses.
+	if level == 135 && version == RulesVersion {
+		old := l.LevelDef
+		old.Traction = 0.6
+		return BuildLevel(old), ""
+	}
+	return nil, fmt.Sprintf("rules version %d is not supported for level %d", version, level)
+}
+
+func CheckRun(c RunClaim) string {
+	l, why := runClaimLevel(c.Level, c.RulesVersion)
+	if why != "" {
+		return why
 	}
 	if c.Stars < 0 || c.Stars > 3 {
 		return "stars out of range"

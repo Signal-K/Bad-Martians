@@ -144,7 +144,7 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 			}
 			payload, _ := json.Marshal(map[string]any{
 				"level": lvl.ID, "inputs": inputs, "won": ra.Outcome == Won, "outcome": ra.Outcome.Message(), "stars": stars,
-				"objectives": bits, "rules_version": RulesVersion,
+				"objectives": bits, "rules_version": RunVersionFor(lvl.ID),
 				"time": math.Round(ra.Time*10) / 10, "samples": ra.Samples, "score": ra.Score.Total(),
 				"cost": ses.Design.Cost(), "design": design, "rover": ses.Name, "damaged": ra.Damaged,
 				"distance": math.Round(ra.Distance*10) / 10, "progress": math.Round(ra.Distance/math.Max(1, lvl.GoalX-lvl.StartX)*100) / 100,
