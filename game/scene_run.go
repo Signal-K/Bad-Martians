@@ -166,7 +166,7 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 			return
 		}
 		if TrainingTrialFor(lvl.ID) != nil {
-			g.Load(SceneTraining, lvl.ID)
+			g.Load(SceneTraining, trainingReturnView(ses))
 			return
 		}
 		g.Load(SceneBuild, ses)

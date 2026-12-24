@@ -63,7 +63,7 @@ func TestTrainingPlayerFlowAndNoRepeatReward(t *testing.T) {
 	if h.g.Scene().Name != SceneTraining {
 		t.Fatal("training entry failed")
 	}
-	h.clickButton("Drive this rover")
+	h.clickButton("Drive A")
 	if h.g.Scene().Name != SceneRun {
 		t.Fatal("drive entry failed")
 	}

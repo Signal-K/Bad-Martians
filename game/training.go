@@ -113,7 +113,7 @@ func drawTrainingRover(r engine.Renderer, d Design, cx, base, z float64) {
 		drawPart(r, c.K, at(c.X, c.Y), z, 0)
 	}
 }
-func trainingScene(g *engine.Game, arg any) *engine.Scene {
+func trainingDrillsScene(g *engine.Game, arg any) *engine.Scene {
 	selected := TrainingFirstID
 	if id, ok := arg.(int); ok && TrainingTrialFor(id) != nil {
 		selected = id
@@ -126,7 +126,7 @@ func trainingScene(g *engine.Game, arg any) *engine.Scene {
 	s := newScene()
 	addBackdrop(s)
 	addTitle(s, "Rover driving school", "Five builds · same flat course · hold right, release to brake")
-	addBack(s, func() { g.Load(SceneMap, nil) })
+	addBack(s, func() { g.Load(SceneTraining, nil) })
 	AddDraw(s, 2, func(_ engine.Camera, r engine.Renderer) {
 		p = LoadProgress(g.Host)
 		r.Text(fmt.Sprintf("Flat trials %d/5", p.TrainingCount(false)), 930, 68, sizeSmall, colGood, engine.AlignRight)
@@ -172,7 +172,7 @@ func trainingScene(g *engine.Game, arg any) *engine.Scene {
 		} else if p.TrainingVerified[id] {
 			label += " · complete"
 		}
-		b := AddButton(s, 24, y, 434, 48, label, func() { g.Load(SceneTraining, id) })
+		b := AddButton(s, 24, y, 434, 48, label, func() { g.Load(SceneTraining, trainingView{Drills: true, Trial: id}) })
 		b.Primary = id == selected
 		if i >= TrainingFlatCount && p.TrainingCount(false) < TrainingFlatCount {
 			b.Disabled = true
@@ -211,7 +211,7 @@ func trainingResult(g *engine.Game, ra *ResultArg) *engine.Scene {
 		title = "Trial complete"
 	}
 	addTitle(s, title, t.Title)
-	addBack(s, func() { g.Load(SceneTraining, id) })
+	// Compare builds is the back action; do not overlap it with a back tile.
 	AddDraw(s, 2, func(_ engine.Camera, r engine.Renderer) {
 		drawPanel(r, 28, 110, 904, 324, "")
 		drawTrainingRover(r, ses.Design, 480, 285, 38)
@@ -225,8 +225,12 @@ func trainingResult(g *engine.Game, ra *ResultArg) *engine.Scene {
 		}
 		r.Text(t.Use, 56, 410, sizeSmall, colNeon, engine.AlignLeft)
 	})
-	AddButton(s, 28, 464, 250, 56, "Compare builds", func() { g.Load(SceneTraining, id) })
-	AddButton(s, 355, 464, 250, 56, "Drive again", func() { g.Load(SceneRun, TrainingSession(id)) })
+	AddButton(s, 28, 464, 250, 56, "Compare builds", func() { g.Load(SceneTraining, trainingReturnView(ses)) })
+	AddButton(s, 355, 464, 250, 56, "Drive again", func() {
+		next := TrainingSession(id)
+		next.TrainingComparison = ses.TrainingComparison
+		g.Load(SceneRun, next)
+	})
 	next := id + 1
 	if id == TrainingFirstID+TrainingFlatCount-1 && LoadProgress(g.Host).TrainingCount(false) < TrainingFlatCount {
 		p := LoadProgress(g.Host)
@@ -240,7 +244,7 @@ func trainingResult(g *engine.Game, ra *ResultArg) *engine.Scene {
 	if TrainingTrialFor(next) == nil {
 		next = TrainingFirstID
 	}
-	b := AddButton(s, 682, 464, 250, 56, "Next trial", func() { g.Load(SceneTraining, next) })
+	b := AddButton(s, 682, 464, 250, 56, "Next trial", func() { g.Load(SceneTraining, trainingView{Drills: true, Trial: next}) })
 	b.Primary = won
 	b.Disabled = !won
 	return s
