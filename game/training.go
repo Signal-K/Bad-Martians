@@ -119,6 +119,9 @@ func trainingScene(g *engine.Game, arg any) *engine.Scene {
 		selected = id
 	}
 	p := LoadProgress(g.Host)
+	if selected >= TrainingFirstID+TrainingFlatCount && p.TrainingCount(false) < TrainingFlatCount {
+		selected = TrainingFirstID
+	}
 	t := TrainingTrialFor(selected)
 	s := newScene()
 	addBackdrop(s)
@@ -171,6 +174,10 @@ func trainingScene(g *engine.Game, arg any) *engine.Scene {
 		}
 		b := AddButton(s, 24, y, 434, 48, label, func() { g.Load(SceneTraining, id) })
 		b.Primary = id == selected
+		if i >= TrainingFlatCount && p.TrainingCount(false) < TrainingFlatCount {
+			b.Disabled = true
+			b.Label = "Low-grip slope · finish five first"
+		}
 	}
 	b := AddButton(s, 688, 451, 244, 56, "Drive this rover", func() { g.Load(SceneRun, TrainingSession(selected)) })
 	b.Primary = true
@@ -221,6 +228,15 @@ func trainingResult(g *engine.Game, ra *ResultArg) *engine.Scene {
 	AddButton(s, 28, 464, 250, 56, "Compare builds", func() { g.Load(SceneTraining, id) })
 	AddButton(s, 355, 464, 250, 56, "Drive again", func() { g.Load(SceneRun, TrainingSession(id)) })
 	next := id + 1
+	if id == TrainingFirstID+TrainingFlatCount-1 && LoadProgress(g.Host).TrainingCount(false) < TrainingFlatCount {
+		p := LoadProgress(g.Host)
+		for j := TrainingFirstID; j < TrainingFirstID+TrainingFlatCount; j++ {
+			if p.TrainingTrials[j].Best == 0 && !p.TrainingVerified[j] {
+				next = j
+				break
+			}
+		}
+	}
 	if TrainingTrialFor(next) == nil {
 		next = TrainingFirstID
 	}
