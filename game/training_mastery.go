@@ -142,7 +142,7 @@ func trainingLessonGeometry(overscan engine.Vec2) lessonGeometry {
 	}
 	l := lessonGeometry{top: 8, font: 17, cardTitle: 23, cardMetric: 17, quiz: 341, feedback: 417, progress: 457}
 	for i := range l.topics {
-		l.topics[i] = lessonRect{24 + float64(i)*306, 61, 300, 37}
+		l.topics[i] = lessonRect{24 + float64(i)*306, 61, 300, 42}
 	}
 	l.cards = [2]lessonRect{{24, 106, 450, 207}, {486, 106, 450, 207}}
 	l.answers = [2]lessonRect{{24, 371, 450, 42}, {486, 371, 450, 42}}
