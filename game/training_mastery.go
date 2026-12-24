@@ -19,9 +19,9 @@ type trainingLesson struct {
 }
 
 var trainingLessons = []trainingLesson{
-	{"motor-count", "Motor count", "Only the spare free wheel is replaced by a motor.", "Which build gains more distance in the first 3 seconds?", 821, 822,
+	{"motor-count", "Motor count", "One change: spare free wheel becomes a motor.", "Which build gains more distance in the first 3 seconds?", 821, 822,
 		[2]string{"One motor", "Two motors"}, 1, "Two driven wheels push. In this flat test they cover 6.5 m vs 2.9 m, at a higher part cost."},
-	{"grip-upgrade", "Wheel grip", "Same chassis and motor count; swap only the driven wheel.", "On loose ground, which upgrade trades weight and cost for grip?", 821, 823,
+	{"grip-upgrade", "Wheel grip", "One change: swap the driven wheel only.", "On loose ground, which upgrade trades weight and cost for grip?", 821, 823,
 		[2]string{"Grip motor", "Standard motor"}, 0, "Grip motor has a 1.5 friction factor vs 1.0, but costs more and is heavier. Flat times alone don't prove slope performance."},
 	{"chassis-layout", "Chassis layout", "Two different builds, not a one-part experiment.", "If the route risks tipping, which design keeps the mast closer to the base?", 824, 825,
 		[2]string{"High mast", "Wide chassis"}, 1, "The wider braced design has the camera lower. A tall mast lifts mass up; neither flat time proves stability on a slope."},
@@ -117,7 +117,7 @@ func trainingScene(g *engine.Game, arg any) *engine.Scene {
 
 type lessonRect struct{ x, y, w, h float64 }
 type lessonGeometry struct {
-	portrait                                                   bool
+	portrait, tall                                             bool
 	top, font, cardTitle, cardMetric, quiz, feedback, progress float64
 	topics                                                     [3]lessonRect
 	cards                                                      [2]lessonRect
@@ -128,6 +128,18 @@ type lessonGeometry struct {
 // Phones in portrait receive stacked cards using the engine's real visible
 // overscan. Other displays retain a side-by-side A/B layout. No clipped scroll.
 func trainingLessonGeometry(overscan engine.Vec2) lessonGeometry {
+	if overscan.Y >= 650 {
+		top := -overscan.Y + max(38, (540+2*overscan.Y-1810)/2)
+		l := lessonGeometry{portrait: true, tall: true, top: top, font: 32, cardTitle: 44, cardMetric: 32,
+			quiz: top + 1206, feedback: top + 1423, progress: top + 1589}
+		for i := range l.topics {
+			l.topics[i] = lessonRect{24 + float64(i)*306, top + 135, 300, 108}
+		}
+		l.cards = [2]lessonRect{{24, top + 260, 912, 438}, {24, top + 714, 912, 438}}
+		l.answers = [2]lessonRect{{24, top + 1300, 450, 110}, {486, top + 1300, 450, 110}}
+		l.actions = [4]lessonRect{{24, top + 1685, 104, 125}, {140, top + 1685, 252, 125}, {404, top + 1685, 252, 125}, {668, top + 1685, 268, 125}}
+		return l
+	}
 	if overscan.Y >= 400 {
 		top := -overscan.Y + 38
 		l := lessonGeometry{portrait: true, top: top, font: 27, cardTitle: 39, cardMetric: 26,
@@ -142,7 +154,7 @@ func trainingLessonGeometry(overscan engine.Vec2) lessonGeometry {
 	}
 	l := lessonGeometry{top: 8, font: 17, cardTitle: 23, cardMetric: 17, quiz: 341, feedback: 417, progress: 457}
 	for i := range l.topics {
-		l.topics[i] = lessonRect{24 + float64(i)*306, 61, 300, 42}
+		l.topics[i] = lessonRect{24 + float64(i)*306, 58, 300, 42}
 	}
 	l.cards = [2]lessonRect{{24, 106, 450, 207}, {486, 106, 450, 207}}
 	l.answers = [2]lessonRect{{24, 371, 450, 42}, {486, 371, 450, 42}}
@@ -156,7 +168,14 @@ func drawLessonCard(r engine.Renderer, rect lessonRect, id int, mark string, l l
 	mass, motors, grip := designLessonStats(tr.Design)
 	drawPanel(r, rect.x, rect.y, rect.w, rect.h, "")
 	r.Text(mark+" · "+tr.Title, rect.x+16, rect.y+10, l.cardTitle, colInk, engine.AlignLeft)
-	if l.portrait {
+	if l.tall {
+		drawTrainingRover(r, tr.Design, rect.x+184, rect.y+355, 56)
+		r.Text(fmt.Sprintf("Cost %d · mass %.1f", tr.Design.Cost(), mass), rect.x+365, rect.y+83, l.cardMetric, colInk, engine.AlignLeft)
+		r.Text(fmt.Sprintf("Motors %d · grip %.1f", motors, grip), rect.x+365, rect.y+146, l.cardMetric, colInk, engine.AlignLeft)
+		r.Text(fmt.Sprintf("3s drive  %.1f m", ref.AccelDistance), rect.x+365, rect.y+209, l.cardMetric, colGood, engine.AlignLeft)
+		r.Text(fmt.Sprintf("2s release  %.1f m", ref.ReleaseDistance), rect.x+365, rect.y+272, l.cardMetric, colGood, engine.AlignLeft)
+		r.Text(fmt.Sprintf("Run %.1fs · peak %.1fm/s", ref.Finish, ref.Peak), rect.x+365, rect.y+335, l.cardMetric, colNeon, engine.AlignLeft)
+	} else if l.portrait {
 		drawTrainingRover(r, tr.Design, rect.x+181, rect.y+253, 43)
 		r.Text(fmt.Sprintf("Cost %d · mass %.1f", tr.Design.Cost(), mass), rect.x+370, rect.y+62, l.cardMetric, colInk, engine.AlignLeft)
 		r.Text(fmt.Sprintf("%d motor(s) · driven grip %.1f", motors, grip), rect.x+370, rect.y+108, l.cardMetric, colInk, engine.AlignLeft)
@@ -251,6 +270,9 @@ func trainingComparisonScene(g *engine.Game, index int) *engine.Scene {
 		if geom.portrait {
 			titleSize, subSize = 44, 26
 		}
+		if geom.tall {
+			titleSize, subSize = 48, 30
+		}
 		r.Text("Rover driving school · Compare", 24, geom.top, titleSize, colInk, engine.AlignLeft)
 		for i, line := range wrapText("Simulated flat course · same terrain and controls; not real Mars measurements.", subSize, 910) {
 			r.Text(line, 24, geom.top+titleSize+1+float64(i)*(subSize+2), subSize, colMuted, engine.AlignLeft)
@@ -260,15 +282,24 @@ func trainingComparisonScene(g *engine.Game, index int) *engine.Scene {
 		conditionY := geom.cards[1].y + geom.cards[1].h + 3
 		if geom.portrait {
 			conditionY = geom.quiz - 11
+		}
+		if geom.tall {
+			conditionY = geom.quiz - 39
 		} // compact line above question
 		conditionSize := geom.font
 		if geom.portrait {
 			conditionSize = 22
 		}
+		if geom.tall {
+			conditionSize = 28
+		}
 		r.Text(lesson.Condition, 24, conditionY, conditionSize, colMuted, engine.AlignLeft)
 		qY := geom.quiz
 		if geom.portrait {
 			qY += 22
+		}
+		if geom.tall {
+			qY = geom.quiz
 		}
 		for i, line := range wrapText(lesson.Question, geom.font+1, 910) {
 			r.Text(line, 24, qY+float64(i)*(geom.font+4), geom.font+1, colInk, engine.AlignLeft)
@@ -299,7 +330,7 @@ func trainingComparisonScene(g *engine.Game, index int) *engine.Scene {
 		if correct && n == 2 {
 			practice = "Lesson practised"
 		}
-		status := fmt.Sprintf("%s · A/B drives %d/2 · School trials %d/5", practice, n, p.TrainingCount(false))
+		status := fmt.Sprintf("%s · A/B drives %d/2 · School %d/5", practice, n, p.TrainingCount(false))
 		for i, line := range wrapText(status, geom.font, 910) {
 			r.Text(line, 24, geom.progress+float64(i)*(geom.font+3), geom.font, colGood, engine.AlignLeft)
 		}
