@@ -586,6 +586,8 @@
           !['frame','wheel','motor','grip_motor','mast'].includes(c.K))) return;
     const canvas = document.createElement('canvas');
     canvas.width=720; canvas.height=960;
+    canvas.setAttribute('role','img');
+    canvas.setAttribute('aria-label', 'Rover postcard for '+(p.name||'Rover')+', '+(p.mission||'daily mission'));
     const ctx=canvas.getContext('2d'); if(!ctx) return;
     const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h);};
     const circle=(x,y,r,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();};
@@ -628,10 +630,10 @@
     label('FIELD NOTES  /  BUILT TO EXPLORE',52,904,19,'#d4ba9b',true);
     const old=document.getElementById('rover-postcard-dialog'); if(old) old.remove();
     const d=document.createElement('dialog');d.id='rover-postcard-dialog';d.className='editor-dialog';
-    d.setAttribute('aria-label','Rover postcard');d.style.cssText='max-width:90vw;max-height:92dvh;padding:12px;background:#182535;color:#f5f2eb;border:1px solid #d4ba9b;border-radius:12px';
+    d.setAttribute('aria-label','Rover postcard');d.style.cssText='width:fit-content;max-width:90vw;max-height:92dvh;padding:12px;background:#182535;color:#f5f2eb;border:1px solid #d4ba9b;border-radius:12px';
     canvas.style.cssText='display:block;max-width:min(72vw,400px);max-height:70dvh;width:auto;height:auto;margin:auto';
-    d.appendChild(canvas); const row=document.createElement('div');row.style.cssText='display:flex;gap:10px;justify-content:center;margin-top:12px';
-    const share=document.createElement('button');share.type='button';share.textContent='Share postcard';share.disabled=true;
+    d.appendChild(canvas); const row=document.createElement('div');row.className='row';row.style.cssText='display:flex;gap:10px;justify-content:center;margin-top:12px';
+    const share=document.createElement('button');share.type='button';share.className='primary';share.textContent='Share postcard';share.disabled=true;
     const close=document.createElement('button');close.type='button';close.textContent='Close';close.onclick=()=>d.close();
     row.append(share,close);d.appendChild(row);document.body.appendChild(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();
     canvas.toBlob(blob=>{
