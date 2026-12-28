@@ -21,6 +21,7 @@ type App struct {
 	G *engine.Game
 	r *ebitenRenderer
 
+	owner   string // host storage namespace currently used by this app
 	mu      sync.Mutex
 	refresh bool    // refresh a progress screen on the next update
 	pending string  // scene a host asked to open, applied on the next Update
@@ -40,14 +41,9 @@ func New(host engine.Host, scene string) *App {
 	g := engine.NewGame(game.ScreenW, game.ScreenH, host)
 	game.Setup(g)
 	if scene == "" || !g.OpenStandalone(scene) {
-		if game.FirstOpen(host) { // a new player builds and drives before reading anything
-			game.Track(host, game.EvFirstOpen, map[string]any{"route": "bay"})
-			g.Load(game.SceneBuild, game.FirstMissionSession(host))
-		} else {
-			g.Load(game.SceneMap, nil)
-		}
+		game.StartPlayer(g)
 	}
-	return &App{G: g, r: newRenderer()}
+	return &App{G: g, r: newRenderer(), owner: string(host.Load("lifecycle_owner"))}
 }
 
 // Open asks the app to switch to a scene on its fixture. Safe from any goroutine.
@@ -165,7 +161,13 @@ func (a *App) Update() error {
 	txt := a.text
 	a.text = nil
 	a.mu.Unlock()
-	if p != "" {
+	owner := string(a.G.Host.Load("lifecycle_owner"))
+	if owner != a.owner {
+		a.owner = owner
+		// A different owner must not inherit the previous owner's live session.
+		game.StartPlayer(a.G)
+		txt = nil
+	} else if p != "" {
 		a.G.OpenStandalone(p)
 	} else if refresh && a.G.Scene() != nil && a.G.Scene().Name == game.SceneMap {
 		a.G.Load(game.SceneMap, nil)

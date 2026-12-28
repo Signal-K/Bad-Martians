@@ -126,7 +126,7 @@ func trainingDrillsScene(g *engine.Game, arg any) *engine.Scene {
 	s := newScene()
 	addBackdrop(s)
 	addTitle(s, "Rover driving school", "Five builds · same flat course · hold right, release to brake")
-	addBack(s, func() { g.Load(SceneTraining, nil) })
+	addBack(s, func() { openTraining(g, trainingView{}) })
 	AddDraw(s, 2, func(_ engine.Camera, r engine.Renderer) {
 		p = LoadProgress(g.Host)
 		r.Text(fmt.Sprintf("Flat trials %d/5", p.TrainingCount(false)), 930, 68, sizeSmall, colGood, engine.AlignRight)
@@ -172,14 +172,14 @@ func trainingDrillsScene(g *engine.Game, arg any) *engine.Scene {
 		} else if p.TrainingVerified[id] {
 			label += " · complete"
 		}
-		b := AddButton(s, 24, y, 434, 48, label, func() { g.Load(SceneTraining, trainingView{Drills: true, Trial: id}) })
+		b := AddButton(s, 24, y, 434, 48, label, func() { openTraining(g, trainingView{Drills: true, Trial: id}) })
 		b.Primary = id == selected
 		if i >= TrainingFlatCount && p.TrainingCount(false) < TrainingFlatCount {
 			b.Disabled = true
 			b.Label = "Low-grip slope · finish five first"
 		}
 	}
-	b := AddButton(s, 688, 451, 244, 56, "Drive this rover", func() { g.Load(SceneRun, TrainingSession(selected)) })
+	b := AddButton(s, 688, 451, 244, 56, "Drive this rover", func() { openTrainingTrial(g, TrainingSession(selected)) })
 	b.Primary = true
 	b.Icon = IconRight
 	return s
@@ -225,11 +225,11 @@ func trainingResult(g *engine.Game, ra *ResultArg) *engine.Scene {
 		}
 		r.Text(t.Use, 56, 410, sizeSmall, colNeon, engine.AlignLeft)
 	})
-	AddButton(s, 28, 464, 250, 56, "Compare builds", func() { g.Load(SceneTraining, trainingReturnView(ses)) })
+	AddButton(s, 28, 464, 250, 56, "Compare builds", func() { returnTraining(g, ses) })
 	AddButton(s, 355, 464, 250, 56, "Drive again", func() {
 		next := TrainingSession(id)
 		next.TrainingComparison = ses.TrainingComparison
-		g.Load(SceneRun, next)
+		openTrainingTrial(g, next)
 	})
 	next := id + 1
 	if id == TrainingFirstID+TrainingFlatCount-1 && LoadProgress(g.Host).TrainingCount(false) < TrainingFlatCount {
@@ -244,7 +244,7 @@ func trainingResult(g *engine.Game, ra *ResultArg) *engine.Scene {
 	if TrainingTrialFor(next) == nil {
 		next = TrainingFirstID
 	}
-	b := AddButton(s, 682, 464, 250, 56, "Next trial", func() { g.Load(SceneTraining, trainingView{Drills: true, Trial: next}) })
+	b := AddButton(s, 682, 464, 250, 56, "Next trial", func() { openTraining(g, trainingView{Drills: true, Trial: next}) })
 	b.Primary = won
 	b.Disabled = !won
 	return s

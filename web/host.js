@@ -65,7 +65,7 @@
   // A private row per browser avoids two devices overwriting each other's
   // unsent saves. Campaign achievements merge; consumables and checkpoints use
   // the most recently edited value. Legacy local saves are adopted only once.
-  const saveKeys = ['hm.progress', 'hm.tutorial', 'hm.school', 'expedition-v1'];
+  const saveKeys = ['hm.progress', 'hm.tutorial', 'hm.school', 'expedition-v1', 'hm.lifecycle.v1', 'hm.training.knowledge.v1'];
   const storageKey = (k) => 'hm.' + k;
   let owner = null, syncing = false, syncAgain = false, syncFailed = false, synced = false, lastSync = 0;
   const device = (() => {
@@ -140,6 +140,14 @@
         let p = {};
         for (const e of entries) p = mergeProgress(p, parseProgress(e.value));
         result[key] = { time: latest.time, value: JSON.stringify(p) };
+      } else if (key === 'hm.lifecycle.v1') {
+        let checkpoint = {}; try { checkpoint = JSON.parse(latest.value); } catch {}
+        // All valid saved checkpoints imply the player started.
+        result[key] = {time: latest.time, value: JSON.stringify({...checkpoint, started: true})};
+      } else if (key === 'hm.training.knowledge.v1') {
+        const answers = {};
+        for (const entry of entries) { try { for (const [id, correct] of Object.entries(JSON.parse(entry.value))) { if (correct === true) answers[id] = true; } } catch {} }
+        result[key] = {time: latest.time, value: JSON.stringify(answers)};
       } else if (key === 'hm.school') {
         result[key] = { time: latest.time, value: String(Math.max(...entries.map(e => Number(e.value) || 0))) };
       } else if (key === 'hm.tutorial') {
@@ -574,6 +582,12 @@
       if (shared && shared.token && shared.record && shared.record.collectionName === 'users') auth = { token: shared.token, record: shared.record };
     } catch {}
   }
+  // The previous quiz key was global; do not expose an unattributable
+  // old value to an account or to a signed-out guest on a shared browser.
+  for (const k of ['hm.lifecycle.v1', 'hm.training.knowledge.v1']) {
+    if (LS.get('hm.sync.legacyOwner') && !LS.get('hm.sync.guest.' + k) &&
+        !(auth && LS.get('hm.sync.local.' + auth.record.id + '.' + k))) LS.del(storageKey(k));
+  }
   if (auth) activateOwner(auth.record.id);
   render();
   if (auth && !DEMO) {
@@ -814,7 +828,7 @@
 
   window.haphazard = {
     photo: (name, bytes) => { photo(name, bytes); },
-    load: (k) => LS.get('hm.' + k),
+    load: (k) => k === 'lifecycle_owner' ? (owner || 'guest') : LS.get('hm.' + k),
     save: (k, v) => saveGame(k, v),
     emit: (ev, json) => {
       let p; try { p = JSON.parse(json); } catch { return; }

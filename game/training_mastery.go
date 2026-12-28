@@ -7,7 +7,7 @@ import (
 )
 
 // Comparison questions are local practice, not a server-signed certificate.
-// Their key intentionally isn't in the shared account synchronization allowlist.
+// Practice is owner-scoped and synchronized, but never grants certification.
 const trainingKnowledgeKey = "hm.training.knowledge.v1"
 
 type trainingLesson struct {
@@ -205,7 +205,7 @@ func trainingComparisonScene(g *engine.Game, index int) *engine.Scene {
 	actions := [4]*Button{}
 	for i, topic := range trainingLessons {
 		i := i
-		topics[i] = AddButton(s, 0, 0, 0, 0, topic.Title, func() { g.Load(SceneTraining, trainingView{Lesson: i}) })
+		topics[i] = AddButton(s, 0, 0, 0, 0, topic.Title, func() { openTraining(g, trainingView{Lesson: i}) })
 		topics[i].Primary = i == index
 	}
 	for i, option := range lesson.Options {
@@ -216,12 +216,12 @@ func trainingComparisonScene(g *engine.Game, index int) *engine.Scene {
 			correct = correct || answerCorrect
 		})
 	}
-	actions[0] = AddButton(s, 0, 0, 0, 0, "Back", func() { g.Load(SceneMap, nil) })
+	actions[0] = AddButton(s, 0, 0, 0, 0, "Back", func() { leaveTraining(g) })
 	actions[0].Icon, actions[0].HideLabel = IconBack, true
-	actions[1] = AddButton(s, 0, 0, 0, 0, "Drive A", func() { g.Load(SceneRun, trainingComparisonSession(lesson.A, index)) })
-	actions[2] = AddButton(s, 0, 0, 0, 0, "Drive B", func() { g.Load(SceneRun, trainingComparisonSession(lesson.B, index)) })
+	actions[1] = AddButton(s, 0, 0, 0, 0, "Drive A", func() { openTrainingTrial(g, trainingComparisonSession(lesson.A, index)) })
+	actions[2] = AddButton(s, 0, 0, 0, 0, "Drive B", func() { openTrainingTrial(g, trainingComparisonSession(lesson.B, index)) })
 	actions[1].Primary = true
-	actions[3] = AddButton(s, 0, 0, 0, 0, "All drills", func() { g.Load(SceneTraining, trainingView{Drills: true, Trial: lesson.A}) })
+	actions[3] = AddButton(s, 0, 0, 0, 0, "All drills", func() { openTraining(g, trainingView{Drills: true, Trial: lesson.A}) })
 	geom := trainingLessonGeometry(engine.Overscan)
 	setRect := func(b *Button, rr lessonRect) {
 		b.X, b.Y, b.W, b.H = rr.x, rr.y, rr.w, rr.h

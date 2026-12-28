@@ -47,7 +47,7 @@ func DisclosureTier(p *Progress) int {
 // FirstOpen reports a brand-new player: the game skips the map and opens in
 // the first mission's rover bay, where the one-line tutorial takes over.
 func FirstOpen(h engine.Host) bool {
-	return !TutorialDone(h) && WonMissions(LoadProgress(h)) == 0
+	return !loadCheckpoint(h).Started && !LoadAccount(h).SignedIn && !TutorialDone(h) && !hasReturningProgress(h)
 }
 
 // FirstMissionSession is the session a first-time player starts in.

@@ -209,7 +209,9 @@ func menuScene(g *engine.Game, arg any) *engine.Scene {
 			return
 		}
 		if lp.Stars > 0 {
-			drawStars(r, c.X, c.Y-rtBadge-12, 6, lp.Stars)
+			// A finished stop is one completed level, regardless of the star grade.
+			r.Line(engine.V(c.X-8, c.Y-rtBadge-11), engine.V(c.X-2, c.Y-rtBadge-5), 3, colGood)
+			r.Line(engine.V(c.X-2, c.Y-rtBadge-5), engine.V(c.X+10, c.Y-rtBadge-17), 3, colGood)
 		}
 	}
 
@@ -240,12 +242,7 @@ func menuScene(g *engine.Game, arg any) *engine.Scene {
 		r.Rect(viewL(), 0, viewR()-viewL(), rtTop, colTile.Alpha(215), true)
 		r.Rect(viewL(), rtTop-1, viewR()-viewL(), 2, colInk.Alpha(60), true)
 		r.Text(ch.Name, 92, 6, 26, colInk, engine.AlignLeft)
-		got, most := ch.Stars(prog)
-		span := fmt.Sprintf("Missions %d–%d", ch.First, ch.Last)
-		if ch.First == ch.Last {
-			span = fmt.Sprintf("Mission %d", ch.First)
-		}
-		r.Text(fmt.Sprintf("%s · %d of %d stars", span, got, most), 93, 40, sizeSmall, colMuted, engine.AlignLeft)
+		r.Text(fmt.Sprintf("%d/%d levels completed", ch.Done(prog), len(defs)), 93, 40, sizeSmall, colMuted, engine.AlignLeft)
 		if prog.FreeRetries > 0 {
 			r.Text(fmt.Sprintf("Free retries: %d", prog.FreeRetries), ScreenW-24, 10, sizeSmall, colGood, engine.AlignRight)
 		}
@@ -272,7 +269,11 @@ func menuScene(g *engine.Game, arg any) *engine.Scene {
 		if kl := KitLine(d); kl != "" {
 			r.Text(kl, 24, rtBottom+100, sizeSmall, colMuted, engine.AlignLeft)
 		}
-		drawStars(r, 640, rtBottom+44, 10, lp.Stars)
+		status := "Not completed"
+		if lp.Stars > 0 {
+			status = "Completed"
+		}
+		r.Text(status, 640, rtBottom+38, sizeSmall, colGood, engine.AlignCenter)
 		best := "not yet run"
 		if lp.Score > 0 {
 			best = fmt.Sprintf("best %d", lp.Score)
