@@ -26,12 +26,12 @@ var (
 		"detail":   {X: 620, Y: 98, W: 312, H: 362},
 		"back":     {X: 0, Y: 460, W: 620, H: 80},
 	}}
-	// LayoutMap: the Mars map. A slim top bar, the planet and its places, and a
-	// panel along the bottom that describes the chosen place.
+	// LayoutMap: the Option C route. Header actions, the dioramas and the
+	// contextual action strip have distinct, non-overlapping regions.
 	LayoutMap = engine.Layout{Name: "map", Regions: map[string]engine.Rect{
-		"title": {X: 0, Y: 0, W: ScreenW, H: 64},
-		"map":   {X: 0, Y: 64, W: ScreenW, H: 294},
-		"panel": {X: 0, Y: 358, W: ScreenW, H: 182},
+		"title": {X: 0, Y: 0, W: ScreenW, H: 80},
+		"map":   {X: 0, Y: 80, W: ScreenW, H: 340},
+		"panel": {X: 0, Y: 420, W: ScreenW, H: 120},
 	}}
 	// LayoutBay: the rover bay. A slim top bar, the build grid standing in the
 	// world over the mission's real terrain, and a parts tray along the bottom.

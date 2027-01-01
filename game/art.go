@@ -114,10 +114,24 @@ func drawPart(rd engine.Renderer, k Kind, c engine.Vec2, z, angle float64) {
 		if k == KGripMotor {
 			rd.Circle(c, p.Radius*z*0.7, p.Color, false)
 		}
+	case p.Kind == KFlagPayload:
+		drawFlagRack(rd, c, z, true)
 	case p.Kind == KMast:
 		drawMast(rd, c, z)
 	default:
 		drawNode(rd, c, z)
+	}
+}
+
+// drawFlagRack shows the loaded orange pennant, or the empty mounting bracket
+// after deploying. The rack is a real mass-bearing physics part.
+func drawFlagRack(r engine.Renderer, c engine.Vec2, z float64, loaded bool) {
+	r.Rect(c.X-.27*z, c.Y-.13*z, .54*z, .26*z, colIron, true)
+	r.Rect(c.X-.25*z, c.Y-.1*z, .5*z, .15*z, colSteelLt, true)
+	if loaded {
+		top := c.Add(engine.V(0, -.65*z))
+		r.Line(c, top, .075*z, colSteelLt)
+		r.Poly([]engine.Vec2{top, top.Add(engine.V(.47*z, .15*z)), top.Add(engine.V(0, .35*z))}, colMars)
 	}
 }
 
@@ -324,7 +338,7 @@ var depthShade = []struct {
 func drawTerrain(r engine.Renderer, cam engine.Camera, t *physics.Terrain, body *Body) {
 	g := GroundOf(t)
 	// KES-490: a moon's ground is the same cross-section, tinted to its own colours.
-	pebbleCol, packedCol, rockCol := body.ground(colPebbleBed), body.ground(colPacked), body.ground(colRock)
+	pebbleCol, packedCol := body.ground(colPebbleBed), body.ground(colPacked)
 	half := (cam.Screen.X/2+engine.Overscan.X)/cam.Zoom + 1
 	i0 := int((cam.Pos.X-half-t.X0)/t.DX) - 1
 	i1 := int((cam.Pos.X+half-t.X0)/t.DX) + 1
@@ -343,30 +357,113 @@ func drawTerrain(r engine.Renderer, cam engine.Camera, t *physics.Terrain, body 
 		a1, b1 := down(a, ba), down(b, bb)
 		r.Poly([]engine.Vec2{engine.V(a0.X-0.5, a0.Y), engine.V(b0.X+0.5, b0.Y), engine.V(b1.X+0.5, b1.Y), engine.V(a1.X-0.5, a1.Y)}, c)
 	}
+	// A coherent Mars sediment palette. Terrain class stays readable near
+	// the road, but does not dictate the colour of the entire cross-section.
+	// The deeper rock belongs to the same geological formation.
+	dust := body.ground(engine.RGB(181, 139, 106))
+	sandstone := body.ground(engine.RGB(156, 114, 86))
+	basalt := body.ground(engine.RGB(120, 88, 72))
+	fade := func(a, b, x float64) float64 {
+		v := math.Max(0, math.Min(1, (x-a)/(b-a)))
+		return v * v * (3 - 2*v)
+	}
+	rockTone := func(x, height, depth float64, crust engine.Color) engine.Color {
+		// Large irregular mineral patches and very broad compact sediment
+		// beds are anchored to geological elevation, not road slope.
+		elev := height - depth
+		warp := elev + .48*(noise1(x*.12, 144)-.5) + .15*(noise1(x*.58, 923)-.5)
+		large := noise1(x*.13+elev*.31, 771)
+		local := noise1(x*.85+elev*.47, 109)
+		lith := noise1(warp*.65, 727)
+		base := lerpColor(dust, sandstone, fade(.12, 1.5, depth))
+		base = lerpColor(base, basalt, fade(1.0, 8.8, depth)*.82)
+		base = lerpColor(base, crust, (1-fade(.06, 1.05, depth))*.36)
+		// Tone stays soft; no black horizontal shade bands or hard grey slab.
+		tone := (large-.5)*.12 + (local-.5)*.045 + (lith-.5)*.13
+		return shade(base, tone-fade(2.5, 12., depth)*.16)
+	}
 	for i := i0; i <= i1; i++ {
 		ja, jb := ix(i), ix(i+1)
-		a := cam.ToScreen(engine.V(t.X0+float64(i)*t.DX, t.H[ja]))
-		b := cam.ToScreen(engine.V(t.X0+float64(i+1)*t.DX, t.H[jb]))
-		ca, cb := g.Crust[ja], g.Crust[jb]
-		crust := body.ground(lerpColor(ca, cb, 0.5))
-		band(a, b, 0, 0, g.CrustD[ja], g.CrustD[jb], crust)
-		band(a, b, g.CrustD[ja], g.CrustD[jb], g.PebD[ja], g.PebD[jb], lerpColor(pebbleCol, crust, 0.2))
-		band(a, b, g.PebD[ja], g.PebD[jb], g.RockD[ja], g.RockD[jb], lerpColor(packedCol, crust, 0.12))
-		band(a, b, g.RockD[ja], g.RockD[jb], 60, 60, rockCol)
-		band(a, b, 0, 0, 0.22, 0.22, shade(crust, 0.14))
-		for _, s := range depthShade {
-			band(a, b, s.top, s.top, s.bot, s.bot, engine.RGB(16, 10, 14).Alpha(s.alpha))
+		xa, xb := t.X0+float64(i)*t.DX, t.X0+float64(i+1)*t.DX
+		a := cam.ToScreen(engine.V(xa, t.H[ja]))
+		b := cam.ToScreen(engine.V(xb, t.H[jb]))
+		crust := body.ground(lerpColor(g.Crust[ja], g.Crust[jb], .5))
+		// Broad contiguous translucent-looking material blocks with gently
+		// changing tones, no separate thick tinted rock class column.
+		for dep := 0.; dep < 60.; {
+			step := .21
+			if dep > 1.8 {
+				step = .36
+			}
+			if dep > 5.0 {
+				step = .52
+			}
+			if math.Min(a.Y, b.Y)+dep*z > viewB()+step*z {
+				break
+			}
+			mid := dep + step*.5
+			c := rockTone((xa+xb)*.5, (t.H[ja]+t.H[jb])*.5, mid, crust)
+			band(a, b, dep, dep, dep+step, dep+step, c)
+			dep += step
 		}
+		// Thin worn surface cap preserves the existing contact silhouette.
+		band(a, b, 0, 0, .07, .07, shade(lerpColor(dust, crust, .30), .055))
 	}
 	for i := i0; i <= i1; i++ {
 		ja, jb := ix(i), ix(i+1)
 		a := cam.ToScreen(engine.V(t.X0+float64(i)*t.DX, t.H[ja]))
 		b := cam.ToScreen(engine.V(t.X0+float64(i+1)*t.DX, t.H[jb]))
 		cls := Class(t.Seg[min(ja, len(t.Seg)-1)])
-		base := body.ground(lerpColor(g.Crust[ja], g.Crust[jb], 0.5))
+		base := lerpColor(dust, body.ground(lerpColor(g.Crust[ja], g.Crust[jb], 0.5)), .38)
 		rg := newRng(uint64(i)*2654435761 + 17)
 		at := func(f, depth float64) engine.Vec2 { return down(a.Add(b.Sub(a).Mul(f)), depth) }
 		lerpD := func(d []float64, f float64) float64 { return d[ja] + (d[jb]-d[ja])*f }
+		// Clasts and compact grain lenses use their own deterministic seed,
+		// so original surface marks and resource finds stay where they were.
+		geo := newRng(uint64(i)*374761393 + 809)
+		x := t.X0 + float64(i)*t.DX
+		for k := 0; k < 27; k++ {
+			f := geo.rangef(.04, .96)
+			d := .12 + math.Pow(geo.float(), 1.28)*9.0
+			p := at(f, d)
+			if p.Y > viewB()+30 {
+				continue
+			}
+			width := geo.rangef(.025, .13)
+			if geo.float() < .13 {
+				width *= 1.9
+			}
+			// More small grains in loose material, fewer in consolidated rock.
+			if d > 3. && geo.float() < .34 {
+				continue
+			}
+			w := width * z
+			h := w * geo.rangef(.35, .80)
+			if w < .75 {
+				continue
+			}
+			c := rockTone(x+f*t.DX, t.H[ja]+(t.H[jb]-t.H[ja])*f, d, base)
+			tone := geo.rangef(-.13, .12)
+			q := []engine.Vec2{p.Add(engine.V(-w, -h*.15)), p.Add(engine.V(-w*.37, -h*.79)), p.Add(engine.V(w*.62, -h*.53)), p.Add(engine.V(w, h*.14)), p.Add(engine.V(-w*.16, h*.68))}
+			r.Poly(q, shade(c, tone).Alpha(165))
+			if w > 3.3 && geo.float() < .4 {
+				r.Line(q[0], q[1], math.Max(.6, w*.09), shade(c, .095).Alpha(118))
+			}
+		}
+		// Sparse, small, partly worn natural vein fragments rather than the
+		// previous rigid repeated long black fracture grid.
+		if geo.float() < .32 {
+			f := geo.rangef(.12, .9)
+			dep := geo.rangef(.50, 5.8)
+			p := at(f, dep)
+			if p.Y < viewB() {
+				v := p.Add(engine.V(geo.rangef(.10, .29)*z, -geo.rangef(.035, .13)*z))
+				end := v.Add(engine.V(geo.rangef(.10, .22)*z, geo.rangef(-.10, .08)*z))
+				c := rockTone(x+f*t.DX, t.H[ja], dep, base)
+				r.Line(p, v, math.Max(.75, .015*z), shade(c, -.12).Alpha(114))
+				r.Line(v, end, math.Max(.65, .013*z), shade(c, -.10).Alpha(100))
+			}
+		}
 		// the pebble bed: rounded stones of mixed tone
 		for k := 0; k < 3; k++ {
 			f := rg.float()
@@ -390,7 +487,7 @@ func drawTerrain(r engine.Renderer, cam engine.Camera, t *physics.Terrain, body 
 			if rg.float() < 0.35 {
 				d := lerpD(g.RockD, f) + rg.rangef(0.3, 2.5)
 				p := at(f, d)
-				r.Line(p, p.Add(engine.V(rg.rangef(-0.2, 0.2)*z, rg.rangef(0.3, 0.8)*z)), 1.4, shade(rockCol, -0.3))
+				r.Line(p, p.Add(engine.V(rg.rangef(-0.2, 0.2)*z, rg.rangef(0.10, 0.25)*z)), 0.85, shade(sandstone, -0.18).Alpha(110))
 			}
 		}
 		switch {
@@ -410,7 +507,7 @@ func drawTerrain(r engine.Renderer, cam engine.Camera, t *physics.Terrain, body 
 		case cls == Bedrock:
 			if rg.float() < 0.5 {
 				p := at(rg.float(), 0.06)
-				r.Line(p, p.Add(engine.V(rg.rangef(-0.1, 0.1)*z, rg.rangef(0.2, 0.6)*z)), 2, shade(rockCol, -0.32))
+				r.Line(p, p.Add(engine.V(rg.rangef(-0.1, 0.1)*z, rg.rangef(0.08, 0.21)*z)), 1.2, shade(sandstone, -0.17).Alpha(125))
 			}
 		case cls == BigRock:
 			if rg.float() < 0.55 {

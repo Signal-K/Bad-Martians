@@ -283,71 +283,41 @@ func TestDailyCalendarShowsOpenMissionState(t *testing.T) {
 	}
 }
 
-func TestDailyRetryAwardAndExpeditionUse(t *testing.T) {
+func TestDailyCompletionDoesNotAwardRetryOrConsumeLegacyCount(t *testing.T) {
 	old := Today
-	Today = func() string { return Missions[0].Date }
+	Today = func() string { return "2026-12-23" }
 	defer func() { Today = old }()
 	h := newHarness(t)
-	m := Missions[0]
-	ses := NewSessionFor(h.h, BuildLevel(m.Level))
-	ses.Design = StarterDesign()
-	for i := 0; i < 2; i++ {
-		h.g.Load(SceneResult, &ResultArg{Session: ses, Outcome: Won})
-		h.frames(2, engine.Input{})
-	}
-	if got := LoadProgress(h.h).FreeRetries; got != m.FreeRetry {
-		t.Fatalf("expected one mission award, got %d", got)
-	}
+	p := LoadProgress(h.h)
+	p.FreeRetries = 3
+	p.Save(h.h)
+	m, _ := DailyMissionFor(Today())
+	s := newDailySession(h.h, m)
+	h.g.Load(SceneResult, &ResultArg{Session: s, Outcome: Won, Stars: 1})
+	h.frames(2, engine.Input{})
 	e := NewExpedition()
+	e.Credits = 0
 	es := ExpeditionSession(h.h, e)
 	es.Design = StarterDesign()
-	e.Credits = es.Design.Cost()
-	before := e.Credits
 	h.g.Load(SceneResult, &ResultArg{Session: es, Outcome: Fell})
 	h.frames(2, engine.Input{})
-	if !e.Failed {
-		t.Fatal("expected expedition to end without the retry")
-	}
-	h.clickButton("Use free retry")
-	if h.g.Scene().Name != SceneBuild || e.Credits != before || e.Failed || len(es.Design.Cells) == 0 {
-		t.Fatalf("retry did not restore the rover and budget: %+v", e)
-	}
-	if LoadProgress(h.h).FreeRetries != m.FreeRetry-1 || LoadExpedition(h.h) == nil {
-		t.Fatal("retry consumption and restored expedition must persist")
+	h.clickButton("Retry")
+	if LoadProgress(h.h).FreeRetries != 3 || e.Failed || h.g.Scene().Name != SceneBuild {
+		t.Fatal("legacy retry count spent or blocked")
 	}
 }
 
-func TestDailyMissionAwardsUnlockPart(t *testing.T) {
+func TestDailyMissionNoNewPartUnlockRequired(t *testing.T) {
 	h := newHarness(t)
-	m, ok := MissionFor(DailyAuthoredStart)
-	old := Today
-	Today = func() string { return m.Date }
-	defer func() { Today = old }()
-	if !ok || len(m.Unlocks) == 0 {
-		t.Fatal("sample mission should award a part unlock")
+	m, _ := MissionFor(DailyAuthoredStart)
+	s := newDailySession(h.h, m)
+	if s.CanAdd(KGripMotor) == 0 {
+		t.Fatal("grip motor locked before playing")
 	}
-	ses := NewSessionFor(h.h, BuildLevel(m.Level))
-	ses.Design = StarterDesign()
-	ra := &ResultArg{Session: ses, Outcome: Won, Time: 10, Score: Score{Finish: 500}}
-	h.g.Load(SceneResult, ra)
+	h.g.Load(SceneResult, &ResultArg{Session: s, Outcome: Won, Stars: 1})
 	h.frames(2, engine.Input{})
-	p := LoadProgress(h.h)
-	if !p.HasPart(KGripMotor) || len(ra.AwardedUnlocks) != 1 || ra.AwardedUnlocks[0] != KGripMotor {
-		t.Fatalf("unlock reward missing: %+v %+v", p.UnlockedParts, ra.AwardedUnlocks)
-	}
-	if !strings.Contains(sceneText(h), "Unlocked Grip motor") {
-		t.Fatal("result should show the unlocked part")
-	}
-	h.g.Load(SceneResult, &ResultArg{Session: ses, Outcome: Won, Time: 10, Score: Score{Finish: 500}})
-	h.frames(2, engine.Input{})
-	assertOwned := 0
-	for _, k := range LoadProgress(h.h).UnlockedParts {
-		if k == KGripMotor {
-			assertOwned++
-		}
-	}
-	if assertOwned != 1 {
-		t.Fatalf("repeat clear duplicated unlock: %+v", LoadProgress(h.h).UnlockedParts)
+	if len(LoadProgress(h.h).DailySalvage) != 0 || strings.Contains(sceneText(h), "Unlocked Grip motor") {
+		t.Fatal("obsolete part reward")
 	}
 }
 
@@ -417,21 +387,15 @@ func TestRouteSelect(t *testing.T) {
 	}
 }
 
-func TestRouteShowsMissionKit(t *testing.T) {
+func TestRouteShowsUnlimitedParts(t *testing.T) {
 	defer func() { selMission = 0 }()
 	selMission = 1
 	h := newHarness(t)
 	h.g.Load(SceneMenu, nil)
 	h.frames(2, engine.Input{})
-	r := &textR{}
-	h.g.Draw(r)
-	text := strings.Join(r.texts, "\n")
-	want := KitLine(LevelDefs[0])
-	if want == "" || !strings.Contains(text, want) {
-		t.Fatalf("mission 1 card should show its kit %q: %s", want, text)
-	}
-	if strings.Contains(strings.ToLower(want), "grip") {
-		t.Fatalf("mission 1 kit should not offer the grip motor: %q", want)
+	text := sceneText(h)
+	if !strings.Contains(text, "unlimited parts") || strings.Contains(text, "Kit:") {
+		t.Fatal(text)
 	}
 }
 

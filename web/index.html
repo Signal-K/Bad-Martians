@@ -15,7 +15,8 @@
   html,body { margin:0; height:100%; background:var(--bg); color:var(--fg); overflow:hidden;
     font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; touch-action:none; overscroll-behavior:none; }
   #boot { z-index:30; background:var(--bg); position:fixed; inset:0; display:grid; place-items:center; text-align:center; letter-spacing:.15em; }
-  #boot small { display:block; margin-top:.5em; color:var(--dim); letter-spacing:0; }
+  #boot small { display:block; margin-top:.5em; color:var(--dim); letter-spacing:0; max-width: min(88vw,360px); line-height:1.45; }
+  #bootretry { margin-top:16px; min-height:44px; min-width:96px; border:1px solid var(--dim); background:var(--panel); border-radius:4px; font:inherit; color:var(--fg); }
   #acct { position:fixed; top:max(8px,env(safe-area-inset-top)); right:max(8px,env(safe-area-inset-right)); z-index:10;
     background:rgba(42,26,28,.85); color:var(--fg); border:1px solid var(--dim); border-radius:6px; padding:6px 10px; font:inherit; font-size:13px; cursor:pointer; }
   dialog { background:var(--panel); color:var(--fg); border:1px solid var(--dim); border-radius:10px; padding:20px; width:min(340px,90vw); }
@@ -51,7 +52,8 @@
 </style>
 </head>
 <body>
-<div id="boot" role="status"><div>HAPHAZARD MARTIANS<small id="bootmsg">Loading…</small><button id="bootretry" hidden type="button">Retry</button></div></div>
+<div id="hm-safe-insets" aria-hidden="true" style="position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)"></div>
+<div id="boot" role="status"><div>HAPHAZARD MARTIANS<small id="bootmsg">Checking graphics…</small><button id="bootretry" hidden type="button">Retry</button></div></div>
 <button id="acct" type="button">Sign in</button>
 <dialog id="dlg">
   <form method="dialog" id="form">
@@ -75,48 +77,72 @@
 <script src="wasm_exec.js"></script>
 <script>
 const cfg = window.HM_CONFIG || {};
+let firstFrame = false;
 (async () => {
   const boot = document.getElementById('boot'), msg = document.getElementById('bootmsg'), retry = document.getElementById('bootretry');
+  let timer;
+  const phase = (message) => { if (!firstFrame) msg.textContent = message; };
+  const fail = (message) => { clearTimeout(timer); boot.hidden = false; msg.textContent = message; retry.hidden = false; };
   retry.addEventListener('click', () => location.reload());
-  const fail = (message) => { boot.hidden = false; msg.textContent = message; retry.hidden = false; };
-  let firstFrame = false;
-  window.haphazard.frameReady = () => { firstFrame = true; boot.hidden = true; };
+  const loadGame = async (url) => {
+    const controller = new AbortController();
+    let stalled;
+    const arm = () => { clearTimeout(stalled); stalled = setTimeout(() => controller.abort(), 90000); };
+    arm();
+    try {
+      const res = await fetch(url, { signal:controller.signal });
+      if (!res.ok) throw new Error('Download failed (' + res.status + '). Check your connection and retry.');
+      const reader = res.body?.getReader?.();
+      if (!reader) return await res.arrayBuffer();
+      const chunks = []; let received = 0;
+      // A compressed response's Content-Length is not the decoded byte count.
+      const total = !res.headers.get('content-encoding') ? Number(res.headers.get('content-length')) : 0;
+      while (true) {
+        arm();
+        const {done,value} = await reader.read();
+        if (done) break;
+        chunks.push(value); received += value.byteLength;
+        const mb = (received / 1048576).toFixed(1);
+        phase(total >= received && total > 0 ? 'Loading game · ' + Math.floor(100*received/total) + '% (' + mb + ' MB)' : 'Loading game · ' + mb + ' MB');
+      }
+      const bytes = new Uint8Array(received); let offset=0;
+      for (const chunk of chunks) { bytes.set(chunk,offset); offset+=chunk.byteLength; }
+      return bytes.buffer;
+    } catch (e) {
+      if (controller.signal.aborted) throw new Error('Download paused for too long. Check your connection and retry.');
+      throw e;
+    } finally { clearTimeout(stalled); }
+  };
   try {
-    const probe = document.createElement('canvas').getContext('webgl2');
-    if (!probe) { fail('This browser cannot start WebGL2. Open in a browser with graphics acceleration enabled.'); return; }
+    const probe = document.createElement('canvas').getContext('webgl2', {failIfMajorPerformanceCaveat:false});
+    if (!probe) { fail('This browser cannot render WebGL 2. Open the game in a browser with graphics acceleration enabled, then retry.'); return; }
     probe.getExtension('WEBGL_lose_context')?.loseContext();
-    const go = new Go();
-    const originalExit = go.exit;
+    if (!window.haphazard || typeof Go !== 'function') { fail('Game scripts did not load. Check your connection and retry.'); return; }
+    window.haphazard.frameReady = () => { firstFrame = true; clearTimeout(timer); boot.hidden = true; };
+    document.addEventListener('webglcontextlost', (e) => {
+      if (e.target instanceof HTMLCanvasElement && e.target.isConnected) fail('Graphics connection lost. Retry to reopen the game.');
+    }, true);
+    const go = new Go(), originalExit = go.exit;
     go.exit = (code) => { originalExit(code); if (code !== 0 || !firstFrame) fail('The game could not start or stopped unexpectedly. Retry to reload.'); };
-
-    let inst;
+    phase('Loading game data…');
+    let buf = await loadGame(cfg.wasm || (cfg.wasmGzip ? 'game.wasm.gz' : 'game.wasm'));
     if (cfg.wasmGzip) {
-      // Hosts with a small per-file limit (or a git repo) ship the wasm gzipped
-      // as game.wasm.gz (not *.wasm: Wrangler would try to compile it into the
-      // Worker); it is unpacked here. Needs DecompressionStream. If the host
-      // already decoded it (Content-Encoding), it arrives as plain wasm.
-      const res = await fetch(cfg.wasm || 'game.wasm.gz');
-      if (!res.ok) throw new Error('download failed (' + res.status + ')');
-      let buf = await res.arrayBuffer();
       const b = new Uint8Array(buf, 0, 2);
       if (b[0] === 0x1f && b[1] === 0x8b) {
+        phase('Unpacking game data…');
         buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
       }
-      inst = await WebAssembly.instantiate(buf, go.importObject);
-    } else {
-      const wasm = cfg.wasm || 'game.wasm';
-      try {
-        inst = await WebAssembly.instantiateStreaming(fetch(wasm), go.importObject);
-      } catch (e) { // wrong MIME type or no streaming support
-        const buf = await (await fetch(wasm)).arrayBuffer();
-        inst = await WebAssembly.instantiate(buf, go.importObject);
-      }
     }
-    if (window.haphazard && window.haphazard.ready) await window.haphazard.ready;
+    phase('Preparing graphics…');
+    const inst = await WebAssembly.instantiate(buf, go.importObject);
+    phase('Restoring local progress…');
+    if (window.haphazard.ready) await window.haphazard.ready;
+    phase('Starting game…');
+    timer=setTimeout(() => { if (!firstFrame) fail('The game has not rendered yet. Retry, or open in another graphics-enabled browser.'); }, 45000);
     await go.run(inst.instance);
     if (!firstFrame) fail('The game did not render a first frame. Retry to reload.');
   } catch (e) {
-    fail('Could not start: ' + e.message);
+    fail('Could not start: ' + (e?.message || 'Unknown error. Retry to reload.'));
     console.error(e);
   }
 })();
@@ -129,12 +155,13 @@ const cfg = window.HM_CONFIG || {};
 if (cfg.sw !== false && 'serviceWorker' in navigator) {
   const own = typeof cfg.sw !== 'string';
   if (own) {
-    // skipWaiting + clients.claim makes an updated worker take control, but the
-    // already-running Go/WASM game keeps its old code. Reload once on that
-    // controller switch so installed PWAs do not keep playing a stale shell.
+    // First installation must not interrupt a player's first tap or drive.
+    // Existing workers can refresh a stale shell before its first frame only;
+    // once playing, the next ordinary page load takes the new cached version.
+    const startedControlled = !!navigator.serviceWorker.controller;
     let reloadingForWorker = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!navigator.serviceWorker.controller || reloadingForWorker) return;
+      if (!startedControlled || firstFrame || !navigator.serviceWorker.controller || reloadingForWorker) return;
       reloadingForWorker = true;
       location.reload();
     });

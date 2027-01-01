@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"strings"
 	"time"
 
 	"github.com/signal-k/haphazard-martians/engine"
@@ -71,6 +70,7 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 	}
 	lvl := ses.Level
 	s := newScene()
+	defer installWorkshopResult(g, s, ra)
 	bits := ra.objectiveBits()
 	stars := StarCount(bits)
 
@@ -114,24 +114,6 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 								prog.DailyCompletions[m.Date] = DailyClear{Day: today, At: time.Now().UTC().Format(time.RFC3339Nano)}
 							}
 						}
-						credits := dailyPayout(m, today)
-						if today == m.Date {
-							prog.FreeRetries += m.FreeRetry
-							ra.AwardedRetries = m.FreeRetry
-							for _, k := range m.Unlocks {
-								if prog.UnlockPart(k) {
-									ra.AwardedUnlocks = append(ra.AwardedUnlocks, k)
-								}
-							}
-						}
-						if prog.DailyCreditGrants == nil {
-							prog.DailyCreditGrants = map[string]int{}
-						}
-						if _, exists := prog.DailyCreditGrants[m.Date]; !exists {
-							prog.DailyCreditGrants[m.Date] = credits
-							prog.DailyCredits += credits
-							ra.AwardedCredits = credits
-						}
 						Track(g.Host, EvDailyWon, map[string]any{"date": m.Date, "level": lvl.ID, "stars": stars}) // the first win on this device
 					}
 				}
@@ -156,33 +138,11 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 			g.Host.Emit("run", payload)
 			won := ra.Outcome == Won
 			ra.Name = ses.Name
-			if k, ok := SalvagePart(ses.Design); ok && won && !ra.Damaged && (ses.Exp == nil || ExpeditionSalvage) {
-				ra.Salvaged = k
-				if ses.DailyDate != "" && ses.Exp == nil {
-					if m, ok := DailyMissionFor(ses.DailyDate); ok && m.Level.ID == lvl.ID && prog.DailySalvage[m.Date] == "" {
-						if prog.DailySalvage == nil {
-							prog.DailySalvage = map[string]Kind{}
-						}
-						prog.DailySalvage[m.Date] = k
-						prog.UnlockPart(k)
-						ra.DailySalvageAdded = true
-						prog.Save(g.Host)
-					}
-				}
-			}
 			if !won { // the rover stays out there; the next one is named after it
 				ses.Name = SuccessorName(ses.Name)
 			}
 			if ses.Exp != nil {
 				ses.Exp.Finish(won, ses.Design, ra.Score.Total(), ra.Time, lvl.Par)
-				if ses.Exp.Done {
-					prog.FreeRetries++
-					ra.AwardedRetries++
-					prog.Save(g.Host)
-				}
-				if ra.Salvaged != "" && !ses.Exp.Done {
-					ses.Exp.Salvage(ses.Design)
-				}
 				ses.Exp.Name = ses.Name
 				SaveExpedition(g.Host, ses.Exp)
 				if ses.Exp.Over() && ses.Exp.Score > prog.BestExpedition {
@@ -220,39 +180,9 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 		r.Text(head, 28, 16, sizeTitle, col, engine.AlignLeft)
 		message := ra.Outcome.MessageFor(ra.Name)
 		if ses.DailyDate != "" && ra.Outcome == Scrapped {
-			message = "Retry keeps your design and parts. No credits spent."
+			message = "Retry keeps your design. Parts are unlimited."
 		}
 		r.Text(message, 28, 54, sizeBody, colMuted, engine.AlignLeft)
-		if ra.AwardedRetries > 0 {
-			r.Text(fmt.Sprintf("Earned %d free expedition retry", ra.AwardedRetries), 596, 70, sizeSmall, colGood, engine.AlignLeft)
-		}
-		if len(ra.AwardedUnlocks) > 0 {
-			names := make([]string, 0, len(ra.AwardedUnlocks))
-			for _, k := range ra.AwardedUnlocks {
-				names = append(names, partName(k))
-			}
-			r.Text("Unlocked "+strings.Join(names, ", "), 596, 88, sizeSmall, colGood, engine.AlignLeft)
-		}
-		switch {
-		case ra.Salvaged != "" && exp != nil:
-			if !exp.Done {
-				r.Text(fmt.Sprintf("No damage: salvaged a %s for credits.", partName(ra.Salvaged)), 28, 88, sizeSmall, colGood, engine.AlignLeft)
-			}
-		case exp != nil:
-			// KES-518: no salvage credits inside an expedition; the kept rover is the reward.
-		case ra.Salvaged != "" && ses.DailyDate != "":
-			if ra.DailySalvageAdded {
-				r.Text(fmt.Sprintf("Salvaged 1 %s for other days.", partName(ra.Salvaged)), 28, 88, sizeSmall, colGood, engine.AlignLeft)
-			} else if prog.DailySalvage[ses.DailyDate] != "" {
-				r.Text(fmt.Sprintf("Already salvaged a %s.", partName(prog.DailySalvage[ses.DailyDate])), 28, 88, sizeSmall, colGood, engine.AlignLeft)
-			} else {
-				r.Text("No damage: salvage already claimed for this mission.", 28, 88, sizeSmall, colMuted, engine.AlignLeft)
-			}
-		case ra.Salvaged != "":
-			r.Text(fmt.Sprintf("No damage: salvaged a %s for the next mission.", partName(ra.Salvaged)), 28, 88, sizeSmall, colGood, engine.AlignLeft)
-		case ra.Outcome == Won:
-			r.Text("The rover took damage, so nothing could be salvaged.", 28, 88, sizeSmall, colMuted, engine.AlignLeft)
-		}
 
 		if ra.Outcome != Won && !ra.Cause.Empty() {
 			drawFailure(r, ra.Cause, 28, 124, 520, 310)
@@ -309,7 +239,7 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 			r.Text("Score", 56, 336, 24, colNeon, engine.AlignLeft)
 			r.Text(fmt.Sprintf("%.0f", tally(6, float64(ra.Score.Total()))), 520, 336, 24, colNeon, engine.AlignRight)
 			rover := ra.roverName()
-			parts := fmt.Sprintf("%s build value: %d credits", rover, ses.Design.Cost())
+			parts := fmt.Sprintf("%s · %d parts", rover, len(ses.Design.Cells))
 			r.Text(fmt.Sprintf("Best %d%s   ·   %s", best, bestTime, parts), 56, 380, sizeSmall, colMuted, engine.AlignLeft)
 			if ra.Stunts != nil && ra.Stunts.Points > 0 {
 				r.Text(fmt.Sprintf("Stunts +%d", ra.Stunts.Points), 56, 404, sizeSmall, colChipLt, engine.AlignLeft)
@@ -318,39 +248,19 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 
 		drawPanel(r, 572, 124, 360, 310, "Rover")
 		r.Text(ra.roverName(), 596, 154, 24, colInk, engine.AlignLeft)
-		r.Text(fmt.Sprintf("%d parts · build value %d", len(ses.Design.Cells), ses.Design.Cost()),
+		r.Text(fmt.Sprintf("%d parts", len(ses.Design.Cells)),
 			596, 194, sizeBody, colMuted, engine.AlignLeft)
-		if ses.DailyDate != "" {
-			r.Text(fmt.Sprintf("Daily credit balance: %d", prog.DailyCredits), 596, 218, sizeSmall, colNeon, engine.AlignLeft)
-			if ra.Outcome == Won {
-				r.Text(dailyBreakdown(ra.AwardedCredits), 596, 238, sizeSmall, colGood, engine.AlignLeft)
-			}
-		}
 		if exp != nil && exp.Done {
 			r.Text("Expedition complete!", 596, 240, sizeSmall, colGood, engine.AlignLeft)
-		} else if exp != nil && exp.Failed {
-			r.Text("Not enough credits to continue.", 596, 240, sizeSmall, colWarn, engine.AlignLeft)
-		} else if ra.Outcome == Won && ses.DailyDate != "" {
-			if ses.StockValue() > 0 {
-				r.Text(fmt.Sprintf("From stock: %d build credits", ses.StockValue()), 596, 290, sizeSmall, colGood, engine.AlignLeft)
-			}
-			r.Text("Credits spent to play: 0", 596, 264, sizeSmall, colMuted, engine.AlignLeft)
 		} else if ra.Outcome == Won {
 			r.Text("Ready for the next mission.", 596, 240, sizeSmall, colGood, engine.AlignLeft)
 		} else {
-			r.Text("Build another rover and try again.", 596, 240, sizeSmall, colMuted, engine.AlignLeft)
+			r.Text("Retry with your rover.", 596, 240, sizeSmall, colMuted, engine.AlignLeft)
+		}
+		if exp != nil {
+			r.Text(fmt.Sprintf("Expedition score %d", exp.Score), 56, 408, sizeSmall, colNeon, engine.AlignLeft)
 		}
 
-		if exp != nil {
-			msg := fmt.Sprintf("Budget: %d credits · expedition score %d", exp.Credits, exp.Score)
-			if exp.Lost > 0 {
-				msg = fmt.Sprintf("Lost %d credits · %d remaining", exp.Lost, exp.Credits)
-			}
-			if exp.ParReward > 0 {
-				msg = fmt.Sprintf("Under par: +%d credits · %d available", exp.ParReward, exp.Credits)
-			}
-			r.Text(msg, 56, 408, sizeSmall, colNeon, engine.AlignLeft)
-		}
 	})
 	if ses.DailyDate == "" {
 		addBack(s, func() {
@@ -408,25 +318,9 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 	}
 	if exp != nil {
 		// In an expedition a win moves on; a crash retries with what is left.
-		again := AddButton(s, 100, 470, 220, 60, "Retry", func() { ses.Design = Design{}; g.Load(SceneBuild, ses) })
+		again := AddButton(s, 100, 470, 220, 60, "Retry", func() { g.Load(SceneBuild, ses) })
 		again.Icon = IconRover
 		again.Disabled = ra.Outcome == Won || exp.Over()
-		if ra.Outcome != Won && prog.FreeRetries > 0 && exp.Lost > 0 {
-			free := AddButton(s, 340, 470, 350, 60, "Use free retry", func() {
-				p := LoadProgress(g.Host)
-				if p.FreeRetries <= 0 || exp.Lost <= 0 {
-					return
-				}
-				p.FreeRetries--
-				p.Save(g.Host)
-				exp.Credits += exp.Lost
-				exp.Lost, exp.Failed = 0, false
-				exp.Rover = Design{Cells: append([]Cell(nil), ses.Design.Cells...)}
-				SaveExpedition(g.Host, exp)
-				g.Load(SceneBuild, ses)
-			})
-			free.Icon = IconRetry
-		}
 		label := "Next mission"
 		if exp.Over() {
 			label = "Finish"
@@ -446,7 +340,7 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 	retry.Icon, retry.Primary = IconRover, ra.Outcome != Won
 	next := AddButton(s, 730, 470, 206, 60, "Next mission", func() {
 		n := NewSessionFor(g.Host, GetLevel(lvl.ID+1))
-		n.Name, n.Spare = ses.Name, ra.Salvaged // the rover and its salvage go on
+		n.Name = ses.Name
 		g.Load(SceneBuild, n)
 	})
 	next.Primary, next.Icon = true, IconRight

@@ -32,12 +32,9 @@ func launchScene(g *engine.Game, arg any) *engine.Scene {
 		drawPanel(r, 96, 124, 768, 300, "Rover")
 		// what is going out with it
 		y := 300.0
-		r.Text(fmt.Sprintf("%d parts · cost %d of %d credits", len(ses.Design.Cells), ses.Design.Cost()-ses.StockValue(), ses.Budget()-ses.StockValue()), 120, y, sizeBody, colInk, engine.AlignLeft)
-		if ses.Spare != "" {
-			r.Text(fmt.Sprintf("Salvaged %s from last mission: +%d credits", partName(ses.Spare), ses.SpareCredits()), 120, y+28, sizeSmall, colGood, engine.AlignLeft)
-		}
-		if ses.Level.ID != LevelDefs[0].ID { // salvage is a rule for later missions
-			r.Text("Finish without scraping a frame or the mast to salvage a part.", 120, y+54, sizeSmall, colMuted, engine.AlignLeft)
+		r.Text(fmt.Sprintf("%d parts · unlimited", len(ses.Design.Cells)), 120, y, sizeBody, colInk, engine.AlignLeft)
+		if lvl.FlagRequired && len(ses.Problems()) == 0 {
+			r.Text("Flag payload loaded", 120, y+30, sizeSmall, colGood, engine.AlignLeft)
 		}
 		r.Text("Tap the name to type it. Shuffle for another.", 120, y+78, sizeSmall, colMuted, engine.AlignLeft)
 	})
@@ -78,6 +75,9 @@ func launchScene(g *engine.Game, arg any) *engine.Scene {
 	shuffle.Icon = IconGear
 
 	launch := func() {
+		if len(ses.Problems()) > 0 {
+			return
+		}
 		n := CleanName(string(name))
 		if n == "" {
 			return
@@ -88,12 +88,13 @@ func launchScene(g *engine.Game, arg any) *engine.Scene {
 		p.Save(g.Host)
 		g.Load(SceneRun, ses)
 	}
-	addBack(s, func() {
+	back := addBack(s, func() {
 		ses.Name = CleanName(string(name))
 		g.Load(SceneBuild, ses)
 	})
 	goBtn := AddButton(s, 730, 470, 206, 60, "Send it out", launch)
 	goBtn.Primary, goBtn.Icon = true, IconRight
+	goBtn.Disabled = len(ses.Problems()) > 0
 
 	// first-time players: one line of coaching, pointing at the launch button
 	if tut := ses.Tut; tut != nil && !tut.Done {
@@ -105,6 +106,49 @@ func launchScene(g *engine.Game, arg any) *engine.Scene {
 		}))
 	}
 
+	var tap workshopTap
+	actions := func(l workshopLayout) []workshopAction {
+		return []workshopAction{
+			{back, l.back()},
+			{field, engine.Rect{X: l.margin, Y: l.top + 356, W: 390 - 2*l.margin, H: 68}},
+			{shuffle, engine.Rect{X: 390 - l.margin - 144, Y: l.top + 438, W: 144, H: 54}},
+			{goBtn, engine.Rect{X: l.margin, Y: l.usable() - 100, W: 390 - 2*l.margin, H: 85}},
+		}
+	}
+	s.SkipComponents = func() bool { _, p := workshop(); return p && !g.Ed.On }
+	s.DrawOverride = func(raw engine.Renderer) bool {
+		l, p := workshop()
+		if !p || g.Ed.On {
+			return false
+		}
+		r := l.canvas(raw)
+		r.Rect(0, 0, 390, l.h, workshopBg, true)
+		r.Text("Name your rover", l.margin+54, l.top+8, 21, workshopWhite, engine.AlignLeft)
+		r.Text(workshopTrim(lvl.Name, 28), l.margin+54, l.top+34, 13, workshopMuted, engine.AlignLeft)
+		panel := engine.Rect{X: l.margin, Y: l.top + 88, W: 390 - 2*l.margin, H: 242}
+		workshopPanel(r, panel, engine.RGB(68, 42, 36), workshopEdge)
+		workshopRoverPreview(r, ses.Design, engine.V(195, panel.Y+124), panel.W-24, 180)
+		r.Text(fmt.Sprintf("%d parts", len(ses.Design.Cells)), panel.X+12, panel.Y+210, 13, workshopMuted, engine.AlignLeft)
+		if lvl.FlagRequired && len(ses.Problems()) == 0 {
+			r.Text("Flag loaded", panel.X+panel.W-12, panel.Y+210, 13, colGood, engine.AlignRight)
+		}
+		a := actions(l)
+		workshopActions(r, []workshopAction{a[0], a[2], a[3]})
+		b := a[1].rect
+		edge := workshopEdge
+		if editing {
+			edge = workshopCopper
+		}
+		workshopPanel(r, b, workshopBg, edge)
+		txt := string(name)
+		if txt == "" {
+			txt = "Type a name"
+		}
+		r.Text(txt, b.X+14, b.Y+19, 22, workshopWhite, engine.AlignLeft)
+		r.Text(fmt.Sprintf("%d/%d", len(name), MaxNameLen), b.X+b.W-12, b.Y+45, 11, workshopMuted, engine.AlignRight)
+		r.Text("Tap the name to edit", l.margin, l.top+445, 12, workshopMuted, engine.AlignLeft)
+		return true
+	}
 	s.OnUpdate = func(dt float64) {
 		blink += dt
 		in := g.In
@@ -124,7 +168,9 @@ func launchScene(g *engine.Game, arg any) *engine.Scene {
 		if in.Backspace && len(name) > 0 {
 			name, editing = name[:len(name)-1], true
 		}
-		goBtn.Disabled = CleanName(string(name)) == ""
+		goBtn.Disabled = CleanName(string(name)) == "" || len(ses.Problems()) > 0
+		l, portrait := workshop()
+		tap.update(g, l, portrait && !g.Ed.On, actions(l))
 		if in.Enter && !goBtn.Disabled {
 			launch()
 		}

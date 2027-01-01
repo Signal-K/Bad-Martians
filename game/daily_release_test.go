@@ -1,7 +1,6 @@
 package game
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -58,58 +57,44 @@ func TestDailyWeekRoutes(t *testing.T) {
 	}
 }
 
-func TestDailyStockAndLedger(t *testing.T) {
-	old := Today
-	Today = func() string { return "2026-12-23" }
-	t.Cleanup(func() { Today = old })
+func TestDailyLegacyStockLedgerRetainedButNotUsed(t *testing.T) {
 	h := newHarness(t)
-	yesterday, _ := DailyMissionFor("2026-12-22")
-	today, _ := DailyMissionFor(Today())
-	for i := 0; i < 2; i++ {
-		ses := newDailySession(h.h, yesterday)
-		ses.Design = Design{Cells: []Cell{{0, 0, KGripMotor}, {0, 1, KMast}}}
-		h.g.Load(SceneResult, &ResultArg{Session: ses, Outcome: Won, Stars: 1})
-		h.frames(2, engine.Input{})
-		next := newDailySession(h.h, today)
-		if next.Stock[KGripMotor] != 1 || next.StockValue() != 0 || newDailySession(h.h, yesterday).Stock[KGripMotor] != 0 {
-			t.Fatal("stock not isolated")
-		}
-		next.Design = Design{Cells: []Cell{{0, 0, KGripMotor}, {1, 0, KGripMotor}, {1, 1, KMast}}}
-		if next.StockValue() != 6 || next.Budget() != today.Level.Credits+6 || next.Level.PartLimit(KGripMotor) != today.Level.PartLimit(KGripMotor) {
-			t.Fatal("overcredited or changed kit")
-		}
-		next.Design = Design{}
-		if next.StockValue() != 0 || LoadProgress(h.h).DailyCredits != dailyBaseCredits {
-			t.Fatal("stock converted to currency")
-		}
+	m, _ := DailyMissionFor("2026-12-23")
+	p := LoadProgress(h.h)
+	p.DailySalvage = map[string]Kind{"2026-12-22": KGripMotor}
+	p.DailyCredits = 6
+	p.Save(h.h)
+	s := newDailySession(h.h, m)
+	s.Design = Design{Cells: []Cell{{0, 0, KGripMotor}, {1, 0, KGripMotor}, {1, 1, KMast}}}
+	if len(s.Problems()) != 0 || len(s.Stock) != 0 {
+		t.Fatal("legacy stock affected unlimited builder")
+	}
+	h.g.Load(SceneResult, &ResultArg{Session: s, Outcome: Won, Stars: 1})
+	h.frames(2, engine.Input{})
+	q := LoadProgress(h.h)
+	if q.DailyCredits != 6 || q.DailySalvage["2026-12-22"] != KGripMotor || len(q.DailySalvage) != 1 {
+		t.Fatal("legacy ledger rewritten")
 	}
 }
 
-func TestDailyPreviewAndReplay(t *testing.T) {
+func TestDailyPreviewAndReplayWithoutEconomy(t *testing.T) {
 	old := Today
 	Today = func() string { return "2026-12-23" }
-	t.Cleanup(func() { Today = old })
+	defer func() { Today = old }()
 	for _, date := range []string{"2026-12-22", "2026-12-23"} {
 		h := newHarness(t)
 		m, _ := DailyMissionFor(date)
 		h.g.Load(SceneDaily, dailyCalendarDate(date))
 		h.frames(2, engine.Input{})
-		bonus := 0
-		if date == Today() {
-			bonus = m.Reward.Credits
-		}
-		want := fmt.Sprintf("2 base + %d day bonus = %d credits", bonus, 2+bonus)
-		if !strings.Contains(sceneText(h), want) {
+		if !strings.Contains(sceneText(h), "Unlimited parts") {
 			t.Fatal(sceneText(h))
 		}
 		for i := 0; i < 2; i++ {
 			h.g.Load(SceneResult, &ResultArg{Session: newDailySession(h.h, m), Outcome: Won, Stars: 1})
 			h.frames(2, engine.Input{})
-			if i == 1 {
-				want = "Replay +0 credits"
-			}
-			if !strings.Contains(sceneText(h), want) || LoadProgress(h.h).DailyCredits != bonus+2 {
-				t.Fatal(sceneText(h))
+			p := LoadProgress(h.h)
+			if p.DailyCredits != 0 || p.FreeRetries != 0 || !dailyCompletion(p, m) {
+				t.Fatal("completion or economy mismatch")
 			}
 		}
 	}

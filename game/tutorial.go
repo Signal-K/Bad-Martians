@@ -51,7 +51,7 @@ func (t *Tutorial) BuildStep(d Design) int {
 }
 
 var tutBuildText = [...]string{
-	tutBeam:  "Drag the Beam onto the glowing cells.",
+	tutBeam:  "Select Beam, then tap a highlighted cell.",
 	tutWheel: "Put a Free wheel under the front end.",
 	tutMotor: "Put a Motor wheel under the back end.",
 	tutMast:  "Stand the Navcam mast on top.",

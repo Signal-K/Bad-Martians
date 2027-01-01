@@ -1,7 +1,7 @@
 {
   "date": "2026-12-29",
   "title": "Sand tide",
-  "story": "A dust front buried two pressure gauges. The dark strip between them is loose sand.",
+  "story": "Drive to the finish. Collect all 2 marked samples for the survey star.",
   "reward": {
     "credits": 4,
     "free_retry": 1
@@ -11,7 +11,7 @@
     "physics_version": 1,
     "id": 140,
     "name": "Sand tide",
-    "blurb": "Keep rolling through the soft middle.",
+    "blurb": "120 m course. 2 survey samples along the route.",
     "theme": {
       "biome": "dunes"
     },

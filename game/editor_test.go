@@ -78,15 +78,17 @@ func TestEditorHostFlag(t *testing.T) {
 		t.Fatal("toggle key should open the editor")
 	}
 	// An edit made in the editor survives closing it: move a button, then play.
-	b := h.button("Sign in")
-	x := b.X
+	// Option C locates account in the corner under the editor dock. Use a
+	// visible route object instead, and assert its authored original position.
+	b := h.button("Polar Ice Caps")
+	x, y := b.X, b.Y
 	h.click(b.X+b.W/2, b.Y+b.H/2)
 	h.g.Tick(engine.FixedDT, engine.Input{Pointer: engine.V(b.X+b.W/2, b.Y+b.H/2), Down: true})
 	h.g.Tick(engine.FixedDT, engine.Input{Pointer: engine.V(b.X+b.W/2, b.Y+b.H/2+30), Down: true})
 	h.g.Tick(engine.FixedDT, engine.Input{})
 	h.g.Tick(engine.FixedDT, engine.Input{ToggleEdit: true})
-	if h.button("Sign in").X != x || h.button("Sign in").Y != 466+30 {
-		t.Fatalf("button should have moved down only: %v,%v", h.button("Sign in").X, h.button("Sign in").Y)
+	if b.X != x || b.Y != y+30 {
+		t.Fatalf("button should have moved down only: %v,%v", b.X, b.Y)
 	}
 }
 

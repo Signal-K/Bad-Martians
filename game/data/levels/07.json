@@ -3,7 +3,7 @@
   "physics_version": 1,
   "id": 7,
   "name": "Low Power",
-  "blurb": "The batteries can drive one motor wheel. Let the others roll.",
+  "blurb": "Rolling ground. Compare powered wheels and passive wheels.",
   "theme": {
     "biome": "plains"
   },

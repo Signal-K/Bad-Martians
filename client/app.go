@@ -21,6 +21,7 @@ type App struct {
 	G *engine.Game
 	r *ebitenRenderer
 
+	owner   string // host storage namespace currently used by this app
 	mu      sync.Mutex
 	refresh bool    // refresh a progress screen on the next update
 	pending string  // scene a host asked to open, applied on the next Update
@@ -31,7 +32,65 @@ type App struct {
 	touching bool
 	touchID  int // the finger the pointer follows
 
-	fbW, fbH int // framebuffer size from the last Layout, in device pixels
+	// Browser UI pointer edges are queued so a short tap or rapid drag cannot
+	// lose its press origin between fixed simulation steps. The flight/drive
+	// scenes still use the native Ebitengine multi-touch snapshot unchanged.
+	pointerEdges   []pointerEdge
+	pointerPos     engine.Vec2 // normalized DOM canvas coordinates
+	pointerHeld    bool
+	pointerAdapter bool
+	fbW, fbH       int // framebuffer size from the last Layout, in device pixels
+}
+
+type pointerEdge struct {
+	point engine.Vec2
+	down  bool
+}
+
+// BrowserPointer accepts an ordinary primary pointer event on the actual game
+// canvas. Normalized coordinates remain correct at high DPR and framebuffer cap.
+// move carries the current pointer, down/up preserve both edge coordinates.
+func (a *App) BrowserPointer(kind string, x, y float64) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.pointerPos = engine.V(x, y)
+	a.pointerAdapter = true
+	switch kind {
+	case "down":
+		a.pointerEdges = append(a.pointerEdges, pointerEdge{a.pointerPos, true})
+	case "up":
+		a.pointerEdges = append(a.pointerEdges, pointerEdge{a.pointerPos, false})
+	case "cancel":
+		a.pointerEdges = append(a.pointerEdges, pointerEdge{engine.V(-1, -1), false})
+	}
+}
+func (a *App) applyBrowserPointer(in engine.Input) engine.Input {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	scene := a.G.Scene()
+	if scene == nil {
+		return in
+	}
+	// The navigation and workshop UI is single-primary-pointer. Leave the drive
+	// joystick's independently tracked Ebitengine touch IDs wholly untouched.
+	if scene.Name != game.SceneMap && scene.Name != game.SceneMenu && scene.Name != game.SceneBuild && scene.Name != game.SceneLaunch {
+		a.pointerEdges = nil
+		a.pointerHeld = false
+		return in
+	}
+	if !a.pointerAdapter {
+		return in
+	}
+	v := a.pointerPos
+	if len(a.pointerEdges) > 0 {
+		edge := a.pointerEdges[0]
+		a.pointerEdges = a.pointerEdges[1:]
+		a.pointerHeld = edge.down
+		v = edge.point
+	}
+	in.Pointer = a.toVirtual(int(v.X*float64(a.fbW)), int(v.Y*float64(a.fbH)))
+	in.Down = a.pointerHeld
+	return in
 }
 
 // New builds the app. If scene names a registered scene it opens that scene on
@@ -40,14 +99,9 @@ func New(host engine.Host, scene string) *App {
 	g := engine.NewGame(game.ScreenW, game.ScreenH, host)
 	game.Setup(g)
 	if scene == "" || !g.OpenStandalone(scene) {
-		if game.FirstOpen(host) { // a new player builds and drives before reading anything
-			game.Track(host, game.EvFirstOpen, map[string]any{"route": "bay"})
-			g.Load(game.SceneBuild, game.FirstMissionSession(host))
-		} else {
-			g.Load(game.SceneMap, nil)
-		}
+		game.StartPlayer(g)
 	}
-	return &App{G: g, r: newRenderer()}
+	return &App{G: g, r: newRenderer(), owner: string(host.Load("lifecycle_owner"))}
 }
 
 // Open asks the app to switch to a scene on its fixture. Safe from any goroutine.
@@ -113,10 +167,16 @@ func (a *App) readInput() engine.Input {
 	in.Cancel = inpututil.IsKeyJustPressed(ebiten.KeyEscape)
 	_, wheelY := ebiten.Wheel()
 	in.Wheel = -wheelY // browser and desktop wheel offsets are positive up
-	in.Left = ebiten.IsKeyPressed(ebiten.KeyArrowLeft) || ebiten.IsKeyPressed(ebiten.KeyA)
-	in.Right = ebiten.IsKeyPressed(ebiten.KeyArrowRight) || ebiten.IsKeyPressed(ebiten.KeyD)
-	in.Up = ebiten.IsKeyPressed(ebiten.KeyArrowUp) || ebiten.IsKeyPressed(ebiten.KeyW)
-	in.DownKey = ebiten.IsKeyPressed(ebiten.KeyArrowDown) || ebiten.IsKeyPressed(ebiten.KeyS)
+	// A browser tab or native window losing focus must not leave a drive
+	// command active while the corresponding key-up goes elsewhere.
+	// Ebitengine releases its keys on blur; this also gates hidden/unfocused
+	// documents immediately. Pointer/touch sampling stays unchanged.
+	if ebiten.IsFocused() {
+		in.Left = ebiten.IsKeyPressed(ebiten.KeyArrowLeft) || ebiten.IsKeyPressed(ebiten.KeyA)
+		in.Right = ebiten.IsKeyPressed(ebiten.KeyArrowRight) || ebiten.IsKeyPressed(ebiten.KeyD)
+		in.Up = ebiten.IsKeyPressed(ebiten.KeyArrowUp) || ebiten.IsKeyPressed(ebiten.KeyW)
+		in.DownKey = ebiten.IsKeyPressed(ebiten.KeyArrowDown) || ebiten.IsKeyPressed(ebiten.KeyS)
+	}
 	in.Typed = ebiten.AppendInputChars(nil)
 	in.Backspace = inpututil.IsKeyJustPressed(ebiten.KeyBackspace) || inpututil.KeyPressDuration(ebiten.KeyBackspace) > 20 && inpututil.KeyPressDuration(ebiten.KeyBackspace)%3 == 0
 	in.Enter = inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeyNumpadEnter)
@@ -165,12 +225,18 @@ func (a *App) Update() error {
 	txt := a.text
 	a.text = nil
 	a.mu.Unlock()
-	if p != "" {
+	owner := string(a.G.Host.Load("lifecycle_owner"))
+	if owner != a.owner {
+		a.owner = owner
+		// A different owner must not inherit the previous owner's live session.
+		game.StartPlayer(a.G)
+		txt = nil
+	} else if p != "" {
 		a.G.OpenStandalone(p)
 	} else if refresh && a.G.Scene() != nil && a.G.Scene().Name == game.SceneMap {
 		a.G.Load(game.SceneMap, nil)
 	}
-	in := a.readInput()
+	in := a.applyBrowserPointer(a.readInput())
 	if txt != nil {
 		in.Replace, in.Replacing = *txt, true
 	}

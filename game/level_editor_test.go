@@ -276,23 +276,23 @@ func TestEditorEditSaveReloadPlaytestLoop(t *testing.T) {
 func TestEditorValidationPanelAndBlocksBadSaves(t *testing.T) {
 	h := openEditor(t)
 	h.clickButton("Level")
-	h.clickButton("Prop credits")
-	replaceText(h, "28") // the host echoes the old value when a prompt is cancelled
+	h.clickButton("Prop length")
+	replaceText(h, "80") // the host echoes the old value when a prompt is cancelled
 	if !h.button("Undo").Disabled {
 		t.Fatal("a no-op prompt cancel must not add an undo step")
 	}
 	if !strings.Contains(sceneDrawText(h), "No change") {
 		t.Fatal("a no-op prompt cancel should report No change")
 	}
-	h.clickButton("Prop credits")
+	h.clickButton("Prop length")
 	replaceText(h, "2")
 	if h.button("Save").Disabled != true || h.button("Playtest").Disabled != true {
 		t.Fatal("invalid level must disable Save and Playtest")
 	}
 	h.clickButton("Validate")
 	text := sceneDrawText(h)
-	if !strings.Contains(text, "credits 2 outside 4..60") {
-		t.Fatalf("validation panel does not list the credit problem:\n%s", text)
+	if !strings.Contains(text, "length 2 outside 40..400") {
+		t.Fatalf("validation panel does not list the length problem:\n%s", text)
 	}
 	if _, ok := lastEvent(h, "export_level"); ok {
 		t.Fatal("export should be disabled before an explicit export")

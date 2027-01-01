@@ -1,7 +1,7 @@
 {
   "date": "2027-01-01",
-  "title": "First light",
-  "story": "Two solar wings woke up facing away from sunrise. Their hinges sit on opposite slopes.",
+  "title": "Morning slopes",
+  "story": "Drive to the finish. Collect all 2 marked samples for the survey star.",
   "reward": {
     "credits": 4,
     "free_retry": 1
@@ -10,8 +10,8 @@
     "schema_version": 1,
     "physics_version": 1,
     "id": 143,
-    "name": "First light",
-    "blurb": "Survey both wings in low gravity.",
+    "name": "Morning slopes",
+    "blurb": "108 m course. 2 survey samples along the route.",
     "theme": {
       "biome": "plains"
     },

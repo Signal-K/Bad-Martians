@@ -65,7 +65,7 @@
   // A private row per browser avoids two devices overwriting each other's
   // unsent saves. Campaign achievements merge; consumables and checkpoints use
   // the most recently edited value. Legacy local saves are adopted only once.
-  const saveKeys = ['hm.progress', 'hm.tutorial', 'hm.school', 'expedition-v1'];
+  const saveKeys = ['hm.progress', 'hm.tutorial', 'hm.school', 'expedition-v1', 'hm.lifecycle.v1', 'hm.training.knowledge.v1'];
   const storageKey = (k) => 'hm.' + k;
   let owner = null, syncing = false, syncAgain = false, syncFailed = false, synced = false, lastSync = 0;
   const device = (() => {
@@ -126,7 +126,8 @@
     for (const [date, amount] of Object.entries(b.daily_credit_grants || {})) {
       out.daily_credit_grants[date] = Math.max(Number(amount) || 0, Number(out.daily_credit_grants[date]) || 0);
     }
-    out.daily_credits = Object.values(out.daily_credit_grants).reduce((sum, amount) => sum + (Number(amount) || 0), 0);
+    out.daily_credits = Math.max(Number(a.daily_credits) || 0, Number(b.daily_credits) || 0, Object.values(out.daily_credit_grants).reduce((sum, amount) => sum + (Number(amount) || 0), 0));
+    out.free_retries = Math.max(Number(a.free_retries) || 0, Number(b.free_retries) || 0);
     out.unlocked_parts = Array.from(new Set([...(a.unlocked_parts || []), ...(b.unlocked_parts || [])]));
     return out;
   }
@@ -140,6 +141,14 @@
         let p = {};
         for (const e of entries) p = mergeProgress(p, parseProgress(e.value));
         result[key] = { time: latest.time, value: JSON.stringify(p) };
+      } else if (key === 'hm.lifecycle.v1') {
+        let checkpoint = {}; try { checkpoint = JSON.parse(latest.value); } catch {}
+        // All valid saved checkpoints imply the player started.
+        result[key] = {time: latest.time, value: JSON.stringify({...checkpoint, started: true})};
+      } else if (key === 'hm.training.knowledge.v1') {
+        const answers = {};
+        for (const entry of entries) { try { for (const [id, correct] of Object.entries(JSON.parse(entry.value))) { if (correct === true) answers[id] = true; } } catch {} }
+        result[key] = {time: latest.time, value: JSON.stringify(answers)};
       } else if (key === 'hm.school') {
         result[key] = { time: latest.time, value: String(Math.max(...entries.map(e => Number(e.value) || 0))) };
       } else if (key === 'hm.tutorial') {
@@ -574,6 +583,12 @@
       if (shared && shared.token && shared.record && shared.record.collectionName === 'users') auth = { token: shared.token, record: shared.record };
     } catch {}
   }
+  // The previous quiz key was global; do not expose an unattributable
+  // old value to an account or to a signed-out guest on a shared browser.
+  for (const k of ['hm.lifecycle.v1', 'hm.training.knowledge.v1']) {
+    if (LS.get('hm.sync.legacyOwner') && !LS.get('hm.sync.guest.' + k) &&
+        !(auth && LS.get('hm.sync.local.' + auth.record.id + '.' + k))) LS.del(storageKey(k));
+  }
   if (auth) activateOwner(auth.record.id);
   render();
   if (auth && !DEMO) {
@@ -617,7 +632,7 @@
     if (!Array.isArray(cells) || !cells.length || cells.length > 60 ||
         cells.some(c => !Number.isInteger(c.X) || !Number.isInteger(c.Y) ||
           c.X<0 || c.X>11 || c.Y<0 || c.Y>4 ||
-          !['frame','wheel','motor','grip_motor','mast'].includes(c.K))) return;
+          !['frame','wheel','motor','grip_motor','mast','flag_payload'].includes(c.K))) return;
     const canvas = document.createElement('canvas');
     canvas.width=720; canvas.height=960;
     canvas.setAttribute('role','img');
@@ -643,7 +658,9 @@
     }
     for(const c of cells){
       const [x,y]=point(c);
-      if(c.K==='mast') {
+      if(c.K==='flag_payload') {
+ rect(x-.27*z,y-.13*z,.54*z,.26*z,'#394c5d');line(x,y,x,y-.65*z,'#dedfe0',.075*z);ctx.fillStyle='#f6944c';ctx.beginPath();ctx.moveTo(x,y-.65*z);ctx.lineTo(x+.47*z,y-.50*z);ctx.lineTo(x,y-.30*z);ctx.closePath();ctx.fill();
+ } else if(c.K==='mast') {
         rect(x-.14*z,y-.3*z,.28*z,.63*z,'#394c5d');rect(x-.30*z,y-.48*z,.6*z,.22*z,'#7ecadf');
         circle(x-.14*z,y-.37*z,.07*z,'#172638');circle(x+.14*z,y-.37*z,.07*z,'#172638');
       } else if(c.K==='frame'){
@@ -814,7 +831,7 @@
 
   window.haphazard = {
     photo: (name, bytes) => { photo(name, bytes); },
-    load: (k) => LS.get('hm.' + k),
+    load: (k) => k === 'lifecycle_owner' ? (owner || 'guest') : LS.get('hm.' + k),
     save: (k, v) => saveGame(k, v),
     emit: (ev, json) => {
       let p; try { p = JSON.parse(json); } catch { return; }

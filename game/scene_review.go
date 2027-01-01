@@ -34,8 +34,7 @@ func reviewScene(g *engine.Game, arg any) *engine.Scene {
 		r.Text(fmt.Sprintf("Mission Control wants a second opinion on the navcam's terrain read for Mission %d.", lvl.ID),
 			28, 54, sizeBody, colMuted, engine.AlignLeft)
 		drawPanel(r, 20, 116, ScreenW-40, 164, "Navcam strip")
-		drawChip(r, 28, 288, IconCredit, fmt.Sprintf("+%d credits", ses.Bonus()), colChip)
-		drawChip(r, 28+textW(fmt.Sprintf("+%d credits", ses.Bonus()), sizeBody)+60, 288, IconReview,
+		drawChip(r, 28, 288, IconReview,
 			fmt.Sprintf("%d/%d reviewed", len(ses.Labels), n), colChipLt)
 	})
 	for i := 0; i < n; i++ {
@@ -84,7 +83,7 @@ func reviewScene(g *engine.Game, arg any) *engine.Scene {
 		}
 	}
 	AddDraw(s, 5, func(_ engine.Camera, r engine.Renderer) {
-		r.Text("Each review earns +1 build credit. Some panels are calibration images: get those right for +2 more.",
+		r.Text("Review the terrain to help calibrate the science labels.",
 			20, 414, sizeSmall, colMuted, engine.AlignLeft)
 	})
 	addBack(s, func() { g.Load(ra.Return, ra.ReturnArg) })

@@ -189,7 +189,7 @@ func TestFrozenTrackVersionedReplay(t *testing.T) {
 			t.Fatalf("forged %d win accepted", claim.RulesVersion)
 		}
 	}
-	if RunVersionFor(135) != FrozenRunVersion || RunVersionFor(138) != FrozenRunVersion || RunVersionFor(141) != FrozenRunVersion || RunVersionFor(1) != RulesVersion {
+	if RunVersionFor(135) != UnlimitedRunVersion || RunVersionFor(138) != UnlimitedRunVersion || RunVersionFor(141) != UnlimitedRunVersion || RunVersionFor(1) != UnlimitedRunVersion || RunVersionFor(131) != FlagRunVersion {
 		t.Fatal("unexpected client version mapping")
 	}
 	for _, id := range []int{138, 141} {

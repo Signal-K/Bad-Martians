@@ -70,3 +70,63 @@ func TestStickFollowsItsOwnFinger(t *testing.T) {
 		t.Fatal("a sliding finger grabbed the stick")
 	}
 }
+
+func TestKeyboardStickMirrorsExistingDriveAxes(t *testing.T) {
+	h, s := stickInRun(t)
+	cases := []struct {
+		name         string
+		input        engine.Input
+		wantX, wantY float64
+	}{
+		{"right", engine.Input{Right: true}, 1, 0},
+		{"left", engine.Input{Left: true}, -1, 0},
+		{"up", engine.Input{Up: true}, 0, 1},
+		{"down", engine.Input{DownKey: true}, 0, -1},
+		{"diagonal", engine.Input{Right: true, Up: true}, 1, 1},
+		{"opposites keep established precedence", engine.Input{Left: true, Right: true, Up: true, DownKey: true}, -1, -1},
+		{"release", engine.Input{}, 0, 0},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			h.frames(2, c.input)
+			gotX, gotY := s.DriveInput(c.input)
+			if gotX != c.wantX || gotY != c.wantY {
+				t.Fatalf("effective axes %v,%v want %v,%v", gotX, gotY, c.wantX, c.wantY)
+			}
+			want := engine.V(c.wantX*s.R, -c.wantY*s.R)
+			if l := want.Len(); l > s.R {
+				want = want.Mul(s.R / l)
+			}
+			if s.visualKnob().Sub(want).Len() > 1e-9 {
+				t.Fatalf("knob %v want %v", s.visualKnob(), want)
+			}
+			if s.Held() || s.X != 0 || s.Y != 0 {
+				t.Fatal("keyboard mutated touch ownership/state")
+			}
+		})
+	}
+}
+
+func TestKeyboardStickMixedTouchReturnsToFinger(t *testing.T) {
+	h, s := stickInRun(t)
+	finger := engine.Touch{ID: 7, Pos: s.Home.Add(engine.V(s.R*.5, 0))}
+	in := touches(finger)
+	in.Up = true
+	h.frames(2, in)
+	if !s.Held() || s.X != .5 || s.Y != 0 {
+		t.Fatal("raw touch changed")
+	}
+	raw := s.knob
+	x, y := s.DriveInput(in)
+	if x != .5 || y != 1 || s.visualKnob().Y >= 0 {
+		t.Fatal("mixed drive and lean not mirrored")
+	}
+	h.frames(2, touches(finger))
+	if s.visualKnob() != raw || !s.Held() {
+		t.Fatal("key release did not restore finger")
+	}
+	h.frames(2, engine.Input{})
+	if s.visualKnob() != (engine.Vec2{}) || s.Held() {
+		t.Fatal("release did not centre stick")
+	}
+}

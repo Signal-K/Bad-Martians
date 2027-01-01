@@ -3,7 +3,7 @@
   "physics_version": 1,
   "id": 6,
   "name": "Narrow Bay",
-  "blurb": "The lander bay is three columns wide. Build compact.",
+  "blurb": "A narrow route through rolling ground. Test your balance.",
   "theme": {
     "biome": "ridge"
   },

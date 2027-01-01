@@ -38,9 +38,19 @@ func cardY(i int) float64 { return bSideY + float64(i)*(bCardH+bCardG) }
 // skipBox is the tutorial's Skip button, in the top bar.
 var skipBox = engine.Rect{X: 560, Y: 10, W: 84, H: 44}
 
-// bayToolsFor is the parts tray for a level's mission kit; the eraser stays.
+// Every builder offers every part; the eraser stays.
 func bayToolsFor(l *Level) []Kind {
-	return append(l.KitParts(), "")
+	return []Kind{KFrame, KWheel, KMotor, KGripMotor, KMast, ""}
+}
+
+// Mission cargo has its own bay slot, outside the build grid and regular tray.
+func payloadSlotRect() engine.Rect {
+	if engine.Overscan.Y > 128 {
+		// Portrait has room above the grid: give cargo a full-width, readable
+		// horizontal section rather than shrinking the landscape side card.
+		return engine.Rect{X: bGX, Y: -92, W: bCell * GridW, H: 170}
+	}
+	return engine.Rect{X: 808, Y: 112, W: 136, H: 150}
 }
 
 // CanAdd is how many more of part k fit in the budget: the number on its tray
@@ -49,6 +59,9 @@ func CanAdd(d Design, k Kind, budget int) int {
 	p, ok := PartOf(k)
 	if !ok {
 		return 0
+	}
+	if k == KFlagPayload {
+		return GridW * GridH
 	}
 	if k == KMast {
 		for _, c := range d.Cells {
@@ -133,10 +146,6 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 	ses := arg.(*Session)
 	lvl := ses.Level
 	s := newScene()
-	// A rover carried over (Retry) is kept only if it fits this mission's budget.
-	if len(ses.Design.Cells) > 0 && !ses.Fits() {
-		ses.Design = Design{}
-	}
 	tool := KWheel
 	painting := false
 	lastCell := [2]int{-1, -1}
@@ -147,16 +156,18 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 	// tray gesture state
 	var press engine.Vec2
 	trayDown, swiped, dragging := false, false, false
+	payloadDown := false
 	var dragKind Kind = "-"
 	blk, dragBlock := -1, -1   // selected / dragged shapes block, -1 for none
 	idea, ideaUntil := -1, 0.0 // block whose idea the status line shows, and until when
 	tip, tipUntil := "", 0.0   // what the picked part does, shown in the status line
 	guide := false             // the parts guide overlay is open
-	var bayButtons []*Button   // hidden while the guide is open
+	var payloadButton *Button
+	var bayButtons []*Button // hidden while the guide is open
 	tut := ses.Tut
-	// The tray comes from the mission kit; a level can leave out a part or
-	// limit how many it carries.
+	// All builder trays offer all parts.
 	tools := bayToolsFor(lvl)
+	tileW := bTileW
 	lesson := LessonOf(ses)
 	// The shapes sidebar is a crutch for the first two missions and the shape
 	// school; after that players build from the parts tray.
@@ -199,12 +210,12 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 		return 0
 	}
 	tileX := func(i int) float64 { // right of the guide tile, left of GO
-		return bGuideX + bGuideW + bTileGap + float64(i)*(bTileW+bTileGap)
+		return bGuideX + bGuideW + bTileGap + float64(i)*(tileW+bTileGap)
 	}
 	tileAt := func(p engine.Vec2) (Kind, bool) {
 		for i, k := range tools {
 			x := tileX(i)
-			if p.X >= x && p.X <= x+bTileW && p.Y >= bTrayY+8 && p.Y <= bTrayY+8+bTileH {
+			if p.X >= x && p.X <= x+tileW && p.Y >= bTrayY+8 && p.Y <= bTrayY+8+bTileH {
 				return k, true
 			}
 		}
@@ -284,7 +295,7 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 			drawTestDrop(r, cam, lvl.Terrain, testRover, testT)
 			return
 		}
-		bay := lvl.BayWidth()
+		bay := GridW
 		for cy := 0; cy < GridH; cy++ { // sockets
 			for cx := 0; cx < GridW; cx++ {
 				x, y := cellXY(cx, cy)
@@ -302,13 +313,6 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 		if bay < GridW { // the bay wall
 			x, _ := cellXY(bay, 0)
 			r.Rect(x-2, bGY, 4, bCell*GridH, colWarn.Alpha(200), true)
-		}
-		if rl := RuleLine(lvl.LevelDef); rl != "" && ses.Exp == nil {
-			w := textW(rl, sizeSmall+1) + 24
-			cx := bGX + bCell*GridW/2
-			r.Rect(cx-w/2, bGY+6, w, 28, colSpace.Alpha(220), true)
-			outline(r, cx-w/2, bGY+6, w, 28, colNeon.Alpha(160))
-			r.Text(rl, cx, bGY+11, sizeSmall+1, colNeon, engine.AlignCenter)
 		}
 		// hover: where a part would go, and the beams it would snap to
 		hover, hk := [2]int{-1, -1}, tool
@@ -473,12 +477,7 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 			}
 			status(msg, sizeSmall+1, colNeon)
 		case clock < tipUntil:
-			if stock := ses.Stock[tool]; stock > 0 {
-				fitted := min(stock, countPart(ses.Design, tool))
-				status(fmt.Sprintf("%s · %d fitted from stock, %d available.", partName(tool), fitted, stock-fitted), sizeSmall, colChipLt)
-			} else {
-				status(tip, sizeSmall, colChipLt)
-			}
+			status(tip, sizeSmall, colChipLt)
 		case idea >= 0 && clock < ideaUntil:
 			status(Blocks[idea].Idea, sizeSmall, colChipLt)
 		case !lastWhy.Empty():
@@ -494,24 +493,7 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 		default:
 			status("Ready. Test to see how it sits, or GO to drive.", sizeSmall, colGood)
 		}
-		used, budget := ses.Design.Cost()-ses.StockValue(), ses.Budget()-ses.StockValue()
-		col := colChip
-		if used > budget {
-			col = colWarn
-		}
-		txt := fmt.Sprintf("%d / %d", used, budget)
-		if ses.Exp != nil {
-			txt = fmt.Sprintf("Credits %d / %d", used, budget)
-		}
-		w := textW(txt, sizeBody) + 46
-		if tall() {
-			r.Text(txt, 785, 8, 22, colNeon, engine.AlignRight)
-		} else {
-			drawChip(r, testBtn.X-14-w, 8, IconCredit, txt, col)
-		}
-		if ses.Spare != "" { // salvage from the mission before, under the budget it raised
-			r.Text(fmt.Sprintf("+%d salvaged %s", ses.SpareCredits(), partNoun(ses.Spare, 1)), testBtn.X-14, 46, sizeSmall, colGood, engine.AlignRight)
-		}
+		r.Text("Unlimited parts", testBtn.X-18, 8, sizeSmall, colGood, engine.AlignRight)
 		// shapes sidebar backing
 		if showShapes {
 			sideB := cardY(len(Blocks)) + 2 // stop above the course map's label
@@ -588,7 +570,7 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 			p, _ := PartOf(k)
 			name = p.Name
 		}
-		b := AddButton(s, tileX(i), bTrayY+8, bTileW, bTileH, name, func() {
+		b := AddButton(s, tileX(i), bTrayY+8, tileW, bTileH, name, func() {
 			if !swiped {
 				pick(k)
 				stopTest()
@@ -597,7 +579,6 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 		bayButtons = append(bayButtons, b)
 		b.Custom = func(b *Button, r engine.Renderer) {
 			sel := tool == k && blk < 0
-			n := ses.CanAdd(k)
 			fill, line := colPanel, colInk.Alpha(150)
 			if sel {
 				fill, line = colPanel2, colNeon
@@ -611,47 +592,76 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 				outline(r, b.X-3, b.Y-3, b.W+6, b.H+6, colNeon.Alpha(110))
 			}
 			cx := b.X + b.W/2
-			label, does, cost := "Erase", "Takes parts off", "free"
+			label, does := "Erase", "Takes parts off"
 			if k == "" {
 				drawIcon(r, IconErase, cx, b.Y+32, 32, colWarn)
 			} else {
 				p, _ := PartOf(k)
-				if k == KMast { // the camera head stands tall: sit it lower and smaller
+				if k == KMast || k == KFlagPayload { // the tall part heads stands tall: sit it lower and smaller
 					drawPart(r, k, engine.V(cx, b.Y+42), 28, 0)
 				} else {
 					drawPart(r, k, engine.V(cx, b.Y+32), 40, 0)
 				}
-				label, does, cost = p.Name, p.Does, fmt.Sprintf("%d cr", p.Cost)
+				label, does = p.Name, p.Does
 			}
 			ink, sub := colInk, colNeon
-			if k != "" && n == 0 && k != KMast {
-				ink, sub = colMuted, colMuted
-			}
+
 			if k == "" {
 				sub = colMuted
 			}
-			r.Text(label, cx, b.Y+56, sizeSmall, ink, engine.AlignCenter)
-			if daily && k != "" {
-				if left := ses.Stock[k] - countPart(ses.Design, k); left > 0 {
-					does = fmt.Sprintf("%d in stock", left)
-					cost = "free"
-				}
-			}
+			r.Text(label, cx, b.Y+56, min(float64(sizeSmall), (tileW-8)/(.6*float64(len([]rune(label))))), ink, engine.AlignCenter)
 			r.Text(does, cx, b.Y+76, min(float64(sizeSmall), 94/(.6*float64(len([]rune(does))))), sub, engine.AlignCenter)
-			r.Text(cost, b.X+8, b.Y+6, sizeSmall, colMuted, engine.AlignLeft)
-			if k != "" { // quantity badge: how many more fit
-				bc := colChip
-				if n == 0 {
-					bc = colStarOff
-				}
-				c := engine.V(b.X+b.W-16, b.Y+16)
-				r.Circle(c, 13, bc, true)
-				r.Circle(c, 13, colInk, false)
-				r.Text(fmt.Sprint(n), c.X, c.Y-8, sizeSmall, colInk, engine.AlignCenter)
-			}
+
 		}
 	}
 
+	// A mission's payload has its own slot on the right of the grid, never in
+	// the ordinary parts tray. Tap to select or drag directly onto a frame.
+	if lvl.FlagRequired {
+		slot := payloadSlotRect()
+		b := AddButton(s, slot.X, slot.Y, slot.W, slot.H, "Flag payload", func() {
+			if !swiped {
+				pick(KFlagPayload)
+				stopTest()
+			}
+		}).Pin(0, 0)
+		payloadButton = b
+		bayButtons = append(bayButtons, b)
+		b.Custom = func(b *Button, r engine.Renderer) {
+			fill, line := colPanel, colMars
+			if tool == KFlagPayload && blk < 0 {
+				fill, line = colPanel2, colNeon
+			}
+			if b.Held {
+				fill = colInk.Alpha(40)
+			}
+			r.Rect(b.X, b.Y, b.W, b.H, fill, true)
+			outline(r, b.X, b.Y, b.W, b.H, line)
+			status, ink := "Required", colWarn
+			for _, c := range ses.Design.Cells {
+				if c.K == KFlagPayload {
+					status, ink = "Mount on frame", colWarn
+					if k, ok := ses.Design.At(c.X, c.Y-1); ok && k == KFrame {
+						status, ink = "Loaded", colGood
+					}
+				}
+			}
+			if engine.Overscan.Y > 128 {
+				r.Text("PAYLOAD", b.X+24, b.Y+13, 24, colMars, engine.AlignLeft)
+				drawFlagRack(r, engine.V(b.X+86, b.Y+113), 72, true)
+				r.Text("Flag", b.X+164, b.Y+58, 34, colInk, engine.AlignLeft)
+				r.Text(status, b.X+164, b.Y+109, 27, ink, engine.AlignLeft)
+				r.Text("Tap or drag", b.X+b.W-25, b.Y+74, 23, colMuted, engine.AlignRight)
+			} else {
+				cx := b.X + b.W/2
+				r.Text("PAYLOAD", cx, b.Y+9, 14, colMars, engine.AlignCenter)
+				drawFlagRack(r, engine.V(cx, b.Y+67), 44, true)
+				r.Text("Flag", cx, b.Y+80, 20, colInk, engine.AlignCenter)
+				r.Text(status, cx, b.Y+108, 14, ink, engine.AlignCenter)
+				r.Text("Tap or drag", cx, b.Y+130, 12, colMuted, engine.AlignCenter)
+			}
+		}
+	}
 	// shapes cards: ready-made frame blocks with the idea each one teaches
 	for i, bl := range Blocks {
 		if !showShapes {
@@ -679,8 +689,7 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 			outline(r, b.X, b.Y, b.W, b.H, line)
 			drawBlockMini(r, bl, engine.V(b.X+b.W/2, b.Y+28), 16)
 			r.Text(bl.Name, b.X+b.W/2, b.Y+50, sizeSmall, colInk, engine.AlignCenter)
-			cost := fmt.Sprintf("%d cr", bl.Cost())
-			r.Text(cost, b.X+b.W/2, b.Y+66, 12, colMuted, engine.AlignCenter)
+
 		}
 	}
 
@@ -779,12 +788,10 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 		}
 		fillView(r, colSpace.Alpha(190))
 		drawPanel(r, gx, gy, gw, gh, "Parts guide")
-		r.Text("What each part does in this mission kit", gx+28, gy+24, 22, colInk, engine.AlignLeft)
+		r.Text("What each part does", gx+28, gy+24, 22, colInk, engine.AlignLeft)
 		row := 0
 		for _, p := range Parts {
-			if !lvl.Offers(p.Kind) {
-				continue
-			}
+
 			y := gy + 56 + float64(row)*76
 			row++
 			r.Rect(gx+24, y, gw-48, 72, colPanel, true)
@@ -831,7 +838,7 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 			r.Text("Skip", b.X+b.W/2, b.Y+13, sizeSmall, colMuted, engine.AlignCenter)
 		}
 		tray := func(k Kind) engine.Rect {
-			return engine.Rect{X: tileX(toolIndex(k)), Y: bTrayY + 8, W: bTileW, H: bTileH}
+			return engine.Rect{X: tileX(toolIndex(k)), Y: bTrayY + 8, W: tileW, H: bTileH}
 		}
 		beamCard := 0
 		for i, bl := range Blocks {
@@ -868,6 +875,338 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 		}))
 	}
 
+	// A single build session owns both orientations. Portrait changes only
+	// presentation/hit mapping; placement, launch, tutorial and testing are shared.
+	pan := 0
+	portraitWas := false
+	portraitDown := false
+	portraitPress := engine.Vec2{}
+	portraitKind := Kind("-")
+	portraitBlock := -1
+	portraitShapePage := 0
+	s.SkipComponents = func() bool { _, ok := workshop(); return ok && !g.Ed.On }
+	s.DrawOverride = func(raw engine.Renderer) bool {
+		l, ok := workshop()
+		if !ok || g.Ed.On {
+			return false
+		}
+		r := l.canvas(raw)
+		box, cell := l.shape()
+		h := l.payload().Y - (l.top + 62)
+		camP := engine.Camera{Screen: engine.V(390, h), Zoom: cell, Pos: engine.V(originX+float64(pan)+3, h0+(box.Y+box.H-(l.top+62)-h/2)/cell)}
+		portraitWorld(r, lvl, camP, l.top+62, h, func(wr engine.Renderer) {
+			grid := box
+			grid.Y -= l.top + 62
+			workshopGantry(wr, grid)
+			if testing {
+				drawTestDrop(wr, camP, lvl.Terrain, testRover, testT)
+				return
+			}
+			at := func(x, y int) engine.Vec2 { p := l.center(x, y, pan); p.Y -= l.top + 62; return p }
+			for cy := 0; cy < GridH; cy++ {
+				for cx := pan; cx < pan+7; cx++ {
+					p := at(cx, cy)
+					wr.Rect(p.X-cell/2+2, p.Y-cell/2+2, cell-4, cell-4, colSpace.Alpha(48), true)
+					wr.Rect(p.X-cell/2+2, p.Y-cell/2+2, cell-4, cell-4, colInk.Alpha(50), false)
+					wr.Circle(p, 1.8, colInk.Alpha(95), true)
+				}
+			}
+			if tut != nil && !tut.Done {
+				for _, c := range tut.hintCells(ses.Design, tut.BuildStep(ses.Design)) {
+					if c[0] >= pan && c[0] < pan+7 {
+						p := at(c[0], c[1])
+						// A restrained, high-contrast outline remains readable over the terrain.
+						wr.Rect(p.X-cell/2+3, p.Y-cell/2+3, cell-6, cell-6, colNeon.Alpha(72), true)
+						for _, edge := range [][2]engine.Vec2{{engine.V(-1, -1), engine.V(1, -1)}, {engine.V(1, -1), engine.V(1, 1)}, {engine.V(1, 1), engine.V(-1, 1)}, {engine.V(-1, 1), engine.V(-1, -1)}} {
+							wr.Line(p.Add(edge[0].Mul(cell/2-4)), p.Add(edge[1].Mul(cell/2-4)), 2.4, colNeon.Alpha(230))
+						}
+					}
+				}
+			}
+			// The drop preview uses precisely the same block anchor as stamp().
+			if portraitDown && g.In.Down {
+				point := l.point(g.In.Pointer)
+				if cx, cy, ok := l.cell(point, pan); ok && point.Sub(portraitPress).Len() > 8 {
+					mark := func(x, y int) {
+						if x >= pan && x < pan+7 {
+							p := at(x, y)
+							wr.Rect(p.X-cell/2+3, p.Y-cell/2+3, cell-6, cell-6, colNeon.Alpha(90), true)
+							wr.Rect(p.X-cell/2+2, p.Y-cell/2+2, cell-4, cell-4, colNeon, false)
+						}
+					}
+					if portraitBlock >= 0 {
+						x, y := Blocks[portraitBlock].Anchor(cx, cy)
+						for _, part := range Blocks[portraitBlock].Cells {
+							mark(x+part.X, y+part.Y)
+						}
+					} else if portraitKind != "-" {
+						mark(cx, cy)
+					}
+				}
+			}
+			for _, c := range ses.Design.Cells {
+				if c.X >= pan && c.X < pan+7 {
+					for _, o := range [][2]int{{1, 0}, {0, 1}, {1, 1}, {-1, 1}} {
+						nx, ny := c.X+o[0], c.Y+o[1]
+						if nx >= pan && nx < pan+7 {
+							if _, ok := ses.Design.At(nx, ny); ok {
+								drawBeam(wr, at(c.X, c.Y), at(nx, ny), cell)
+							}
+						}
+					}
+				}
+			}
+			for _, c := range ses.Design.Cells {
+				if c.X >= pan && c.X < pan+7 {
+					drawPart(wr, c.K, at(c.X, c.Y), cell, 0)
+				}
+			}
+			for _, c := range lastCells {
+				if c.X >= pan && c.X < pan+7 {
+					p := at(c.X, c.Y)
+					wr.Rect(p.X-cell/2+1, p.Y-cell/2+1, cell-2, cell-2, colWarn, false)
+				}
+			}
+		})
+		r.Rect(0, 0, 390, l.top+62, workshopBg, true)
+		r.Rect(0, l.payload().Y, 390, l.h-l.payload().Y, workshopBg, true)
+		workshopButton(r, l.back(), "", IconBack, false, false)
+		title := lvl.Name
+		if !daily {
+			title = fmt.Sprintf("Mission %d", lvl.ID)
+		}
+		if lesson != nil {
+			title = lesson.Title
+		}
+		r.Text(workshopTrim(title, 20), l.margin+54, l.top+6, 20, workshopWhite, engine.AlignLeft)
+		status := "Rover bay"
+		statusCol := workshopMuted
+		switch {
+		case testing:
+			status, statusCol = testVerdict(testRover, lvl.Terrain, testT)
+		case tut != nil && !tut.Done:
+			status = tutBuildText[tut.BuildStep(ses.Design)]
+			if tut.BuildStep(ses.Design) == tutBeam && blk >= 0 && Blocks[blk].Name == "Beam" {
+				status = "Beam selected. Tap the highlighted row."
+			}
+			statusCol = workshopCopper
+		case len(errs) > 0 && len(ses.Design.Cells) > 0:
+			status = errs[0]
+			statusCol = colWarn
+		case !lastWhy.Empty():
+			status = lastWhy.Fix
+			statusCol = colWarn
+		}
+		workshopText(r, status, l.margin+54, l.top+32, 390-l.margin*2-154, 11, statusCol)
+		if daily {
+			workshopButton(r, l.brief(), "Briefing", IconNone, false, false)
+		} else if tut != nil && !tut.Done {
+			workshopButton(r, l.brief(), "Skip", IconNone, false, false)
+		}
+		if !testing {
+			n := l.nav()
+			workshopPanel(r, n, workshopBg, workshopEdge)
+			drawIcon(r, IconLeft, n.X+20, n.Y+22, 18, workshopWhite)
+			drawIcon(r, IconRight, n.X+n.W-20, n.Y+22, 18, workshopWhite)
+			r.Text(fmt.Sprintf("%d–%d / 12", pan+1, pan+7), n.X+n.W/2, n.Y+12, 13, workshopMuted, engine.AlignCenter)
+		}
+		workshopGuide(r, l.guide())
+		if lvl.FlagRequired {
+			workshopCargo(r, l.payload(), ses.Design, tool == KFlagPayload)
+		} else if showShapes {
+			for i, bl := range Blocks {
+				b := l.payload()
+				b.W = (b.W - 12) / 3
+				b.X += float64(i) * (b.W + 6)
+				edge := workshopEdge
+				if blk == i || (portraitDown && portraitBlock == i) {
+					edge = colNeon
+				} else if tut != nil && !tut.Done && tut.BuildStep(ses.Design) == tutBeam && bl.Name == "Beam" {
+					edge = colNeon.Alpha(220)
+				}
+				workshopPanel(r, b, workshopBg, edge)
+				drawBlockMini(r, bl, engine.V(b.X+b.W/2, b.Y+24), 13)
+				r.Text(bl.Name, b.X+b.W/2, b.Y+46, 11, workshopWhite, engine.AlignCenter)
+			}
+		} else {
+			// Ordinary missions retain a readable brief status in the cargo row.
+			r.Text("Unlimited parts", l.margin+4, l.payload().Y+11, 15, workshopWhite, engine.AlignLeft)
+			if clock < tipUntil {
+				workshopText(r, tip, l.margin+4, l.payload().Y+32, 390-2*l.margin-8, 11, workshopMuted)
+			}
+		}
+		for i, k := range tools {
+			workshopTool(r, l.tool(i), k, tool == k && blk < 0)
+		}
+		workshopButton(r, l.test(), map[bool]string{true: "Reset", false: "Test drop"}[testing], IconRover, false, testBtn.Disabled)
+		workshopButton(r, l.goButton(), "GO", IconRight, true, launch.Disabled)
+		if portraitDown && portraitBlock >= 0 && g.In.Down && l.point(g.In.Pointer).Sub(portraitPress).Len() > 10 {
+			drawBlockMini(r, Blocks[portraitBlock], l.point(g.In.Pointer), cell*.6)
+		}
+		if portraitDown && portraitKind != "-" && g.In.Down && l.point(g.In.Pointer).Sub(portraitPress).Len() > 10 {
+			p := l.point(g.In.Pointer)
+			if portraitKind != "" {
+				drawPart(r, portraitKind, p, cell, 0)
+			}
+		}
+		if guide {
+			r.Rect(0, 0, 390, l.h, workshopBg, true)
+			r.Text("Parts guide", l.margin, l.top+10, 21, workshopWhite, engine.AlignLeft)
+			workshopButton(r, l.brief(), "Close", IconNone, false, false)
+			// A paginated one-part guide prevents text or actions leaving the screen.
+			p := Parts[portraitShapePage%len(Parts)]
+			drawPart(r, p.Kind, engine.V(195, l.top+170), 90, 0)
+			r.Text(p.Name, 195, l.top+250, 22, workshopWhite, engine.AlignCenter)
+			workshopText(r, p.Does, l.margin, l.top+290, 390-2*l.margin, 17, workshopCopper)
+			workshopText(r, p.StatLine(), l.margin, l.top+335, 390-2*l.margin, 14, workshopMuted)
+			for i, g := range p.Guide {
+				workshopText(r, g, l.margin, l.top+385+float64(i)*65, 390-2*l.margin, 16, workshopWhite)
+			}
+			workshopButton(r, l.test(), "Previous", IconNone, false, false)
+			workshopButton(r, l.goButton(), "Next", IconNone, true, false)
+		}
+		return true
+	}
+	portraitUpdate := func(l workshopLayout) {
+		in := g.In
+		p := l.point(in.Pointer)
+		if guide {
+			if in.Pressed {
+				portraitPress = p
+				portraitDown = true
+			}
+			if in.Released && portraitDown {
+				if hit(l.brief(), p) && hit(l.brief(), portraitPress) {
+					guide = false
+				}
+				if hit(l.test(), p) && hit(l.test(), portraitPress) {
+					portraitShapePage = (portraitShapePage + len(Parts) - 1) % len(Parts)
+				}
+				if hit(l.goButton(), p) && hit(l.goButton(), portraitPress) {
+					portraitShapePage = (portraitShapePage + 1) % len(Parts)
+				}
+				portraitDown = false
+			}
+			return
+		}
+		if in.Pressed {
+			portraitDown = true
+			portraitPress = p
+			portraitKind = "-"
+			portraitBlock = -1
+			painting = false
+			lastCell = [2]int{-1, -1}
+			for i, k := range tools {
+				if hit(l.tool(i), p) {
+					portraitKind = k
+				}
+			}
+			if lvl.FlagRequired && hit(l.payload(), p) {
+				portraitKind = KFlagPayload
+			}
+			if !lvl.FlagRequired && showShapes {
+				for i := range Blocks {
+					b := l.payload()
+					b.W = (b.W - 12) / 3
+					b.X += float64(i) * (b.W + 6)
+					if hit(b, p) {
+						portraitBlock = i
+					}
+				}
+			}
+			if cx, cy, ok := l.cell(p, pan); ok && !testing {
+				if blk >= 0 {
+					stamp(blk, cx, cy)
+				} else {
+					painting = true
+					place(cx, cy, tool)
+					lastCell = [2]int{cx, cy}
+				}
+			}
+		}
+		if painting && in.Down {
+			if cx, cy, ok := l.cell(p, pan); ok && (cx != lastCell[0] || cy != lastCell[1]) {
+				place(cx, cy, tool)
+				lastCell = [2]int{cx, cy}
+			}
+		}
+		if !in.Released || !portraitDown {
+			return
+		}
+		portraitDown = false
+		painting = false
+		tap := func(b engine.Rect) bool { return hit(b, p) && hit(b, portraitPress) }
+		if portraitKind != "-" {
+			if cx, cy, ok := l.cell(p, pan); ok && p.Sub(portraitPress).Len() > 8 {
+				stopTest()
+				place(cx, cy, portraitKind)
+				pick(portraitKind)
+				return
+			}
+			if lvl.FlagRequired && portraitKind == KFlagPayload && tap(l.payload()) {
+				stopTest()
+				pick(portraitKind)
+				return
+			}
+			for i, k := range tools {
+				if k == portraitKind && tap(l.tool(i)) {
+					stopTest()
+					pick(k)
+					return
+				}
+			}
+		}
+		if portraitBlock >= 0 {
+			if cx, cy, ok := l.cell(p, pan); ok {
+				stopTest()
+				stamp(portraitBlock, cx, cy)
+				showIdea(portraitBlock)
+				return
+			}
+			b := l.payload()
+			b.W = (b.W - 12) / 3
+			b.X += float64(portraitBlock) * (b.W + 6)
+			if tap(b) {
+				blk = portraitBlock
+				showIdea(blk)
+				stopTest()
+			}
+			return
+		}
+		if tap(l.back()) {
+			back.OnClick()
+			return
+		}
+		if tap(l.brief()) {
+			if daily {
+				briefing.OnClick()
+			} else if tut != nil && !tut.Done {
+				FinishTutorial(g.Host, tut)
+				Track(g.Host, EvTutorialDone, map[string]any{"skipped": true})
+			}
+			return
+		}
+		if tap(l.guide()) {
+			guide = true
+			stopTest()
+			return
+		}
+		if tap(l.test()) && !testBtn.Disabled {
+			testBtn.OnClick()
+			return
+		}
+		if tap(l.goButton()) && !launch.Disabled {
+			launch.OnClick()
+			return
+		}
+		if tap(l.nav()) && !testing {
+			if p.X < l.nav().X+l.nav().W/2 {
+				pan = max(0, pan-1)
+			} else {
+				pan = min(GridW-7, pan+1)
+			}
+		}
+	}
 	s.OnUpdate = func(dt float64) {
 		clock += dt
 		syncGuide()
@@ -901,11 +1240,30 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 				testBtn.H = 88
 			}
 		}
+		if payloadButton != nil {
+			slot := payloadSlotRect()
+			payloadButton.X, payloadButton.Y, payloadButton.W, payloadButton.H = slot.X, slot.Y, slot.W, slot.H
+		}
 		for _, b := range bayButtons {
 			b.Hidden = guide
 		}
+		l, portrait := workshop()
+		portrait = portrait && !g.Ed.On
+		if portrait != portraitWas {
+			painting, dragging, trayDown, payloadDown, portraitDown = false, false, false, false, false
+			portraitWas = portrait
+			for _, b := range bayButtons {
+				b.armed = false
+			}
+		}
+		if portrait {
+			lastWhy, lastCells = ses.LastFailure()
+			portraitUpdate(l)
+			return
+		}
 		if guide { // the guide is modal: the grid and tray wait
 			painting, dragging, trayDown, dragBlock = false, false, false, -1
+			payloadDown = false
 			return
 		}
 		in := g.In
@@ -920,10 +1278,15 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 		if in.Pressed {
 			swiped, dragging = false, false
 			trayDown = tp.Y >= bTrayY
+			slot := payloadSlotRect()
+			payloadDown = lvl.FlagRequired && p.X >= slot.X && p.X <= slot.X+slot.W && p.Y >= slot.Y && p.Y <= slot.Y+slot.H
 			press = p
 			dragKind, dragBlock = "-", -1
 			if k, ok := tileAt(tp); ok && trayDown {
 				dragKind = k
+			}
+			if payloadDown {
+				dragKind = KFlagPayload
 			}
 			if i := cardAt(sp); i >= 0 {
 				dragBlock = i
@@ -931,6 +1294,17 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 		}
 		if trayDown && in.Down && dragKind != "-" && tp.Y < bTrayY-6 {
 			dragging = true
+		}
+		if payloadDown && in.Down && p.Sub(press).Len() > 12 {
+			dragging = true
+		}
+		if in.Released && payloadDown && dragging {
+			if cx, cy, ok := cellAt(p); ok {
+				stopTest()
+				place(cx, cy, KFlagPayload)
+				pick(KFlagPayload)
+			}
+			swiped = true
 		}
 		if dragBlock >= 0 && in.Down && p.X > bSideX+bSideW+10 {
 			dragging = true
@@ -965,6 +1339,7 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 		}
 		if !in.Down {
 			trayDown, dragging, dragBlock = false, false, -1
+			payloadDown = false
 		}
 
 		// painting on the grid with the selected part; a block stamps once

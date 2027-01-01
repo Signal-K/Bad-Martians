@@ -24,10 +24,10 @@ func TestCampaignMapExcludesDailyWins(t *testing.T) {
 	h.g.Load(SceneMap, nil)
 	h.frames(2, engine.Input{})
 	got := sceneText(h)
-	if !strings.Contains(got, "Campaign · 69 of 69 stars") || !strings.Contains(got, "23 of 23 missions") {
+	if !strings.Contains(got, "23/23 levels completed") || strings.Contains(got, "stars") {
 		t.Fatalf("bad displayed campaign totals: %s", got)
 	}
-	if strings.Contains(got, "101 of 69") || strings.Contains(got, "44 of 23") || strings.Contains(got, "points") {
+	if strings.Contains(got, "101/69") || strings.Contains(got, "44/23") || strings.Contains(got, "points") {
 		t.Fatalf("mixed or meaningless campaign total: %s", got)
 	}
 	if saved := LoadProgress(h.h); len(saved.Levels) != 44 {
@@ -53,5 +53,28 @@ func TestMapMoonsAreDistinctReadableAndWithinMap(t *testing.T) {
 	drawMoon(phobos, engine.V(100, 100), moonRad(&Chapters[3]), Bodies["phobos"], 4)
 	if moon.Hash() == phobos.Hash() {
 		t.Fatal("moon render matches asteroid silhouette")
+	}
+}
+
+func TestMapCountIsDistinctCompletedLevels(t *testing.T) {
+	h := newHarness(t)
+	p := LoadProgress(h.h)
+	p.RecordRun(LevelDefs[0].ID, 3, 7, 10, 1200)
+	p.RecordRun(LevelDefs[0].ID, 2, 3, 20, 1100)
+	p.RecordRun(Missions[0].Level.ID, 3, 7, 10, 1200)
+	p.Save(h.h)
+	h.g.Load(SceneMap, nil)
+	h.frames(2, engine.Input{})
+	got := sceneText(h)
+	if !strings.Contains(got, "1/23 levels completed") ||
+		!strings.Contains(got, "1/10") || !strings.Contains(got, "0/5") ||
+		!strings.Contains(got, "0/1") {
+		t.Fatalf("bad per-region or campaign display: %s", got)
+	}
+	h.g.Load(SceneMenu, &Chapters[0])
+	h.frames(2, engine.Input{})
+	got = sceneText(h)
+	if !strings.Contains(got, "1/10 levels completed") || strings.Contains(got, "stars") {
+		t.Fatalf("bad level-selector display: %s", got)
 	}
 }

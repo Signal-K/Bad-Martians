@@ -176,7 +176,7 @@ func campaignMapProgress(p *Progress) (stars, won int) {
 	return
 }
 
-func mapScene(g *engine.Game, _ any) *engine.Scene {
+func mapSceneLegacy(g *engine.Game, _ any) *engine.Scene {
 	s := newScene()
 	prog := LoadProgress(g.Host)
 	tier := DisclosureTier(prog)
@@ -267,13 +267,7 @@ func mapScene(g *engine.Game, _ any) *engine.Scene {
 			r.Circle(ctr, mapPin, fill, true)
 			r.Circle(ctr, mapPin, line, false)
 			r.Circle(ctr, mapPin-1, line, false)
-			if c.Complete(prog) {
-				m := engine.V(ctr.X-2, ctr.Y+9) // a tick, drawn: the font has no check mark
-				r.Line(engine.V(ctr.X-11, ctr.Y), m, 5, ink)
-				r.Line(m, engine.V(ctr.X+11, ctr.Y-11), 5, ink)
-			} else {
-				r.Text(fmt.Sprint(i+1), ctr.X, ctr.Y-15, 26, ink, engine.AlignCenter)
-			}
+			r.Text(fmt.Sprintf("%d/%d", c.Done(prog), len(c.Levels())), ctr.X, ctr.Y-11, 18, ink, engine.AlignCenter)
 			name := colInk
 			if locked {
 				name = colInk.Alpha(150)
@@ -299,15 +293,9 @@ func mapScene(g *engine.Game, _ any) *engine.Scene {
 		r.Rect(viewL(), 0, viewR()-viewL(), rtTop, colTile.Alpha(215), true)
 		r.Rect(viewL(), rtTop-1, viewR()-viewL(), 2, colInk.Alpha(60), true)
 		r.Text("HAPHAZARD MARTIANS", 24, 8, 26, colInk, engine.AlignLeft)
-		if tier < TierLearning { // nothing to count yet
-			return
-		}
-		stars, won := campaignMapProgress(prog)
-		r.Text(fmt.Sprintf("Campaign · %d of %d stars", stars, 3*len(LevelDefs)), 25, 40, sizeSmall, colMuted, engine.AlignLeft)
-		if prog.FreeRetries > 0 {
-			r.Text(fmt.Sprintf("Free retries: %d", prog.FreeRetries), ScreenW-24, 10, sizeSmall, colGood, engine.AlignRight)
-		}
-		r.Text(fmt.Sprintf("Campaign %.1f km · %d of %d missions", DistanceDriven(prog)/1000, won, len(LevelDefs)), ScreenW-24, 40, sizeSmall, colMuted, engine.AlignRight)
+		_, won := campaignMapProgress(prog)
+		r.Text(fmt.Sprintf("%d/%d levels completed", won, len(LevelDefs)), ScreenW-24, 40, sizeSmall, colMuted, engine.AlignRight)
+
 	})
 
 	// the chapter panel, on the bottom edge
@@ -315,7 +303,7 @@ func mapScene(g *engine.Game, _ any) *engine.Scene {
 		c := &Chapters[sel]
 		r.Rect(viewL(), mapPanel, viewR()-viewL(), viewB()-mapPanel, colTile.Alpha(235), true)
 		r.Rect(viewL(), mapPanel, viewR()-viewL(), 2, colInk.Alpha(60), true)
-		r.Text(fmt.Sprintf("Chapter %d of %d", sel+1, len(Chapters)), 24, mapPanel+10, sizeSmall, colNeon, engine.AlignLeft)
+		r.Text(fmt.Sprintf("Region %d/%d", sel+1, len(Chapters)), 24, mapPanel+10, sizeSmall, colNeon, engine.AlignLeft)
 		r.Text(c.Name, 24, mapPanel+28, 24, colInk, engine.AlignLeft)
 		blurb := c.Blurb
 		if tier < TierLearning {
@@ -324,13 +312,10 @@ func mapScene(g *engine.Game, _ any) *engine.Scene {
 		r.Text(blurb, 24, mapPanel+58, sizeSmall, colMuted, engine.AlignLeft)
 		var meta string
 		switch {
-		case tier < TierLearning && c.Unlocked(prog):
-			return
 		case !c.Unlocked(prog):
 			meta = fmt.Sprintf("Locked · win mission %d to reach it", c.First-1)
 		default:
-			got, most := c.Stars(prog)
-			meta = fmt.Sprintf("%d of %d missions won · %d of %d stars", c.Done(prog), len(c.Levels()), got, most)
+			return // the selected pin already shows the exact count
 		}
 		r.Text(meta, 24, mapPanel+78, sizeSmall, colChipLt, engine.AlignLeft)
 	})
@@ -364,7 +349,7 @@ func mapScene(g *engine.Game, _ any) *engine.Scene {
 	// player may need it before the delayed account restore has arrived.
 	dm := AddButton(s, 246, 466, 208, 60, "Daily Missions", func() { g.Load(SceneDaily, nil) }).Pin(0, 1)
 	dm.Icon = IconRight
-	AddButton(s, 466, 466, 218, 60, "Driving school", func() { g.Load(SceneTraining, nil) }).Pin(0, 1)
+	AddButton(s, 466, 466, 218, 60, "Driving school", func() { openTraining(g, trainingView{}) }).Pin(0, 1)
 	// Shape school and the style sheet are archived for the first release (MAR):
 	// their scenes and tests stay, but nothing on the map opens them.
 	acct := LoadAccount(g.Host)

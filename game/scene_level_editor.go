@@ -1767,7 +1767,7 @@ func (st *levelEditorState) props() []editorProp {
 			{Key: "name", Label: "Name", Kind: "text", Value: d.Name},
 			{Key: "biome", Label: "Biome", Kind: "cycle", Value: d.Biome},
 			{Key: "body", Label: "Body", Kind: "cycle", Value: body},
-			{Key: "credits", Label: "Credits", Kind: "int", Value: strconv.Itoa(d.Credits)},
+
 			{Key: "par", Label: "Par", Kind: "float", Value: fmt.Sprintf("%.1f", d.Par)},
 			{Key: "length", Label: "Length", Kind: "float", Value: fmt.Sprintf("%.0f", d.Length)},
 			{Key: "hill", Label: "Hill", Kind: "float", Value: fmt.Sprintf("%.1f", d.Hill)},
@@ -1775,21 +1775,8 @@ func (st *levelEditorState) props() []editorProp {
 			{Key: "gravity", Label: "Gravity", Kind: "float", Value: fmt.Sprintf("%.1f", d.Gravity)},
 			{Key: "seed", Label: "Seed", Kind: "uint", Value: fmt.Sprint(d.Seed)},
 			{Key: "stunts", Label: "Stunts req", Kind: "int", Value: strconv.Itoa(d.StuntsRequired)},
-			{Key: "max_width", Label: "Max width", Kind: "int", Value: strconv.Itoa(d.MaxWidth)},
-			{Key: "max_parts", Label: "Max parts", Kind: "int", Value: strconv.Itoa(d.MaxParts)},
-			{Key: "max_motors", Label: "Max motors", Kind: "int", Value: strconv.Itoa(d.MaxMotor)},
+
 			{Key: "blurb", Label: "Blurb", Kind: "text", Value: d.Blurb},
-		}
-		for _, k := range []Kind{KFrame, KWheel, KMotor, KGripMotor, KMast} {
-			ps = append(ps, editorProp{Key: "kit_" + string(k), Label: "Kit " + string(k), Kind: "int", Value: strconv.Itoa(d.Kit[k])})
-		}
-		if d.Kit == nil {
-			for i := range ps {
-				if strings.HasPrefix(ps[i].Key, "kit_") {
-					ps[i].Value = "open"
-					ps[i].Kind = "text"
-				}
-			}
 		}
 		return ps
 	}

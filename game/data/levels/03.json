@@ -3,7 +3,7 @@
   "physics_version": 1,
   "id": 3,
   "name": "Small Lander",
-  "blurb": "Only four parts fit in this lander. Make every one count.",
+  "blurb": "Short rolling hills. A compact design may handle them well.",
   "theme": {
     "biome": "plains"
   },

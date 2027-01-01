@@ -3,7 +3,7 @@
   "physics_version": 1,
   "id": 17,
   "name": "Thin Air",
-  "blurb": "Rocky climbs with room for five parts.",
+  "blurb": "Rocky climbs and uneven ground. Keep your balance.",
   "theme": {
     "biome": "boulders"
   },

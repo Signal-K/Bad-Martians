@@ -3,7 +3,7 @@
   "physics_version": 1,
   "id": 11,
   "name": "Frosted Dunes",
-  "blurb": "Drifts glazed with frost, and a narrow bay. Build short and heavy.",
+  "blurb": "Drifts glazed with frost. Check grip and balance.",
   "theme": {
     "biome": "ice"
   },

@@ -209,7 +209,9 @@ func menuScene(g *engine.Game, arg any) *engine.Scene {
 			return
 		}
 		if lp.Stars > 0 {
-			drawStars(r, c.X, c.Y-rtBadge-12, 6, lp.Stars)
+			// A finished stop is one completed level, regardless of the star grade.
+			r.Line(engine.V(c.X-8, c.Y-rtBadge-11), engine.V(c.X-2, c.Y-rtBadge-5), 3, colGood)
+			r.Line(engine.V(c.X-2, c.Y-rtBadge-5), engine.V(c.X+10, c.Y-rtBadge-17), 3, colGood)
 		}
 	}
 
@@ -240,15 +242,8 @@ func menuScene(g *engine.Game, arg any) *engine.Scene {
 		r.Rect(viewL(), 0, viewR()-viewL(), rtTop, colTile.Alpha(215), true)
 		r.Rect(viewL(), rtTop-1, viewR()-viewL(), 2, colInk.Alpha(60), true)
 		r.Text(ch.Name, 92, 6, 26, colInk, engine.AlignLeft)
-		got, most := ch.Stars(prog)
-		span := fmt.Sprintf("Missions %d–%d", ch.First, ch.Last)
-		if ch.First == ch.Last {
-			span = fmt.Sprintf("Mission %d", ch.First)
-		}
-		r.Text(fmt.Sprintf("%s · %d of %d stars", span, got, most), 93, 40, sizeSmall, colMuted, engine.AlignLeft)
-		if prog.FreeRetries > 0 {
-			r.Text(fmt.Sprintf("Free retries: %d", prog.FreeRetries), ScreenW-24, 10, sizeSmall, colGood, engine.AlignRight)
-		}
+		r.Text(fmt.Sprintf("%d/%d levels completed", ch.Done(prog), len(defs)), 93, 40, sizeSmall, colMuted, engine.AlignLeft)
+
 		d := defs[sel]
 		r.Text(fmt.Sprintf("Obstacles %.0f%% · difficulty %.0f%%", 100*d.Obstacle(), 100*d.Difficulty()), ScreenW-24, 40, sizeSmall, colMuted, engine.AlignRight)
 	})
@@ -264,15 +259,12 @@ func menuScene(g *engine.Game, arg any) *engine.Scene {
 		r.Text(fmt.Sprintf("Mission %d", d.ID), 24, rtBottom+12, sizeSmall, colNeon, engine.AlignLeft)
 		r.Text(d.Name, 24, rtBottom+30, 24, colInk, engine.AlignLeft)
 		r.Text(d.Blurb, 24, rtBottom+62, sizeSmall, colMuted, engine.AlignLeft)
-		meta := fmt.Sprintf("%.0f m · par %.0fs · %d credits", d.Length, d.Par, d.Credits)
-		if rl := RuleLine(d); rl != "" {
-			meta += " · " + rl
+		r.Text(fmt.Sprintf("%.0f m · par %.0fs · unlimited parts", d.Length, d.Par), 24, rtBottom+82, sizeSmall, colChipLt, engine.AlignLeft)
+		status := "Not completed"
+		if lp.Stars > 0 {
+			status = "Completed"
 		}
-		r.Text(meta, 24, rtBottom+82, sizeSmall, colChipLt, engine.AlignLeft)
-		if kl := KitLine(d); kl != "" {
-			r.Text(kl, 24, rtBottom+100, sizeSmall, colMuted, engine.AlignLeft)
-		}
-		drawStars(r, 640, rtBottom+44, 10, lp.Stars)
+		r.Text(status, 640, rtBottom+38, sizeSmall, colGood, engine.AlignCenter)
 		best := "not yet run"
 		if lp.Score > 0 {
 			best = fmt.Sprintf("best %d", lp.Score)
@@ -288,9 +280,105 @@ func menuScene(g *engine.Game, arg any) *engine.Scene {
 	}).Pin(0, 1)
 	build.Primary, build.Icon = true, IconRight
 
+	// On tall devices the same route is composed at phone-readable scale.
+	var pScroll, pTarget, pVel, pStart, pGrab, pLast float64
+	var pPress engine.Vec2
+	pWas, pDown, pDragging := false, false, false
+	s.SkipComponents = func() bool { _, ok := chapterPhone(); return ok && !g.Ed.On }
+	s.DrawOverride = func(r engine.Renderer) bool {
+		p, ok := chapterPhone()
+		if !ok || g.Ed.On {
+			return false
+		}
+		drawPhoneChapter(r, p, rt, prog, sel, reached, pScroll, clock)
+		return true
+	}
+	updatePhone := func(p chapterPortrait, dt float64) {
+		in := g.In
+		v := p.point(in.Pointer)
+		if in.Pressed {
+			pPress = v
+			pDown = true
+			pDragging = false
+			pStart = v.X
+			pGrab = pScroll
+			pLast = v.X
+			pVel = 0
+		}
+		if pDown && in.Down && p.inMap(pPress) {
+			if math.Abs(v.X-pStart) > 8 {
+				pDragging = true
+			}
+			if pDragging {
+				pScroll = p.clamp(rt, pGrab-(v.X-pStart)/chapterRouteScale)
+				pTarget = pScroll
+				if dt > 0 {
+					pVel = -(v.X - pLast) / chapterRouteScale / dt
+				}
+			}
+			pLast = v.X
+		}
+		if in.Released && pDown {
+			pDown = false
+			if !pDragging {
+				pVel = 0
+				if hit(p.backBox(), v) && hit(p.backBox(), pPress) {
+					mapBack.OnClick()
+					return
+				}
+				if hit(p.buildBox(), v) && hit(p.buildBox(), pPress) {
+					build.OnClick()
+					return
+				}
+				if p.inMap(v) && p.inMap(pPress) {
+					for i, d := range defs {
+						c := p.badge(rt, i, pScroll)
+						if c.X >= 22 && c.X <= 368 && v.Sub(c).Len() <= 24 && pPress.Sub(c).Len() <= 24 && prog.Unlocked(d.ID) {
+							sel, selMission = i, d.ID
+							pTarget = p.clamp(rt, rt.stopX(i)-p.routeWidth()/2)
+							break
+						}
+					}
+				}
+			}
+		}
+		if !pDown {
+			if math.Abs(pVel) > 5 {
+				pScroll = p.clamp(rt, pScroll+pVel*dt)
+				pTarget = pScroll
+				pVel *= math.Pow(.04, dt)
+			} else {
+				pVel = 0
+				pScroll += (pTarget - pScroll) * math.Min(1, dt*8)
+			}
+		}
+	}
 	// swiping the route: drag anywhere on the map, with a little fling
 	s.OnUpdate = func(dt float64) {
 		clock += dt
+		phoneLayout, phone := chapterPhone()
+		phone = phone && !g.Ed.On
+		if phone != pWas {
+			pWas = phone
+			pDown = false
+			pDragging = false
+			grabbing = false
+			dragged = false
+			vel = 0
+			pVel = 0
+			if phone {
+				pScroll = phoneLayout.clamp(rt, rt.stopX(sel)-phoneLayout.routeWidth()/2)
+				pTarget = pScroll
+			} else {
+				scroll = clampScroll(rt.stopX(sel) - ScreenW/2)
+				target = scroll
+				place()
+			}
+		}
+		if phone {
+			updatePhone(phoneLayout, dt)
+			return
+		}
 		in := g.In
 		p := in.Pointer
 		// the map is what lies between the top bar and the brief, which hang
