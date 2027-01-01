@@ -9,24 +9,24 @@
   },
   "rules": {
     "credits": 28,
-    "par": 15,
     "parts_kit": {
       "frame": 8,
       "wheel": 4,
       "motor": 3,
       "mast": 1
-    }
+    },
+    "par": 15
   },
   "world": {
-    "length": 80,
+    "length": 72,
     "generator": {
       "seed": 11,
       "hill": 1.2,
       "traction": 1.0,
       "mix": {
-        "soil": 4,
         "bedrock": 3,
-        "sand": 1
+        "sand": 1,
+        "soil": 4
       }
     }
   },

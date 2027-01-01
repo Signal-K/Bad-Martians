@@ -5,7 +5,7 @@
     {
       "operation": "configure-course",
       "parameters": {
-        "length": 80,
+        "length": 72,
         "seed": 11,
         "hill": 1.2,
         "traction": 1.0,
