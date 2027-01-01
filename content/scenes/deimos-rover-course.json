@@ -1,0 +1,9 @@
+{
+  "id": "deimos-rover-course",
+  "template": "rover-course",
+  "siteId": "sol.deimos.drift",
+  "camera": "rover-side",
+  "style": "hm-strata",
+  "parameters": {},
+  "objects": []
+}

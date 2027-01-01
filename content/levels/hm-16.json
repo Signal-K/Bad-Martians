@@ -1,0 +1,64 @@
+{
+  "id": "hm-16",
+  "sceneId": "sharp-rover-course",
+  "actions": [
+    {
+      "operation": "configure-course",
+      "parameters": {
+        "length": 120,
+        "seed": 536,
+        "hill": 4.0,
+        "traction": 1.0,
+        "par": 29,
+        "gravity": 0,
+        "hasGravity": false
+      }
+    },
+    {
+      "operation": "material-mix",
+      "parameters": {
+        "material": "bedrock",
+        "weight": 2
+      }
+    },
+    {
+      "operation": "material-mix",
+      "parameters": {
+        "material": "big_rock",
+        "weight": 1
+      }
+    },
+    {
+      "operation": "material-mix",
+      "parameters": {
+        "material": "sand",
+        "weight": 2
+      }
+    },
+    {
+      "operation": "sample",
+      "parameters": {
+        "at": 0.3,
+        "height": 1.0
+      }
+    },
+    {
+      "operation": "sample",
+      "parameters": {
+        "at": 0.55,
+        "height": 1.2
+      }
+    },
+    {
+      "operation": "sample",
+      "parameters": {
+        "at": 0.8,
+        "height": 1.0
+      }
+    },
+    {
+      "operation": "finish-level",
+      "parameters": {}
+    }
+  ]
+}

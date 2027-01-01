@@ -1,0 +1,62 @@
+# HM game-owned TakeOn level editor pilot
+
+Review only, based on the recovered Jan 1 approved Map C guest-review source
+(the separate baseline commit preserves recovery provenance). This pilot retains
+all 23 campaign levels, numeric progress IDs, chapter boundaries, old daily
+missions, gameplay/physics, artwork and UI. No production deployment or account
+migration. No origin data or limits changes: historical kit/credits/rule metadata
+remain frozen for compatibility; the current unlimited parts runtime is unchanged.
+
+- `project.takeon.json` pins the same TakeOn module revision and integrity as
+  the Landnám pilot. `world/system.json` uses stable shared solar body IDs and
+  six conceptual, non-measured HM location anchors. `content/scenes/` defines six
+  course templates, style and camera references. The HM renderer remains native
+  Go; these declarations do not replace the runtime art/physics.
+- `content/levels/hm-01.json`…`hm-23.json` are the editable TakeOn Level/Action
+  files. Course configuration (length, seed, hill, traction, par), materials,
+  gaps, features, ramps and sample markers become the existing HM LevelDef.
+  Fixed action order and allowlist prevent arbitrary execution. Finish is the
+  existing goal gate, not a command granting completion.
+- `takeon/level-identity.json` freezes legacy ID/name/blurb/theme/rules metadata.
+  `takeon/registry.json` is the game-owned action vocabulary; both are pinned
+  read-only during this pilot, including gravity/body identity and old kit
+  metadata. `baseline-hashes.txt` records actual original gameplay/terrain hashes.
+- `game/data/levels/NN.json` are generated, checked-in v1 native artifacts.
+  Existing `game.LoadLevels`, `ParseLevel`, `ValidateLevel` and `BuildLevel`
+  are the authority. No runtime file loader or save namespace was replaced.
+  All normal builds check drift. Explicit compile validates all generated levels
+  with actual HM parser and geometry, then rewrites only changed output files.
+
+## Commands (local review only)
+
+```bash
+python3 scripts/validate-takeon.py /path/to/pinned/takeon --go /path/to/go
+python3 scripts/compile-takeon-levels.py --check
+python3 scripts/test-takeon-levels.py
+make authoring-compile
+make authoring-check
+GOFLAGS=-trimpath GO=/path/to/go bash scripts/build-guest-reconstruction.sh /tmp/hm-guest-preview
+```
+
+The original daily mission/rotation JSON stays untouched. A level geometry edit
+may change the terrain golden intentionally; do not update production golden
+values or server verifier until that content revision has separate approval and
+compatibility proof. Compiled guest review is backend/Clerk/analytics disabled.
+
+## Proposed editor embed (not implemented)
+
+Use an isolated, pinned guest-build iframe with an exact-origin message channel.
+The editor bridge invokes the same pinned module validator and HM compiler,
+passes only its validated native level document (bounded bytes, no scripts) to
+a review-only WASM command, and verifies its revision/digest. Add an exported
+Go game wrapper for the existing `ParseLevel` → `BuildLevel` →
+`PlaytestDesign` flow and the existing `Session.Editor` playtest path
+(`game/scene_level_editor.go`); dispatch it via a queued main-thread request in
+`client.App.Update`, not direct JS thread mutation. The actual game result code
+already skips progress recording and run emission for `Session.Editor`.
+Additionally use a dedicated in-memory engine.Host for all save/emit/photo
+operations, no original guest/account localStorage, no network or analytics,
+and no production service worker. Return explicit started/validated/error
+messages with source digest, never auto-submit a run or write to the campaign.
+Only a verified guest build, not synthetic Canvas art, should represent game
+playability; existing editor wireframe is not that runtime bridge.

@@ -1,0 +1,9 @@
+{
+  "id": "gale-rover-course",
+  "template": "rover-course",
+  "siteId": "sol.mars.gale-crater",
+  "camera": "rover-side",
+  "style": "hm-strata",
+  "parameters": {},
+  "objects": []
+}

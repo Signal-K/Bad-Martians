@@ -1,0 +1,9 @@
+{
+  "id": "sharp-rover-course",
+  "template": "rover-course",
+  "siteId": "sol.mars.mount-sharp",
+  "camera": "rover-side",
+  "style": "hm-strata",
+  "parameters": {},
+  "objects": []
+}

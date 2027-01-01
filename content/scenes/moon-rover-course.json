@@ -1,0 +1,9 @@
+{
+  "id": "moon-rover-course",
+  "template": "rover-course",
+  "siteId": "sol.moon.tranquility-rilles",
+  "camera": "rover-side",
+  "style": "hm-strata",
+  "parameters": {},
+  "objects": []
+}

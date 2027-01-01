@@ -1,0 +1,64 @@
+{
+  "id": "hm-22",
+  "sceneId": "deimos-rover-course",
+  "actions": [
+    {
+      "operation": "configure-course",
+      "parameters": {
+        "length": 150,
+        "seed": 522,
+        "hill": 2.8,
+        "traction": 0.6,
+        "par": 60,
+        "gravity": 0,
+        "hasGravity": false
+      }
+    },
+    {
+      "operation": "material-mix",
+      "parameters": {
+        "material": "bedrock",
+        "weight": 1
+      }
+    },
+    {
+      "operation": "material-mix",
+      "parameters": {
+        "material": "sand",
+        "weight": 4
+      }
+    },
+    {
+      "operation": "material-mix",
+      "parameters": {
+        "material": "soil",
+        "weight": 2
+      }
+    },
+    {
+      "operation": "sample",
+      "parameters": {
+        "at": 0.3,
+        "height": 1.0
+      }
+    },
+    {
+      "operation": "sample",
+      "parameters": {
+        "at": 0.55,
+        "height": 1.2
+      }
+    },
+    {
+      "operation": "sample",
+      "parameters": {
+        "at": 0.8,
+        "height": 1.0
+      }
+    },
+    {
+      "operation": "finish-level",
+      "parameters": {}
+    }
+  ]
+}

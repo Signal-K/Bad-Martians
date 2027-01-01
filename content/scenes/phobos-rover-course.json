@@ -1,0 +1,9 @@
+{
+  "id": "phobos-rover-course",
+  "template": "rover-course",
+  "siteId": "sol.phobos.stickney-rim",
+  "camera": "rover-side",
+  "style": "hm-strata",
+  "parameters": {},
+  "objects": []
+}

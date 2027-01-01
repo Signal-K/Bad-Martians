@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 GO="${GO:-go}"
 out="${1:-dist-guest}"
 mkdir -p "$out"
+python3 scripts/compile-takeon-levels.py --check
 GOOS=js GOARCH=wasm "$GO" build -buildvcs=false -ldflags='-s -w' -o "$out/game.wasm" ./cmd/wasm
 cp web/{host.js,progress-sync.js,index.html,manifest.webmanifest,sw.js} "$out/"
 cp -r web/icons "$out/"
