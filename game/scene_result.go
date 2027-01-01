@@ -265,7 +265,7 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 	if ses.DailyDate == "" {
 		addBack(s, func() {
 			if ses.Editor != nil {
-				g.Load(SceneLevelEditor, ses.Editor.returnArg())
+				returnEditorSession(g, ses)
 				return
 			}
 			g.Load(SceneMenu, nil)
@@ -278,8 +278,12 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 			g.Load(SceneRun, ns)
 		})
 		retry.Icon, retry.Primary = IconRetry, ra.Outcome != Won
-		edit := AddButton(s, 730, 470, 206, 60, "Back to editor", func() {
-			g.Load(SceneLevelEditor, ses.Editor.returnArg())
+		editLabel := "Back to editor"
+		if ses.Editor.ExternalPreview {
+			editLabel = "Reset preview"
+		}
+		edit := AddButton(s, 730, 470, 206, 60, editLabel, func() {
+			returnEditorSession(g, ses)
 		})
 		edit.Primary, edit.Icon = true, IconBack
 		return s

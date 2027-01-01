@@ -170,7 +170,7 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 		}
 		ses.NoteFailure(run)
 		if ses.Editor != nil {
-			g.Load(SceneLevelEditor, ses.Editor.returnArg())
+			returnEditorSession(g, ses)
 			return
 		}
 		if TrainingTrialFor(lvl.ID) != nil {

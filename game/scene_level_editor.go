@@ -15,8 +15,9 @@ import (
 // editorArg is what the editor opens on and what a playtest returns to, so
 // Abort and the result screen come straight back with the edited document.
 type editorArg struct {
-	Def LevelDef
-	Cam engine.Camera
+	Def             LevelDef
+	Cam             engine.Camera
+	ExternalPreview bool // memory-only external TakeOn guest playtest
 
 	// KeepState is set for a playtest return so the editor also keeps the
 	// current selection, undo history and view toggles.
