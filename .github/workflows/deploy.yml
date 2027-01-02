@@ -1,60 +1,148 @@
 name: deploy
-# Builds and tests every push. Pull requests and branches get a preview version;
-# the default branch (whatever it is named; this repo has no `main`) deploys to production. Secrets are repository secrets that Liam adds:
-#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
-# Optional repository variable HM_API_URL points the build at a backend.
-# HM_CLERK_KEY (Landnam's Clerk publishable key, public) turns on Clerk sign-in.
+# Pushes build and test only. A deleted ref can never fall through to main.
+# Production is a manual, exact-SHA operation with independent admin approval.
 on:
   push:
   pull_request:
-
-# Daily delivery shares this group so two production deploys never overlap.
+  workflow_dispatch:
+    inputs:
+      target:
+        type: choice
+        options: [preview, production]
+        required: true
+      release_sha:
+        description: "Exact 40-character commit SHA of the selected branch"
+        type: string
+        required: true
+      expected_live_build:
+        description: "Existing production manifest build identity (production only)"
+        type: string
+        required: false
+permissions:
+  contents: read
 concurrency:
-  group: production-deploy-${{ github.ref }}
+  group: hm-release-${{ github.event_name == 'workflow_dispatch' && inputs.target == 'production' && 'production' || github.ref }}
   cancel-in-progress: false
-
 jobs:
   build:
-    # Pull requests get the path-selected Component tests workflow. Keep this
-    # check name present as skipped so it stays green where it is required.
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.deleted == false && github.ref_type == 'branch' && github.event.after == github.sha) }}
     runs-on: ubuntu-latest
+    outputs:
+      target: ${{ steps.guard.outputs.target }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Authorize exact source and release target
+        id: guard
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          SOURCE_SHA: ${{ github.sha }}
+          PUSH_DELETED: ${{ github.event.deleted }}
+          PUSH_AFTER: ${{ github.event.after }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          INPUT_TARGET: ${{ inputs.target }}
+          INPUT_SHA: ${{ inputs.release_sha }}
+          AUTHORIZED_SHA: ${{ vars.HM_AUTHORIZED_RELEASE_SHA }}
+          EXPECTED_LIVE_BUILD: ${{ inputs.expected_live_build }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          python3 scripts/authorize-deploy.py "$GITHUB_OUTPUT"
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
+      - run: python3 -m unittest discover -s tests -p test_authorize_deploy.py
       - run: go vet ./engine ./physics ./game ./client ./runcheck
       - run: go test ./engine ./physics ./game ./runcheck
       - run: scripts/build-dist.sh
         env:
-          # Public values; the repository variables override them. Without a default, a missing variable silently ships the no-backend demo.
+          HM_BUILD_ID: ${{ github.sha }}
           HM_API_URL: ${{ vars.HM_API_URL || 'https://signal-k-pocketbase.fly.dev' }}
           HM_CLERK_KEY: ${{ vars.HM_CLERK_KEY || 'pk_live_Y2xlcmsucGxheWxhbmRuYW0uc3BhY2Uk' }}
+      - name: Seal artifact for its exact source SHA
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          python3 -c "import json,os; assert json.load(open('dist/missions.json'))['build']==os.environ['SOURCE_SHA']"
+          find dist -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
       - uses: actions/upload-artifact@v4
-        with: { name: dist, path: dist }
-
+        with:
+          name: hm-release-${{ github.sha }}
+          path: |
+            dist
+            SHA256SUMS
+          if-no-files-found: error
   deploy:
     needs: build
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && (needs.build.outputs.target == 'preview' || needs.build.outputs.target == 'production') }}
     runs-on: ubuntu-latest
-    env:
-      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    environment: ${{ needs.build.outputs.target == 'production' && 'hm-production' || 'hm-preview' }}
     steps:
-      - name: Skip until the Cloudflare secrets exist
-        if: ${{ env.CF_TOKEN == '' }}
-        run: echo "CLOUDFLARE_API_TOKEN is not set; build and tests passed, nothing deployed."
       - uses: actions/checkout@v4
-        if: ${{ env.CF_TOKEN != '' }}
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Recheck release authorization after environment approval
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          SOURCE_SHA: ${{ github.sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          INPUT_TARGET: ${{ inputs.target }}
+          INPUT_SHA: ${{ inputs.release_sha }}
+          AUTHORIZED_SHA: ${{ vars.HM_AUTHORIZED_RELEASE_SHA }}
+          EXPECTED_LIVE_BUILD: ${{ inputs.expected_live_build }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          python3 scripts/authorize-deploy.py
       - uses: actions/download-artifact@v4
-        if: ${{ env.CF_TOKEN != '' }}
-        with: { name: dist, path: dist }
-      # The first ever deploy must come from the default branch: `versions upload` needs the Worker to exist.
-      - name: Production (default branch) or preview version (other branches)
-        if: ${{ env.CF_TOKEN != '' }}
+        with:
+          name: hm-release-${{ github.sha }}
+      - name: Verify sealed artifact and build identity
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          sha256sum -c SHA256SUMS
+          python3 -c "import json,os; assert json.load(open('dist/missions.json'))['build']==os.environ['SOURCE_SHA']"
+      - name: Compare production's existing identity before any promotion
+        if: ${{ needs.build.outputs.target == 'production' }}
+        env:
+          EXPECTED_LIVE_BUILD: ${{ inputs.expected_live_build }}
+        run: |
+          curl -fsS --retry 2 "https://martians.playlandnam.space/missions.json?t=$(date +%s)" |
+            python3 -c "import json,os,sys; assert json.load(sys.stdin)['build']==os.environ['EXPECTED_LIVE_BUILD'], 'Live build changed; stop and review'"
+      - name: Publish a preview version (not active production)
+        if: ${{ needs.build.outputs.target == 'preview' }}
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          # Assets-only Workers (no `main`) need a recent wrangler; the action default is older.
           wranglerVersion: "4"
-          command: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && 'deploy' || 'versions upload' }}
+          command: versions upload
+      - name: Promote the authorized exact production build
+        if: ${{ needs.build.outputs.target == 'production' }}
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4"
+          command: deploy
+      - name: Verify public identity and WASM bytes after production promotion
+        if: ${{ needs.build.outputs.target == 'production' }}
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          expected=$(sha256sum dist/game.wasm | cut -d ' ' -f 1)
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS "https://martians.playlandnam.space/missions.json?t=$(date +%s)" |
+               python3 -c "import json,os,sys; sys.exit(json.load(sys.stdin)['build']!=os.environ['SOURCE_SHA'])"; then
+              actual=$(curl -fsS "https://martians.playlandnam.space/game.wasm?t=$(date +%s)" | sha256sum | cut -d ' ' -f 1)
+              test "$actual" = "$expected" && exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::Live release identity or binary hash differs; check deployment before claiming success"
+          exit 1

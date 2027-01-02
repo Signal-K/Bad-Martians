@@ -54,12 +54,13 @@ func SaveExpedition(h engine.Host, e *Expedition) {
 
 func LoadExpedition(h engine.Host) *Expedition {
 	var e Expedition
-	if json.Unmarshal(h.Load(expeditionKey), &e) != nil || e.Over() || e.Index < 0 || e.Index >= len(ExpeditionLevels) || e.Credits < MinRover() {
+	if json.Unmarshal(h.Load(expeditionKey), &e) != nil || e.Done || e.Index < 0 || e.Index >= len(ExpeditionLevels) {
 		return nil
 	}
-	if len(e.Rover.Cells) > 0 && len(e.Rover.Validate(e.Credits)) != 0 {
+	if len(e.Rover.Cells) > 0 && len(e.Rover.Validate(int(^uint(0)>>1))) != 0 {
 		return nil
 	}
+	e.Failed = false // legacy exhausted expeditions can resume
 	return &e
 }
 
@@ -86,17 +87,12 @@ func (e *Expedition) Finish(won bool, d Design, score int, elapsed, par float64)
 			e.Done = true
 			return
 		}
-		if elapsed > 0 && par > 0 && elapsed < par {
-			e.ParReward = UnderParCredits
-			e.Credits += e.ParReward
-		}
+
 		e.Index++
 		return
 	}
-	e.Lost = min(d.Cost(), e.Credits)
-	e.Credits -= e.Lost
-	e.Rover = Design{}
-	e.Failed = e.Credits < MinRover()
+	e.Rover = Design{Cells: append([]Cell(nil), d.Cells...)}
+	e.Failed = false
 }
 
 // Salvage converts the recovered part to credits for a later build.
@@ -111,7 +107,7 @@ func (e *Expedition) Salvage(d Design) Kind {
 	return k
 }
 
-func (e *Expedition) Over() bool { return e.Done || e.Failed }
+func (e *Expedition) Over() bool { return e.Done }
 
 // partNoun is a part's short name, plural when n != 1.
 func partNoun(k Kind, n int) string {

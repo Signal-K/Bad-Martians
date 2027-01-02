@@ -12,11 +12,12 @@ import (
 type Kind string
 
 const (
-	KFrame     Kind = "frame"
-	KWheel     Kind = "wheel"
-	KMotor     Kind = "motor"
-	KGripMotor Kind = "grip_motor"
-	KMast      Kind = "mast" // the Navcam mast: every rover must carry exactly one
+	KFrame       Kind = "frame"
+	KWheel       Kind = "wheel"
+	KMotor       Kind = "motor"
+	KGripMotor   Kind = "grip_motor"
+	KFlagPayload Kind = "flag_payload"
+	KMast        Kind = "mast" // the Navcam mast: every rover must carry exactly one
 )
 
 type PartDef struct {
@@ -38,7 +39,7 @@ type PartDef struct {
 
 var Parts = []PartDef{
 	{Kind: KFrame, Name: "Frame", Cost: 1, Radius: 0.3, Mass: 1.0, Grip: 0.4, Color: engine.RGB(214, 214, 220), Does: "Joins parts",
-		Guide: [2]string{"Cheap and light. It joins the other parts into one rover.", "It slides instead of rolling, so keep it off the ground."}},
+		Guide: [2]string{"Light. It joins the other parts into one rover.", "It slides instead of rolling, so keep it off the ground."}},
 	{Kind: KWheel, Name: "Free wheel", Cost: 2, Radius: 0.5, Mass: 1.0, Grip: 1.0, Wheel: true, Color: engine.RGB(60, 60, 70), Does: "Rolls, no power",
 		Guide: [2]string{"Rolls over the ground but cannot push the rover.", "Carries weight and stops the frame dragging."}},
 	{Kind: KMotor, Name: "Motor wheel", Cost: 4, Radius: 0.5, Mass: 1.4, Grip: 1.0, Wheel: true, Motor: true, Color: engine.RGB(236, 120, 60), Does: "Powered: drives",
@@ -46,7 +47,7 @@ var Parts = []PartDef{
 	{Kind: KMast, Name: "Navcam mast", Cost: 2, Radius: 0.3, Mass: 1.5, Grip: 0.4, Color: engine.RGB(90, 170, 230), Does: "Camera, need 1",
 		Guide: [2]string{"The camera that reads the terrain. Every rover needs one.", "Stand it on top, where it will not scrape the ground."}},
 	{Kind: KGripMotor, Name: "Grip motor", Cost: 6, Radius: 0.5, Mass: 1.7, Grip: 1.5, Wheel: true, Motor: true, Color: engine.RGB(110, 190, 150), Does: "More grip",
-		Guide: [2]string{"A heavier motor wheel with more grip on loose ground.", "Costs more credits and weighs more than a motor wheel."}},
+		Guide: [2]string{"A heavier motor wheel with more grip on loose ground.", "Weighs more than a standard motor wheel."}},
 }
 
 // StatLine is the compact numeric summary for a parts guide row: cost, mass,
@@ -57,10 +58,19 @@ func (p PartDef) StatLine() string {
 	if p.Motor {
 		drive = fmt.Sprintf("%.0f rad/s, top %.1f m/s", physics.MaxOmega, physics.MaxOmega*p.Radius)
 	}
-	return fmt.Sprintf("%d cr · mass %.1f · radius %.2f m · grip %.2f · %s", p.Cost, p.Mass, p.Radius, p.Grip, drive)
+	return fmt.Sprintf("mass %.1f · radius %.2f m · grip %.2f · %s", p.Mass, p.Radius, p.Grip, drive)
 }
 
+// Mission payload is separate from standard rover components. The rack remains
+// after its lightweight flag is transferred into the world.
+const emptyFlagRackMass = 0.3
+
+var flagPayloadPart = PartDef{Kind: KFlagPayload, Name: "Flag payload", Cost: 0, Radius: 0.25, Mass: 0.8, Grip: 0.4, Color: engine.RGB(246, 148, 76), Does: "Mount on frame", Guide: [2]string{"Mount the flag payload directly above a frame.", "The rover carries it to the summit, where you plant it."}}
+
 func PartOf(k Kind) (PartDef, bool) {
+	if k == KFlagPayload {
+		return flagPayloadPart, true
+	}
 	for _, p := range Parts {
 		if p.Kind == k {
 			return p, true
@@ -101,7 +111,7 @@ func (d *Design) Set(x, y int, k Kind) {
 		if c.X == x && c.Y == y {
 			continue
 		}
-		if k == KMast && c.K == KMast {
+		if (k == KMast || k == KFlagPayload) && c.K == k {
 			continue
 		}
 		out = append(out, c)
@@ -139,6 +149,17 @@ func (d *Design) Validate(budget int) []string {
 		}
 		seen[[2]int{c.X, c.Y}] = true
 		count[c.K]++
+	}
+	if count[KFlagPayload] > 1 {
+		errs = append(errs, "Load one flag payload")
+	}
+	for _, c := range d.Cells {
+		if c.K == KFlagPayload {
+			below, ok := d.At(c.X, c.Y-1)
+			if !ok || below != KFrame || c.Y == 0 {
+				errs = append(errs, "Mount the flag payload directly above a frame")
+			}
+		}
 	}
 	if count[KMast] != 1 {
 		errs = append(errs, "Add one Navcam mast")
@@ -189,10 +210,11 @@ func StarterDesign() Design {
 
 // Rover is the component holding a spawned design's physics bodies.
 type Rover struct {
-	Cells  []Cell
-	Bodies []*physics.Body
-	Links  [][2]int // pairs of body indices joined by beams
-	index  map[[2]int]int
+	FlagReleased bool
+	Cells        []Cell
+	Bodies       []*physics.Body
+	Links        [][2]int // pairs of body indices joined by beams
+	index        map[[2]int]int
 }
 
 // SpawnRover builds physics bodies for d with its lowest point resting just
@@ -291,13 +313,34 @@ func (r *Rover) Mast() *physics.Body {
 	return nil
 }
 
+func (r *Rover) FlagBody() *physics.Body {
+	for i, c := range r.Cells {
+		if c.K == KFlagPayload {
+			return r.Bodies[i]
+		}
+	}
+	return nil
+}
+func (r *Rover) ReleaseFlag() bool {
+	b := r.FlagBody()
+	if b == nil || r.FlagReleased {
+		return false
+	}
+	b.InvMass = 1 / emptyFlagRackMass
+	r.FlagReleased = true
+	return true
+}
 func (r *Rover) Draw(g *engine.GameObject, cam engine.Camera, rd engine.Renderer) {
 	z := cam.Zoom
 	for _, l := range r.Links {
 		drawBeam(rd, cam.ToScreen(r.Bodies[l[0]].Pos), cam.ToScreen(r.Bodies[l[1]].Pos), z)
 	}
 	for i, b := range r.Bodies {
-		drawPart(rd, r.Cells[i].K, cam.ToScreen(b.Pos), z, b.Angle)
+		if r.Cells[i].K == KFlagPayload && r.FlagReleased {
+			drawFlagRack(rd, cam.ToScreen(b.Pos), z, false)
+		} else {
+			drawPart(rd, r.Cells[i].K, cam.ToScreen(b.Pos), z, b.Angle)
+		}
 	}
 }
 

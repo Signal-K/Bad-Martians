@@ -81,7 +81,9 @@ func TestSceneTypesAndLayoutsAreDistinctAndUsed(t *testing.T) {
 		SceneTraining: engine.TypeMenu, SceneMap: engine.TypeMenu, SceneMenu: engine.TypeMenu, SceneBuild: engine.TypeBuild, SceneLaunch: engine.TypeBuild, SceneRun: engine.TypePlay,
 		SceneResult: engine.TypeResults, SceneStyle: engine.TypeDebug,
 		SceneBriefing: engine.TypeMenu, SceneDailyBriefing: engine.TypeMenu, SceneAccount: engine.TypeMenu, SceneScrapbook: engine.TypeMenu, SceneDaily: engine.TypeMenu, SceneTravel: engine.TypeTravel,
-		SceneLevelEditor: engine.TypeSandbox,
+	}
+	if len(g.Scenes()) != len(want) {
+		t.Fatalf("scene registry count %d, want %d", len(g.Scenes()), len(want))
 	}
 	for _, m := range g.Scenes() {
 		if want[m.Name] != m.Type {

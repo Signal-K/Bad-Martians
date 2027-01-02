@@ -1,0 +1,97 @@
+{
+  "system": {
+    "version": 1,
+    "universeId": "star-sailors",
+    "systemId": "sol",
+    "loreRevision": "preview-1",
+    "seed": 1969,
+    "kind": "known-solar",
+    "planetCount": 0
+  },
+  "sites": [
+    {
+      "bodyId": "mars",
+      "site": {
+        "version": 1,
+        "universeId": "star-sailors",
+        "siteId": "sol.mars.gale-crater",
+        "bodyId": "mars",
+        "loreRevision": "preview-1",
+        "styleVersion": 1,
+        "seed": 2903319012,
+        "latitude": -5.4,
+        "longitude": 137.8
+      }
+    },
+    {
+      "bodyId": "mars",
+      "site": {
+        "version": 1,
+        "universeId": "star-sailors",
+        "siteId": "sol.mars.polar-ice-caps",
+        "bodyId": "mars",
+        "loreRevision": "preview-1",
+        "styleVersion": 1,
+        "seed": 2903319012,
+        "latitude": -80,
+        "longitude": 0
+      }
+    },
+    {
+      "bodyId": "mars",
+      "site": {
+        "version": 1,
+        "universeId": "star-sailors",
+        "siteId": "sol.mars.mount-sharp",
+        "bodyId": "mars",
+        "loreRevision": "preview-1",
+        "styleVersion": 1,
+        "seed": 2903319012,
+        "latitude": -5.1,
+        "longitude": 137.9
+      }
+    },
+    {
+      "bodyId": "phobos",
+      "site": {
+        "version": 1,
+        "universeId": "star-sailors",
+        "siteId": "sol.phobos.stickney-rim",
+        "bodyId": "phobos",
+        "loreRevision": "preview-1",
+        "styleVersion": 1,
+        "seed": 3159621548,
+        "latitude": 0,
+        "longitude": 49
+      }
+    },
+    {
+      "bodyId": "deimos",
+      "site": {
+        "version": 1,
+        "universeId": "star-sailors",
+        "siteId": "sol.deimos.drift",
+        "bodyId": "deimos",
+        "loreRevision": "preview-1",
+        "styleVersion": 1,
+        "seed": 3390734429,
+        "latitude": 0,
+        "longitude": 0
+      }
+    },
+    {
+      "bodyId": "moon",
+      "site": {
+        "version": 1,
+        "universeId": "star-sailors",
+        "siteId": "sol.moon.tranquility-rilles",
+        "bodyId": "moon",
+        "loreRevision": "preview-1",
+        "styleVersion": 1,
+        "seed": 2240389826,
+        "latitude": 8.5,
+        "longitude": 31.4
+      }
+    }
+  ]
+}

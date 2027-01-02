@@ -1,0 +1,544 @@
+{
+  "hm-01": {
+    "sceneId": "gale-rover-course",
+    "metadata": {
+      "schema_version": 1,
+      "physics_version": 1,
+      "id": 1,
+      "name": "Gale Warm-up",
+      "blurb": "Gentle rolling plains near the landing site.",
+      "theme": {
+        "biome": "plains"
+      },
+      "rules": {
+        "credits": 28,
+        "parts_kit": {
+          "frame": 8,
+          "wheel": 4,
+          "motor": 3,
+          "mast": 1
+        }
+      }
+    }
+  },
+  "hm-02": {
+    "sceneId": "gale-rover-course",
+    "metadata": {
+      "schema_version": 1,
+      "physics_version": 1,
+      "id": 2,
+      "name": "Rolling Plains",
+      "blurb": "Long swells of soil. Any sound rover will do.",
+      "theme": {
+        "biome": "plains"
+      },
+      "rules": {
+        "credits": 30,
+        "parts_kit": {
+          "frame": 10,
+          "grip_motor": 3,
+          "mast": 1,
+          "motor": 4,
+          "wheel": 5
+        }
+      }
+    }
+  },
+  "hm-03": {
+    "sceneId": "gale-rover-course",
+    "metadata": {
+      "schema_version": 1,
+      "physics_version": 1,
+      "id": 3,
+      "name": "Small Lander",
+      "blurb": "Short rolling hills. A compact design may handle them well.",
+      "theme": {
+        "biome": "plains"
+      },
+      "rules": {
+        "credits": 24,
+        "parts_kit": {
+          "frame": 3,
+          "wheel": 3,
+          "motor": 4,
+          "grip_motor": 2,
+          "mast": 1
+        },
+        "max_parts": 4
+      }
+    }
+  },
+  "hm-04": {
+    "sceneId": "gale-rover-course",
+    "metadata": {
+      "schema_version": 1,
+      "physics_version": 1,
+      "id": 4,
+      "name": "Boulder Field",
+      "blurb": "Rocks everywhere. Keep the rover short and low.",
+      "theme": {
+        "biome": "boulders"
+      },
+      "rules": {
+        "credits": 34,
+        "parts_kit": {
+          "frame": 10,
+          "grip_motor": 3,
+          "mast": 1,
+          "motor": 4,
+          "wheel": 5
+        }
+      }
+    }
+  },
+  "hm-05": {
+    "sceneId": "gale-rover-course",
+    "metadata": {
+      "schema_version": 1,
+      "physics_version": 1,
+      "id": 5,
+      "name": "First Crevasse",
+      "blurb": "A crack across the plain. Too wide to drop a short rover into.",
+      "theme": {
+        "biome": "crater"
+      },
+      "rules": {
+        "credits": 40,
+        "parts_kit": {
+          "frame": 10,
+          "wheel": 5,
+          "motor": 4,
+          "grip_motor": 3,
+          "mast": 1
+        }
+      }
+    }
+  },
+  "hm-06": {
+    "sceneId": "gale-rover-course",
+    "metadata": {
+      "schema_version": 1,
+      "physics_version": 1,
+      "id": 6,
+      "name": "Narrow Bay",
+      "blurb": "A narrow route through rolling ground. Test your balance.",
+      "theme": {
+        "biome": "ridge"
+      },
+      "rules": {
+        "credits": 30,
+        "parts_kit": {
+          "frame": 8,
+          "wheel": 3,
+          "motor": 3,
+          "grip_motor": 2,
+          "mast": 1
+        },
+        "max_width": 3
+      }
+    }
+  },
+  "hm-07": {
+    "sceneId": "gale-rover-course",
+    "metadata": {
+      "schema_version": 1,
+      "physics_version": 1,
+      "id": 7,
+      "name": "Low Power",
+      "blurb": "Rolling ground. Compare powered wheels and passive wheels.",
+      "theme": {
+        "biome": "plains"
+      },
+      "rules": {
+        "credits": 28,
+        "parts_kit": {
+          "frame": 8,
+          "wheel": 4,
+          "motor": 1,
+          "grip_motor": 1,
+          "mast": 1
+        },
+        "max_motors": 1
+      }
+    }
+  },
+  "hm-08": {
+    "sceneId": "gale-rover-course",
+    "metadata": {
+      "schema_version": 1,
+      "physics_version": 1,
+      "id": 8,
+      "name": "Dune Sea",
+      "blurb": "Deep, soft drifts. Small wheels sink; bring more motors.",
+      "theme": {
+        "biome": "dunes"
+      },
+      "rules": {
+        "credits": 40,
+        "parts_kit": {
+          "frame": 10,
+          "grip_motor": 3,
+          "mast": 1,
+          "motor": 4,
+          "wheel": 5
+        }
+      }
+    }
+  },
+  "hm-09": {
+    "sceneId": "gale-rover-course",
+    "metadata": {
+      "schema_version": 1,
+      "physics_version": 1,
+      "id": 9,
+      "name": "Twin Crevasses",
+      "blurb": "Two cracks to bridge. Spread the motors along a long rover.",
+      "theme": {
+        "biome": "crater"
+      },
+      "rules": {
+        "credits": 44,
+        "parts_kit": {
+          "frame": 10,
+          "wheel": 5,
+          "motor": 4,
+          "grip_motor": 3,
+          "mast": 1
+        }
+      }
+    }
+  },
+  "hm-10": {
+    "sceneId": "gale-rover-course",
+    "metadata": {
+      "schema_version": 1,
+      "physics_version": 1,
+      "id": 10,
+      "name": "Scree Slope",
+      "blurb": "Loose rock on a long climb. Extra grip may help.",
+      "theme": {
+        "biome": "boulders"
+      },
+      "rules": {
+        "credits": 40,
+        "parts_kit": {
+          "frame": 10,
+          "wheel": 5,
+          "motor": 3,
+          "grip_motor": 2,
+          "mast": 1
+        },
+        "max_motors": 3
+      }
+    }
+  },
+  "hm-11": {
+    "sceneId": "polar-rover-course",
+    "metadata": {
+      "schema_version": 1,
+      "physics_version": 1,
+      "id": 11,
+      "name": "Frosted Dunes",
+      "blurb": "Drifts glazed with frost. Check grip and balance.",
+      "theme": {
+        "biome": "ice"
+      },
+      "rules": {
+        "credits": 40,
+        "parts_kit": {
+          "frame": 8,
+          "wheel": 4,
+          "motor": 4,
+          "grip_motor": 3,
+          "mast": 1
+        },
+        "max_width": 4
+      }
+    }
+  },
+  "hm-12": {
+    "sceneId": "polar-rover-course",
+    "metadata": {
+      "schema_version": 1,
+      "physics_version": 1,
+      "id": 12,
+      "name": "Black Ice",
+      "blurb": "Almost no grip. A low, balanced rover may help.",
+      "theme": {
+        "biome": "ice"
+      },
+      "rules": {
+        "credits": 32,
+        "parts_kit": {
+          "frame": 6,
+          "wheel": 3,
+          "motor": 3,
+          "grip_motor": 2,
+          "mast": 1
+        },
+        "max_parts": 6
+      }
+    }
+  },
+  "hm-13": {
+    "sceneId": "polar-rover-course",
+    "metadata": {
+      "schema_version": 1,
+      "physics_version": 1,
+      "id": 13,
+      "name": "Ice Shelf",
+      "blurb": "Slippery crevasses. Bridge them on a long frame.",
+      "theme": {
+        "biome": "ice"
+      },
+      "rules": {
+        "credits": 44,
+        "parts_kit": {
+          "frame": 10,
+          "wheel": 5,
+          "motor": 4,
+          "grip_motor": 3,
+          "mast": 1
+        }
+      }
+    }
+  },
+  "hm-14": {
+    "sceneId": "polar-rover-course",
+    "metadata": {
+      "schema_version": 1,
+      "physics_version": 1,
+      "id": 14,
+      "name": "Long Haul",
+      "blurb": "A long sandy drive. Choose a suitable motor layout.",
+      "theme": {
+        "biome": "dunes"
+      },
+      "rules": {
+        "credits": 34,
+        "parts_kit": {
+          "frame": 8,
+          "wheel": 4,
+          "motor": 3,
+          "grip_motor": 2,
+          "mast": 1
+        },
+        "max_motors": 2
+      }
+    }
+  },
+  "hm-15": {
+    "sceneId": "polar-rover-course",
+    "metadata": {
+      "schema_version": 1,
+      "physics_version": 1,
+      "id": 15,
+      "name": "Low Sun",
+      "blurb": "Frozen hills. Keep powered wheels in contact.",
+      "theme": {
+        "biome": "ice"
+      },
+      "rules": {
+        "credits": 34,
+        "parts_kit": {
+          "frame": 8,
+          "wheel": 4,
+          "motor": 3,
+          "grip_motor": 2,
+          "mast": 1
+        },
+        "max_motors": 2
+      }
+    }
+  },
+  "hm-16": {
+    "sceneId": "sharp-rover-course",
+    "metadata": {
+      "schema_version": 1,
+      "physics_version": 1,
+      "id": 16,
+      "name": "Knife Ridge",
+      "blurb": "Steep sandy rock. Test the rover on the climb.",
+      "theme": {
+        "biome": "ridge"
+      },
+      "rules": {
+        "credits": 34,
+        "parts_kit": {
+          "frame": 8,
+          "wheel": 4,
+          "motor": 4,
+          "grip_motor": 3,
+          "mast": 1
+        },
+        "max_width": 4
+      }
+    }
+  },
+  "hm-17": {
+    "sceneId": "sharp-rover-course",
+    "metadata": {
+      "schema_version": 1,
+      "physics_version": 1,
+      "id": 17,
+      "name": "Thin Air",
+      "blurb": "Rocky climbs and uneven ground. Keep your balance.",
+      "theme": {
+        "biome": "boulders"
+      },
+      "rules": {
+        "credits": 30,
+        "parts_kit": {
+          "frame": 5,
+          "wheel": 3,
+          "motor": 3,
+          "grip_motor": 2,
+          "mast": 1
+        },
+        "max_parts": 5
+      }
+    }
+  },
+  "hm-18": {
+    "sceneId": "sharp-rover-course",
+    "metadata": {
+      "schema_version": 1,
+      "physics_version": 1,
+      "id": 18,
+      "name": "Crevasse Ridge",
+      "blurb": "Cracks cut across the hills. Long and well powered.",
+      "theme": {
+        "biome": "ridge"
+      },
+      "rules": {
+        "credits": 44,
+        "parts_kit": {
+          "frame": 10,
+          "wheel": 5,
+          "motor": 4,
+          "grip_motor": 3,
+          "mast": 1
+        }
+      }
+    }
+  },
+  "hm-19": {
+    "sceneId": "sharp-rover-course",
+    "metadata": {
+      "schema_version": 1,
+      "physics_version": 1,
+      "id": 19,
+      "name": "Last Light",
+      "blurb": "Steep sand. Maintain traction on the climb.",
+      "theme": {
+        "biome": "dunes"
+      },
+      "rules": {
+        "credits": 40,
+        "parts_kit": {
+          "frame": 8,
+          "wheel": 4,
+          "motor": 4,
+          "grip_motor": 3,
+          "mast": 1
+        },
+        "max_width": 4
+      }
+    }
+  },
+  "hm-20": {
+    "sceneId": "sharp-rover-course",
+    "metadata": {
+      "schema_version": 1,
+      "physics_version": 1,
+      "id": 20,
+      "name": "The Summit",
+      "blurb": "The top of Mount Sharp, with one last crevasse.",
+      "theme": {
+        "biome": "crater"
+      },
+      "rules": {
+        "credits": 48,
+        "parts_kit": {
+          "frame": 10,
+          "wheel": 5,
+          "motor": 4,
+          "grip_motor": 3,
+          "mast": 1
+        }
+      }
+    }
+  },
+  "hm-21": {
+    "sceneId": "phobos-rover-course",
+    "metadata": {
+      "schema_version": 1,
+      "physics_version": 1,
+      "id": 21,
+      "name": "Stickney Rim",
+      "blurb": "Phobos: dark grooved ground at a third of Mars's pull. Every bump is a long hop.",
+      "theme": {
+        "body": "phobos",
+        "biome": "crater"
+      },
+      "rules": {
+        "credits": 44,
+        "parts_kit": {
+          "frame": 10,
+          "wheel": 5,
+          "motor": 4,
+          "grip_motor": 3,
+          "mast": 1
+        }
+      }
+    }
+  },
+  "hm-22": {
+    "sceneId": "deimos-rover-course",
+    "metadata": {
+      "schema_version": 1,
+      "physics_version": 1,
+      "id": 22,
+      "name": "Deimos Drift",
+      "blurb": "Deimos: smooth pale dust and almost no grip. Keep the wheels on the ground.",
+      "theme": {
+        "body": "deimos",
+        "biome": "dunes"
+      },
+      "rules": {
+        "credits": 46,
+        "parts_kit": {
+          "frame": 10,
+          "wheel": 5,
+          "motor": 4,
+          "grip_motor": 3,
+          "mast": 1
+        }
+      }
+    }
+  },
+  "hm-23": {
+    "sceneId": "moon-rover-course",
+    "metadata": {
+      "schema_version": 1,
+      "physics_version": 1,
+      "id": 23,
+      "name": "Tranquility Rilles",
+      "blurb": "The Moon: grey regolith, sharp rilles and Earth overhead. Low pull, firm ground.",
+      "theme": {
+        "body": "moon",
+        "biome": "plains"
+      },
+      "rules": {
+        "credits": 46,
+        "parts_kit": {
+          "frame": 10,
+          "wheel": 5,
+          "motor": 4,
+          "grip_motor": 3,
+          "mast": 1
+        }
+      }
+    }
+  }
+}

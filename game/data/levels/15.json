@@ -3,7 +3,7 @@
   "physics_version": 1,
   "id": 15,
   "name": "Low Sun",
-  "blurb": "Frozen hills, weak batteries: two motors only.",
+  "blurb": "Frozen hills. Keep powered wheels in contact.",
   "theme": {
     "biome": "ice"
   },

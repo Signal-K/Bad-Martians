@@ -1,0 +1,78 @@
+{
+  "id": "hm-09",
+  "sceneId": "gale-rover-course",
+  "actions": [
+    {
+      "operation": "configure-course",
+      "parameters": {
+        "length": 120,
+        "seed": 312,
+        "hill": 1.0,
+        "traction": 1.0,
+        "par": 23,
+        "gravity": 0,
+        "hasGravity": false
+      }
+    },
+    {
+      "operation": "material-mix",
+      "parameters": {
+        "material": "bedrock",
+        "weight": 3
+      }
+    },
+    {
+      "operation": "material-mix",
+      "parameters": {
+        "material": "sand",
+        "weight": 1
+      }
+    },
+    {
+      "operation": "material-mix",
+      "parameters": {
+        "material": "soil",
+        "weight": 2
+      }
+    },
+    {
+      "operation": "gap",
+      "parameters": {
+        "at": 0.25,
+        "width": 3.5
+      }
+    },
+    {
+      "operation": "gap",
+      "parameters": {
+        "at": 0.8,
+        "width": 3.5
+      }
+    },
+    {
+      "operation": "sample",
+      "parameters": {
+        "at": 0.3,
+        "height": 1.0
+      }
+    },
+    {
+      "operation": "sample",
+      "parameters": {
+        "at": 0.55,
+        "height": 1.2
+      }
+    },
+    {
+      "operation": "sample",
+      "parameters": {
+        "at": 0.8,
+        "height": 1.0
+      }
+    },
+    {
+      "operation": "finish-level",
+      "parameters": {}
+    }
+  ]
+}

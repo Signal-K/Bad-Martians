@@ -1,7 +1,7 @@
 {
   "date": "2026-12-30",
   "title": "Brine cores",
-  "story": "A drill struck brine under the ice. Four core tubes are lined up along the frozen shelf.",
+  "story": "Drive to the finish. Collect all 4 marked samples for the survey star.",
   "reward": {
     "credits": 6,
     "free_retry": 1
@@ -11,7 +11,7 @@
     "physics_version": 1,
     "id": 141,
     "name": "Brine cores",
-    "blurb": "Brake before the sloping ice shelf.",
+    "blurb": "120 m course. 4 survey samples along the route.",
     "theme": {
       "biome": "ice"
     },

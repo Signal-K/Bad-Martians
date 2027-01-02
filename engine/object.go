@@ -66,7 +66,10 @@ type Scene struct {
 	// OnUpdate runs once per fixed step before components, for scene-level
 	// logic (state machines, win conditions).
 	OnUpdate func(dt float64)
-	Time     float64
+	// Optional scene-owned responsive UI. Returning true replaces the ordinary draw/update components without changing the scene state.
+	DrawOverride   func(Renderer) bool
+	SkipComponents func() bool
+	Time           float64
 
 	// Photos: objects on PhotoUI and above (default 10, the HUD) are left
 	// out, and OnPhoto draws a caption over the shot instead.
@@ -103,6 +106,9 @@ func (s *Scene) update(dt float64) {
 	s.Time += dt
 	if s.OnUpdate != nil {
 		s.OnUpdate(dt)
+	}
+	if s.SkipComponents != nil && s.SkipComponents() {
+		return
 	}
 	// Index loop: components may Spawn during Update.
 	for i := 0; i < len(s.Objects); i++ {
@@ -153,6 +159,9 @@ func (s *Scene) update(dt float64) {
 }
 
 func (s *Scene) draw(r Renderer) {
+	if s.DrawOverride != nil && s.DrawOverride(r) {
+		return
+	}
 	order := make([]*GameObject, 0, len(s.Objects))
 	for _, o := range s.Objects {
 		if o.Active && !o.destroyed {
@@ -214,3 +223,6 @@ func (s *shiftRenderer) Poly(pts []Vec2, c Color) {
 func (s *shiftRenderer) Text(t string, x, y, size float64, c Color, a Align) {
 	s.Renderer.Text(t, x+s.off.X, y+s.off.Y, size, c, a)
 }
+
+// SafeInsets stores CSS/device safe areas in proportion to actual screen width.
+var SafeInsets struct{ Top, Right, Bottom, Left float64 }

@@ -32,7 +32,7 @@ func travelScene(g *engine.Game, arg any) *engine.Scene {
 		r.Rect(x-25, y-18, 50, 30, colNeon, true)
 		r.Line(engine.V(x-20, y+12), engine.V(x-33, y+29), 4, colInk)
 		r.Line(engine.V(x+20, y+12), engine.V(x+33, y+29), 4, colInk)
-		r.Text(fmt.Sprintf("%d credits available · rover carried forward", e.Credits), 480, 385, sizeSmall, colMuted, engine.AlignCenter)
+		r.Text("Unlimited parts · rover carried forward", 480, 385, sizeSmall, colMuted, engine.AlignCenter)
 	})
 	s.OnUpdate = func(dt float64) { clock += dt }
 	continueButton := AddButton(s, 660, 470, 276, 60, "Continue to rover bay", func() {

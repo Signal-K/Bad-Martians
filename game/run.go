@@ -22,7 +22,7 @@ const (
 // Message is the outcome in fixed words, for analytics and logs. Keep these
 // strings stable: dashboards group runs by them.
 func (o Outcome) Message() string {
-	return [...]string{"", "Navcam reached the finish!", "Rover lost in a crevasse.", "Rover is stuck.", "Out of time.", "Rover scrapped. Its parts are gone."}[o]
+	return [...]string{"", "Navcam reached the finish!", "Rover lost in a crevasse.", "Rover is stuck.", "Out of time.", "Rover scrapped."}[o]
 }
 
 // MessageFor is the outcome as the player reads it, naming their rover.
@@ -30,7 +30,7 @@ func (o Outcome) MessageFor(name string) string {
 	if name == "" {
 		name = "Rover"
 	}
-	return [...]string{"", name + " reached the finish!", name + " was lost in a crevasse.", name + " is stuck.", "Out of time.", name + " was scrapped. Its parts are gone."}[o]
+	return [...]string{"", name + " reached the finish!", name + " was lost in a crevasse.", name + " is stuck.", "Out of time.", name + " was scrapped."}[o]
 }
 
 const (
@@ -45,15 +45,18 @@ const (
 // Run is the headless rules of one attempt: it owns the physics world and
 // decides win/lose, so scenes and tests share it.
 type Run struct {
-	Level    *Level
-	World    *physics.World
-	Rover    *Rover
-	Time     float64
-	Got      []bool
-	BestX    float64
-	stuckFor float64
-	lastC    engine.Vec2 // rover centre on the previous step
-	Outcome  Outcome
+	Level       *Level
+	World       *physics.World
+	Rover       *Rover
+	Time        float64
+	Got         []bool
+	BestX       float64
+	stuckFor    float64
+	lastC       engine.Vec2 // rover centre on the previous step
+	Outcome     Outcome
+	FlagPlanted bool
+	FlagLoaded  bool
+	FlagPlantX  float64 // permanent world-space ground marker for this run
 
 	// Lean in [-1,1] tips the rover: + rocks it nose up, - nose down. The
 	// player sets it from the stick's vertical axis before each Step.
@@ -113,6 +116,7 @@ func NewRun(l *Level, d Design) *Run {
 	x := l.StartX + 2
 	r := &Run{Level: l, World: w, Got: make([]bool, len(l.Samples))}
 	r.Rover = SpawnRover(w, d, x, l.Terrain.HeightAt(x))
+	r.FlagLoaded = l.FlagRequired && len(PayloadProblems(l, d)) == 0 && len(d.Validate(int(^uint(0)>>1))) == 0
 	r.scraping = make([]bool, len(r.Rover.Bodies))
 	r.Stunts = NewStunts(r.Rover)
 	r.lastC = r.Rover.Center()
@@ -243,7 +247,9 @@ func (r *Run) SamplesGot() int {
 
 // Step advances one fixed step with throttle in [-1,1].
 func (r *Run) Step(dt, throttle float64) {
-	if r.Outcome != Running {
+	if r.Outcome != Running || r.CanPlantFlag() {
+		// Rendezvous: stop at the summit and wait for a deliberate action. The
+		// clock and physics pause together; live and replay see the same state.
 		return
 	}
 	if r.Speed > 0 {
@@ -314,7 +320,7 @@ func (r *Run) collectSamples() {
 			continue
 		}
 		for j, b := range r.Rover.Bodies {
-			if j < len(r.Rover.Cells) && r.Rover.Cells[j].K == KMast {
+			if j < len(r.Rover.Cells) && (r.Rover.Cells[j].K == KMast || r.Rover.Cells[j].K == KFlagPayload) {
 				continue
 			}
 			if b.Pos.Sub(s).Len() < sampleRadius+b.Radius {
@@ -325,10 +331,42 @@ func (r *Run) collectSamples() {
 	}
 }
 
+// CanPlantFlag requires an explicit action near the marked summit, with
+// a wheel near the surface. It cannot be triggered by crossing the finish.
+func (r *Run) CanPlantFlag() bool {
+	if !r.Level.FlagRequired || !r.FlagLoaded || r.FlagPlanted || r.Outcome != Running {
+		return false
+	}
+	x := r.Rover.Center().X
+	if x < r.Level.GoalX-12 || x > r.Level.GoalX+5 {
+		return false
+	}
+	for _, b := range r.Rover.Bodies {
+		if b.Wheel && b.Pos.Y-b.Radius-r.Level.Terrain.HeightAt(b.Pos.X) < 2 {
+			return true
+		}
+	}
+	return false
+}
+func (r *Run) PlantFlag() bool {
+	if !r.CanPlantFlag() {
+		return false
+	}
+	if !r.Rover.ReleaseFlag() {
+		return false
+	}
+	// Plant next to the actual rover at the accepted summit; the marker no
+	// longer follows the rover or masquerades as the distant finish pole.
+	r.FlagPlantX = r.Rover.Center().X + 2.2
+	r.FlagLoaded = false
+	r.FlagPlanted = true
+	return true
+}
+
 // atFinish reports whether the rover's body centre has crossed the finish
 // line and any required stunts are done. The mast is only the camera.
 func (r *Run) atFinish(centre engine.Vec2) bool {
-	if centre.X < r.Level.GoalX {
+	if centre.X < r.Level.GoalX || (r.Level.FlagRequired && !r.FlagPlanted) {
 		return false
 	}
 	return r.Level.StuntsRequired == 0 || r.Stunts.Count() >= r.Level.StuntsRequired

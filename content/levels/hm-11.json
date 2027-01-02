@@ -1,0 +1,57 @@
+{
+  "id": "hm-11",
+  "sceneId": "polar-rover-course",
+  "actions": [
+    {
+      "operation": "configure-course",
+      "parameters": {
+        "length": 110,
+        "seed": 452,
+        "hill": 1.5,
+        "traction": 0.7,
+        "par": 32,
+        "gravity": 0,
+        "hasGravity": false
+      }
+    },
+    {
+      "operation": "material-mix",
+      "parameters": {
+        "material": "sand",
+        "weight": 4
+      }
+    },
+    {
+      "operation": "material-mix",
+      "parameters": {
+        "material": "soil",
+        "weight": 1
+      }
+    },
+    {
+      "operation": "sample",
+      "parameters": {
+        "at": 0.3,
+        "height": 1.0
+      }
+    },
+    {
+      "operation": "sample",
+      "parameters": {
+        "at": 0.55,
+        "height": 1.2
+      }
+    },
+    {
+      "operation": "sample",
+      "parameters": {
+        "at": 0.8,
+        "height": 1.0
+      }
+    },
+    {
+      "operation": "finish-level",
+      "parameters": {}
+    }
+  ]
+}

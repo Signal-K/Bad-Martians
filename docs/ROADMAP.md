@@ -24,3 +24,9 @@ Goal: decide how to treat these bodies properly. Options to evaluate:
   craft, crawlers).
 - Anchoring and grip parts, with levels designed around them.
 - Retuning par times and reference designs together with any gravity change.
+
+## Deferred: custom levels and player level editor
+
+Agents author levels through the shared TakeOn/JSON compiler for now. Custom
+levels, player drawing and a player-facing level editor are future product
+decisions; the old prototype and tests remain archived for recovery.

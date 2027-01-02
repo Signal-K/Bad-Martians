@@ -1,0 +1,9 @@
+{
+  "id": "polar-rover-course",
+  "template": "rover-course",
+  "siteId": "sol.mars.polar-ice-caps",
+  "camera": "rover-side",
+  "style": "hm-strata",
+  "parameters": {},
+  "objects": []
+}

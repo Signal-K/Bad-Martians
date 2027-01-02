@@ -65,7 +65,7 @@
   // A private row per browser avoids two devices overwriting each other's
   // unsent saves. Campaign achievements merge; consumables and checkpoints use
   // the most recently edited value. Legacy local saves are adopted only once.
-  const saveKeys = ['hm.progress', 'hm.tutorial', 'hm.school', 'expedition-v1'];
+  const saveKeys = ['hm.progress', 'hm.tutorial', 'hm.school', 'expedition-v1', 'hm.lifecycle.v1', 'hm.training.knowledge.v1'];
   const storageKey = (k) => 'hm.' + k;
   let owner = null, syncing = false, syncAgain = false, syncFailed = false, synced = false, lastSync = 0;
   const device = (() => {
@@ -126,7 +126,8 @@
     for (const [date, amount] of Object.entries(b.daily_credit_grants || {})) {
       out.daily_credit_grants[date] = Math.max(Number(amount) || 0, Number(out.daily_credit_grants[date]) || 0);
     }
-    out.daily_credits = Object.values(out.daily_credit_grants).reduce((sum, amount) => sum + (Number(amount) || 0), 0);
+    out.daily_credits = Math.max(Number(a.daily_credits) || 0, Number(b.daily_credits) || 0, Object.values(out.daily_credit_grants).reduce((sum, amount) => sum + (Number(amount) || 0), 0));
+    out.free_retries = Math.max(Number(a.free_retries) || 0, Number(b.free_retries) || 0);
     out.unlocked_parts = Array.from(new Set([...(a.unlocked_parts || []), ...(b.unlocked_parts || [])]));
     return out;
   }
@@ -140,6 +141,14 @@
         let p = {};
         for (const e of entries) p = mergeProgress(p, parseProgress(e.value));
         result[key] = { time: latest.time, value: JSON.stringify(p) };
+      } else if (key === 'hm.lifecycle.v1') {
+        let checkpoint = {}; try { checkpoint = JSON.parse(latest.value); } catch {}
+        // All valid saved checkpoints imply the player started.
+        result[key] = {time: latest.time, value: JSON.stringify({...checkpoint, started: true})};
+      } else if (key === 'hm.training.knowledge.v1') {
+        const answers = {};
+        for (const entry of entries) { try { for (const [id, correct] of Object.entries(JSON.parse(entry.value))) { if (correct === true) answers[id] = true; } } catch {} }
+        result[key] = {time: latest.time, value: JSON.stringify(answers)};
       } else if (key === 'hm.school') {
         result[key] = { time: latest.time, value: String(Math.max(...entries.map(e => Number(e.value) || 0))) };
       } else if (key === 'hm.tutorial') {
@@ -574,6 +583,12 @@
       if (shared && shared.token && shared.record && shared.record.collectionName === 'users') auth = { token: shared.token, record: shared.record };
     } catch {}
   }
+  // The previous quiz key was global; do not expose an unattributable
+  // old value to an account or to a signed-out guest on a shared browser.
+  for (const k of ['hm.lifecycle.v1', 'hm.training.knowledge.v1']) {
+    if (LS.get('hm.sync.legacyOwner') && !LS.get('hm.sync.guest.' + k) &&
+        !(auth && LS.get('hm.sync.local.' + auth.record.id + '.' + k))) LS.del(storageKey(k));
+  }
   if (auth) activateOwner(auth.record.id);
   render();
   if (auth && !DEMO) {
@@ -617,7 +632,7 @@
     if (!Array.isArray(cells) || !cells.length || cells.length > 60 ||
         cells.some(c => !Number.isInteger(c.X) || !Number.isInteger(c.Y) ||
           c.X<0 || c.X>11 || c.Y<0 || c.Y>4 ||
-          !['frame','wheel','motor','grip_motor','mast'].includes(c.K))) return;
+          !['frame','wheel','motor','grip_motor','mast','flag_payload'].includes(c.K))) return;
     const canvas = document.createElement('canvas');
     canvas.width=720; canvas.height=960;
     canvas.setAttribute('role','img');
@@ -643,7 +658,9 @@
     }
     for(const c of cells){
       const [x,y]=point(c);
-      if(c.K==='mast') {
+      if(c.K==='flag_payload') {
+ rect(x-.27*z,y-.13*z,.54*z,.26*z,'#394c5d');line(x,y,x,y-.65*z,'#dedfe0',.075*z);ctx.fillStyle='#f6944c';ctx.beginPath();ctx.moveTo(x,y-.65*z);ctx.lineTo(x+.47*z,y-.50*z);ctx.lineTo(x,y-.30*z);ctx.closePath();ctx.fill();
+ } else if(c.K==='mast') {
         rect(x-.14*z,y-.3*z,.28*z,.63*z,'#394c5d');rect(x-.30*z,y-.48*z,.6*z,.22*z,'#7ecadf');
         circle(x-.14*z,y-.37*z,.07*z,'#172638');circle(x+.14*z,y-.37*z,.07*z,'#172638');
       } else if(c.K==='frame'){
@@ -682,7 +699,7 @@
     },'image/png');
   }
 
-  // Download a text file produced by the game (the level editor's Export).
+  // Download an exported rover JSON file.
   function downloadText(name, body) {
     const url = URL.createObjectURL(new Blob([body], { type: 'application/json' }));
     const a = document.createElement('a');
@@ -690,49 +707,13 @@
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
 
-  // askImport shows a text area for a level editor JSON document. The same
-  // haphazard.text path delivers it to the game as Replace.
-  function askImport(p) {
-    let d = document.getElementById('importdlg');
-    if (!d) {
-      d = document.createElement('dialog');
-      d.id = 'importdlg';
-      d.className = 'editor-dialog';
-      d.setAttribute('aria-labelledby', 'importtitle');
-      d.innerHTML = '<form id="importform"><h2 id="importtitle">Import level JSON</h2>' +
-        '<p>Paste a level JSON file. This replaces the current draft.</p>' +
-        '<textarea id="importin" aria-label="Level JSON" spellcheck="false" placeholder="Paste level JSON here"></textarea>' +
-        '<div class="row"><button type="button" id="importno">Cancel</button>' +
-        '<button type="submit" class="primary">Import</button></div></form>';
-      document.body.appendChild(d);
-      for (const t of ['keydown', 'keyup', 'keypress']) d.addEventListener(t, (e) => e.stopPropagation());
-      const cancel = () => {
-        d.close();
-        if (window.haphazard.text) window.haphazard.text('');
-      };
-      d.querySelector('#importno').addEventListener('click', cancel);
-      d.addEventListener('cancel', (e) => { e.preventDefault(); cancel(); });
-      d.querySelector('#importform').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const v = d.querySelector('#importin').value;
-        d.close();
-        if (window.haphazard.text) window.haphazard.text(v);
-      });
-    }
-    d.querySelector('#importin').value = p.value || '';
-    d.showModal();
-    d.querySelector('#importin').focus();
-  }
-
   // askText shows a real text box over the game, because a phone only opens its
   // keyboard for one. window.prompt is avoided: embedded pages often block it.
   function askText(p) {
     let d = document.getElementById('askdlg');
-    const cls = p.theme === 'editor' ? 'editor-dialog' : '';
     if (!d) {
       d = document.createElement('dialog');
       d.id = 'askdlg';
-      d.className = cls;
       d.setAttribute('aria-labelledby', 'asktitle');
       d.innerHTML = '<form id="askform"><h2 id="asktitle"></h2>' +
         '<input id="askin" type="text" autocomplete="off" autocapitalize="words" enterkeyhint="done" aria-labelledby="asktitle">' +
@@ -755,7 +736,6 @@
       });
     }
     const input = d.querySelector('#askin');
-    d.className = cls;
     d.querySelector('#asktitle').textContent = p.title || 'Name';
     input.maxLength = p.max || 40;
     d.dataset.orig = p.value || '';
@@ -814,7 +794,7 @@
 
   window.haphazard = {
     photo: (name, bytes) => { photo(name, bytes); },
-    load: (k) => LS.get('hm.' + k),
+    load: (k) => k === 'lifecycle_owner' ? (owner || 'guest') : LS.get('hm.' + k),
     save: (k, v) => saveGame(k, v),
     emit: (ev, json) => {
       let p; try { p = JSON.parse(json); } catch { return; }
@@ -838,8 +818,6 @@
         } else downloadText(name, body);
         return;
       }
-      if (ev === 'export_level') { downloadText(p.filename || 'level.json', p.body || ''); return; }
-      if (ev === 'import_level') { setTimeout(() => askImport(p), 0); return; }
       if (DEMO) return; // nothing to send to: progress is already saved locally
       if (ev === 'review') { queueReview(p); return; }
       const rec = toRecord(ev, p);

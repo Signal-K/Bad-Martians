@@ -17,7 +17,11 @@ enter the next rover bay with the surviving design and budget.
 The terrain
 review experience is paused while its real data flow and design are developed.
 Existing review data and previously earned standalone-mission credits are preserved;
-the unfinished review scene is not registered.
+the unfinished review scene is not registered; the inactive prototype is
+quarantined outside the active source with its original code for recovery.
+Player custom levels and the player-facing level editor are deferred to the
+roadmap. Agents retain the internal TakeOn/JSON authoring and isolated preview
+workflow; old local custom drafts are preserved without activating them.
 
 ## Run it
 
@@ -26,7 +30,7 @@ make run            # builds the WASM game, starts PocketBase + PWA on :8090
 # game:  http://127.0.0.1:8090/     admin UI: http://127.0.0.1:8090/_/
 make test           # engine, physics and gameplay tests (headless)
 make desktop        # native window (needs Ebitengine's platform deps)
-# any scene alone: http://127.0.0.1:8090/?scene=build   or   go run ./cmd/desktop -scene build
+# registered dev/QA scenes alone: http://127.0.0.1:8090/?scene=build   or   go run ./cmd/desktop -scene build
 ```
 
 Go 1.27 (the PocketBase dependency pins it; the Go tool fetches it automatically).

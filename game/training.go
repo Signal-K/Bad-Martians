@@ -32,9 +32,9 @@ func replaceTrainingPart(k Kind) Design { d := StarterDesign(); d.Set(0, 0, k); 
 func gripTrainingDesign() Design        { d := StarterDesign(); d.Set(3, 0, KGripMotor); return d }
 
 var TrainingTrials = []TrainingTrial{
-	{"One motor", "One driven wheel pushes; the other rolls freely. Fewer motors cost less.", "Try on firm, gentle terrain.", StarterDesign(), trainingLevel(821, "One motor", false)},
-	{"Two motors", "Both wheels drive. Extra motor torque costs credits and adds mass.", "Try when a single motor struggles to pull the rover.", replaceTrainingPart(KMotor), trainingLevel(822, "Two motors", false)},
-	{"Grip motor", "A grip motor adds traction at contact, but weighs and costs more.", "Try on low-friction courses.", gripTrainingDesign(), trainingLevel(823, "Grip motor", false)},
+	{"One motor", "One driven wheel pushes; the other rolls freely. Fewer motors reduce mass.", "Try on firm, gentle terrain.", StarterDesign(), trainingLevel(821, "One motor", false)},
+	{"Two motors", "Both wheels drive. Extra motor torque adds mass.", "Try when a single motor struggles to pull the rover.", replaceTrainingPart(KMotor), trainingLevel(822, "Two motors", false)},
+	{"Grip motor", "A grip motor adds traction at contact, but weighs more.", "Try on low-friction courses.", gripTrainingDesign(), trainingLevel(823, "Grip motor", false)},
 	{"Wide chassis", "A long straight row can fold at its joints. A second row makes rigid triangles.", "Try across uneven terrain or gaps.", design(Cell{0, 0, KWheel}, Cell{1, 0, KFrame}, Cell{2, 0, KFrame}, Cell{3, 0, KFrame}, Cell{4, 0, KMotor}, Cell{1, 1, KFrame}, Cell{2, 1, KMast}, Cell{3, 1, KFrame}), trainingLevel(824, "Wide chassis", false)},
 	{"High mast", "Extra height raises the mast and adds mass high above the wheels.", "Try when high samples matter; be careful with tipping.", design(Cell{0, 0, KWheel}, Cell{1, 0, KFrame}, Cell{2, 0, KFrame}, Cell{3, 0, KMotor}, Cell{1, 1, KFrame}, Cell{2, 1, KFrame}, Cell{2, 2, KFrame}, Cell{2, 3, KMast}), trainingLevel(825, "High mast", false)},
 	{"Low-grip slope", "Now take the grip motor onto a slippery bank. Ease off and regain momentum if wheels slip.", "Compare this run to your flat grip-motor run.", gripTrainingDesign(), trainingLevel(826, "Low-grip slope", true)},
@@ -126,7 +126,7 @@ func trainingDrillsScene(g *engine.Game, arg any) *engine.Scene {
 	s := newScene()
 	addBackdrop(s)
 	addTitle(s, "Rover driving school", "Five builds · same flat course · hold right, release to brake")
-	addBack(s, func() { g.Load(SceneTraining, nil) })
+	addBack(s, func() { openTraining(g, trainingView{}) })
 	AddDraw(s, 2, func(_ engine.Camera, r engine.Renderer) {
 		p = LoadProgress(g.Host)
 		r.Text(fmt.Sprintf("Flat trials %d/5", p.TrainingCount(false)), 930, 68, sizeSmall, colGood, engine.AlignRight)
@@ -136,7 +136,7 @@ func trainingDrillsScene(g *engine.Game, arg any) *engine.Scene {
 		if st := p.TrainingTrials[selected]; st.Best > 0 {
 			r.Text(fmt.Sprintf("Your best %.1fs · peak %.1f m/s", st.Best, st.TopSpeed), 706, 276, sizeSmall, colGood, engine.AlignCenter)
 		}
-		r.Text(fmt.Sprintf("%d credits · %d parts", t.Design.Cost(), len(t.Design.Cells)), 706, 297, sizeSmall, colMuted, engine.AlignCenter)
+		r.Text(fmt.Sprintf("%d parts", len(t.Design.Cells)), 706, 297, sizeSmall, colMuted, engine.AlignCenter)
 		y := 314.0
 		for _, line := range wrapText(t.Teach, sizeBody, 414) {
 			r.Text(line, 498, y, sizeBody, colInk, engine.AlignLeft)
@@ -172,14 +172,14 @@ func trainingDrillsScene(g *engine.Game, arg any) *engine.Scene {
 		} else if p.TrainingVerified[id] {
 			label += " · complete"
 		}
-		b := AddButton(s, 24, y, 434, 48, label, func() { g.Load(SceneTraining, trainingView{Drills: true, Trial: id}) })
+		b := AddButton(s, 24, y, 434, 48, label, func() { openTraining(g, trainingView{Drills: true, Trial: id}) })
 		b.Primary = id == selected
 		if i >= TrainingFlatCount && p.TrainingCount(false) < TrainingFlatCount {
 			b.Disabled = true
 			b.Label = "Low-grip slope · finish five first"
 		}
 	}
-	b := AddButton(s, 688, 451, 244, 56, "Drive this rover", func() { g.Load(SceneRun, TrainingSession(selected)) })
+	b := AddButton(s, 688, 451, 244, 56, "Drive this rover", func() { openTrainingTrial(g, TrainingSession(selected)) })
 	b.Primary = true
 	b.Icon = IconRight
 	return s
@@ -225,11 +225,11 @@ func trainingResult(g *engine.Game, ra *ResultArg) *engine.Scene {
 		}
 		r.Text(t.Use, 56, 410, sizeSmall, colNeon, engine.AlignLeft)
 	})
-	AddButton(s, 28, 464, 250, 56, "Compare builds", func() { g.Load(SceneTraining, trainingReturnView(ses)) })
+	AddButton(s, 28, 464, 250, 56, "Compare builds", func() { returnTraining(g, ses) })
 	AddButton(s, 355, 464, 250, 56, "Drive again", func() {
 		next := TrainingSession(id)
 		next.TrainingComparison = ses.TrainingComparison
-		g.Load(SceneRun, next)
+		openTrainingTrial(g, next)
 	})
 	next := id + 1
 	if id == TrainingFirstID+TrainingFlatCount-1 && LoadProgress(g.Host).TrainingCount(false) < TrainingFlatCount {
@@ -244,7 +244,7 @@ func trainingResult(g *engine.Game, ra *ResultArg) *engine.Scene {
 	if TrainingTrialFor(next) == nil {
 		next = TrainingFirstID
 	}
-	b := AddButton(s, 682, 464, 250, 56, "Next trial", func() { g.Load(SceneTraining, trainingView{Drills: true, Trial: next}) })
+	b := AddButton(s, 682, 464, 250, 56, "Next trial", func() { openTraining(g, trainingView{Drills: true, Trial: next}) })
 	b.Primary = won
 	b.Disabled = !won
 	return s

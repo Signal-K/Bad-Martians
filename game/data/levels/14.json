@@ -3,7 +3,7 @@
   "physics_version": 1,
   "id": 14,
   "name": "Long Haul",
-  "blurb": "A long sandy drive on two motors.",
+  "blurb": "A long sandy drive. Choose a suitable motor layout.",
   "theme": {
     "biome": "dunes"
   },

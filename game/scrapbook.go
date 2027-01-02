@@ -117,9 +117,9 @@ func presetProblems(s *Session, c RoverCard) []string {
 	if !validDailyDesign(c.Design) {
 		return []string{"Invalid saved blueprint"}
 	}
-	test := *s
-	test.Design = c.Design
-	return test.Problems()
+	// Loading a preset is editing, not launching. Missing or unnecessary
+	// mission cargo can be changed in the bay, without mutating the saved card.
+	return c.Design.Validate(int(^uint(0) >> 1))
 }
 func applyRoverPreset(s *Session, c RoverCard) bool {
 	if len(presetProblems(s, c)) > 0 {
@@ -189,7 +189,7 @@ func scrapbookScene(g *engine.Game, arg any) *engine.Scene {
 		r.Text(clip(c.Name, 23), 156, 110, 22, colInk, engine.AlignLeft)
 		r.Text(clip(c.Mission, 28), 156, 346, sizeBody, colInk, engine.AlignLeft)
 		r.Text(c.Body+" · "+c.Date, 156, 380, sizeSmall, colMuted, engine.AlignLeft)
-		r.Text(fmt.Sprintf("%d parts · %d credits", len(c.Design.Cells), c.Design.Cost()), 156, 410, sizeSmall, colNeon, engine.AlignLeft)
+		r.Text(fmt.Sprintf("%d parts", len(c.Design.Cells)), 156, 410, sizeSmall, colNeon, engine.AlignLeft)
 		r.Text(fmt.Sprintf("%d / %d", i+1, len(cards)), 292, 480, sizeSmall, colInk, engine.AlignCenter)
 		drawPanel(r, 492, 98, 424, 344, "Preset")
 		if !available {
@@ -199,7 +199,13 @@ func scrapbookScene(g *engine.Game, arg any) *engine.Scene {
 		r.Text(clip(m.Title, 30), 516, 158, 24, colInk, engine.AlignLeft)
 		errs := presetProblems(target, c)
 		if len(errs) == 0 {
-			r.Text("This build fits the selected mission.", 516, 205, sizeSmall, colGood, engine.AlignLeft)
+			payload := PayloadProblems(target.Level, c.Design)
+			if len(payload) > 0 {
+				r.Text("Edit cargo in the bay before launch.", 516, 205, sizeSmall, colWarn, engine.AlignLeft)
+				r.Text(clip(payload[0], 46), 516, 236, 13, colMuted, engine.AlignLeft)
+			} else {
+				r.Text("This build fits the selected mission.", 516, 205, sizeSmall, colGood, engine.AlignLeft)
+			}
 		} else {
 			r.Text("This build does not fit:", 516, 205, sizeSmall, colWarn, engine.AlignLeft)
 			for j, e := range errs {

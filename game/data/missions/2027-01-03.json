@@ -1,7 +1,7 @@
 {
   "date": "2027-01-03",
-  "title": "Return window",
-  "story": "A capsule is waiting beyond the basalt steps. The heavy cargo limits the drive to two motors.",
+  "title": "Basalt steps",
+  "story": "Drive to the finish. Collect all 4 marked samples for the survey star.",
   "reward": {
     "credits": 4,
     "free_retry": 1
@@ -10,8 +10,8 @@
     "schema_version": 1,
     "physics_version": 1,
     "id": 145,
-    "name": "Return window",
-    "blurb": "Fit two motors at most and cross both banks.",
+    "name": "Basalt steps",
+    "blurb": "126 m course. 4 survey samples along the route.",
     "theme": {
       "biome": "ridge"
     },

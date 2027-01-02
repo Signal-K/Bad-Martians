@@ -58,6 +58,13 @@ func (r *InputRecorder) flush() {
 	}
 }
 
+// PlantFlag appends an explicit no-time action to the existing RLE stream.
+func (r *InputRecorder) PlantFlag() {
+	r.flush()
+	r.n = 0
+	r.buf = append(r.buf, 1, 0, 101)
+}
+
 // Encode returns the log so far. It can be called repeatedly.
 func (r *InputRecorder) Encode() string {
 	out := append([]byte(nil), r.buf...)
@@ -85,6 +92,12 @@ func Replay(l *Level, d Design, log string) (*Run, error) {
 	run.Speed = DriveSpeed
 	for i := 0; i < len(raw) && run.Outcome == Running; i += 3 {
 		n, th, lean := int(raw[i]), int8(raw[i+1]), int8(raw[i+2])
+		if n == 1 && th == 0 && lean == 101 {
+			if !run.PlantFlag() {
+				return nil, fmt.Errorf("invalid flag action at byte %d", i)
+			}
+			continue
+		}
 		if n == 0 || th < -inputScale || th > inputScale || lean < -inputScale || lean > inputScale {
 			return nil, fmt.Errorf("recorded inputs out of range at byte %d", i)
 		}

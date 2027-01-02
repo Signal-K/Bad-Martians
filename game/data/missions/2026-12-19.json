@@ -1,7 +1,7 @@
 {
   "date": "2026-12-19",
   "title": "Deimos drift",
-  "story": "Fetch a sample from a dust drift on Deimos.",
+  "story": "Drive to the finish. Collect all 3 marked samples for the survey star.",
   "reward": {
     "credits": 6,
     "free_retry": 1
@@ -11,7 +11,7 @@
     "physics_version": 1,
     "id": 130,
     "name": "Drift Sample",
-    "blurb": "Deimos: low pull and loose dust.",
+    "blurb": "115 m course. 3 survey samples along the route.",
     "theme": {
       "body": "deimos",
       "biome": "dunes"

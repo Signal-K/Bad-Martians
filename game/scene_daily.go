@@ -69,14 +69,6 @@ func newDailySession(h engine.Host, m Mission) *Session {
 	p := LoadProgress(h)
 	ses := NewSessionFor(h, BuildLevel(m.Level))
 	ses.DailyDate = m.Date
-	// Each clean date supplies one reusable part for other dailies. Keep
-	// server-validated kit limits and build value separate from funding.
-	ses.Stock = map[Kind]int{}
-	for date, k := range p.DailySalvage {
-		if date != m.Date && k != KMast && m.Level.Offers(k) {
-			ses.Stock[k]++
-		}
-	}
 	if saved := p.DailyRovers[m.Date]; saved.Version == 1 && saved.Date == m.Date && validDailyDesign(saved.Design) {
 		ses.Design, ses.Name = saved.Design, saved.Name
 	}
@@ -192,7 +184,6 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 		outline(r, 620, 98, 312, 362, colInk.Alpha(90))
 		r.Text(selected, 640, 115, sizeSmall, colNeon, engine.AlignLeft)
 		m, ok := missionAt(selected)
-		r.Text(fmt.Sprintf("Daily credit balance: %d", prog.DailyCredits), 640, 355, sizeSmall, colNeon, engine.AlignLeft)
 		switch {
 		case !ok:
 			r.Text("No mission scheduled", 640, 154, 20, colInk, engine.AlignLeft)
@@ -203,22 +194,10 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 			r.Text(status, 640, 154, 19, color, engine.AlignLeft)
 			r.Text(clip(m.Title, 28), 640, 190, sizeBody, colInk, engine.AlignLeft)
 			r.Text(fmt.Sprintf("%d stars · best score %d", prog.Levels[m.Level.ID].Stars, prog.Levels[m.Level.ID].Score), 640, 220, sizeSmall, colMuted, engine.AlignLeft)
-			grant := prog.DailyCreditGrants[m.Date]
-			if grant > 0 {
-				r.Text(fmt.Sprintf("First clear earned +%d credits.", grant), 640, 254, sizeSmall, colGood, engine.AlignLeft)
-				r.Text(dailyBreakdown(grant), 640, 276, 13, colMuted, engine.AlignLeft)
-			} else if selected > today {
+			if selected > today {
 				r.Text("Replay opens on its date.", 640, 254, sizeSmall, colMuted, engine.AlignLeft)
-			} else if selected == today {
-				r.Text("Completed · legacy reward details unavailable.", 640, 254, 11, colMuted, engine.AlignLeft)
 			} else {
-				r.Text("Completed · legacy timing unavailable.", 640, 254, 11, colMuted, engine.AlignLeft)
-			}
-			if selected <= today {
-				r.Text("Replay +0 credits", 640, 302, sizeSmall, colMuted, engine.AlignLeft)
-			}
-			if k := prog.DailySalvage[m.Date]; k != "" {
-				r.Text("+1 "+partName(k)+" for other days", 640, 326, 13, colGood, engine.AlignLeft)
+				r.Text("Replay anytime", 640, 254, sizeSmall, colMuted, engine.AlignLeft)
 			}
 		case selected > today:
 			r.Text("Scheduled", 640, 154, 20, colInk, engine.AlignLeft)
@@ -228,11 +207,8 @@ func dailyScene(g *engine.Game, arg any) *engine.Scene {
 			r.Text("Not completed", 640, 154, 20, colWarn, engine.AlignLeft)
 			r.Text(clip(m.Title, 28), 640, 190, sizeBody, colInk, engine.AlignLeft)
 			r.Text("This scheduled mission is still open.", 640, 220, sizeSmall, colMuted, engine.AlignLeft)
-			r.Text("First clear", 640, 254, sizeSmall, colNeon, engine.AlignLeft)
-			r.Text(dailyBreakdown(dailyPayout(m, today)), 640, 276, 13, colInk, engine.AlignLeft)
-			if selected == today && m.FreeRetry > 0 {
-				r.Text(fmt.Sprintf("Expedition retries +%d", m.FreeRetry), 640, 300, 13, colGood, engine.AlignLeft)
-			}
+			r.Text("Unlimited parts", 640, 254, sizeSmall, colNeon, engine.AlignLeft)
+
 		}
 	})
 	play := AddButton(s, 640, 390, 272, 52, "Play mission", func() {

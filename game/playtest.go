@@ -53,6 +53,9 @@ func Drive(l *Level, d Design, p Pilot) Attempt {
 	r := NewRun(l, d)
 	r.Speed = DriveSpeed
 	for r.Outcome == Running {
+		if r.CanPlantFlag() {
+			r.PlantFlag()
+		} // headless test pilot performs the explicit objective action
 		t, lean := p.Drive(r)
 		r.Lean = lean
 		r.Step(engine.FixedDT, t)

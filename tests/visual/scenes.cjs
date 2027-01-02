@@ -6,7 +6,7 @@ const { mkdir, writeFile } = require('node:fs/promises');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const scenes = ['map', 'menu', 'build', 'launch', 'run', 'result', 'briefing', 'travel', 'style', 'account', 'daily', 'scrapbook'];
+const scenes = ['map', 'training', 'menu', 'build', 'launch', 'run', 'result', 'briefing', 'travel', 'style', 'account', 'daily', 'daily-briefing', 'scrapbook'];
 const sizes = [{ name: 'desktop', width: 960, height: 540 }, { name: 'phone', width: 390, height: 844 }];
 const output = path.resolve('test-results/visual');
 const base = 'http://127.0.0.1:18764';
@@ -46,7 +46,7 @@ const base = 'http://127.0.0.1:18764';
       });
       for (const scene of scenes) {
         await page.goto(`${base}/?scene=${scene}`, { waitUntil: 'load' });
-        await page.waitForFunction(() => window.haphazard && typeof window.haphazard.scenes === 'function' && !document.querySelector('#boot'), null, { timeout: 30000 });
+        await page.waitForFunction(() => window.haphazard && typeof window.haphazard.scenes === 'function' && (!document.querySelector('#boot') || document.querySelector('#boot').hidden), null, { timeout: 30000 });
         await page.waitForSelector('canvas', { state: 'visible' });
         await page.waitForFunction(name => window.__sceneEvents.includes(name), scene, { timeout: 30000 });
         await page.waitForTimeout(700); // allow the first WebGL frames to be presented

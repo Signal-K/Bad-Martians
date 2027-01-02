@@ -15,17 +15,17 @@ type Session struct {
 	Level              *Level
 	Labels             map[int]Class // segment index -> player's review label
 	Design             Design
-	emitted            map[int]Class // labels already sent to the host
-	Reward             int           // extra parts credits from a mission's reward
-	Exp                *Expedition   // set when this attempt is part of an expedition
-	Tut                *Tutorial     // first-time guided build and drive; nil when off
-	Name               string        // the rover's name, given at launch
-	Spare              Kind          // part salvaged on the mission before: its credits add to the budget
-	Lesson             int           // 1-based Shape school lesson; 0 outside the school
-	TrainingComparison int           // 1-based comparison lesson for return navigation; never changes physics
-	Editor             *editorArg    // set when this attempt is an editor playtest
-	Stock              map[Kind]int  // reusable daily salvage, loaded from the per-date ledger
-	DailyDate          string        // the calendar entry this attempt started from, if any
+	emitted            map[int]Class     // labels already sent to the host
+	Reward             int               // extra parts credits from a mission's reward
+	Exp                *Expedition       // set when this attempt is part of an expedition
+	Tut                *Tutorial         // first-time guided build and drive; nil when off
+	Name               string            // the rover's name, given at launch
+	Spare              Kind              // part salvaged on the mission before: its credits add to the budget
+	Lesson             int               // 1-based Shape school lesson; 0 outside the school
+	TrainingComparison int               // 1-based comparison lesson for return navigation; never changes physics
+	Preview            *takeOnPreviewArg // isolated agent-authored TakeOn playtest; not player state
+	Stock              map[Kind]int      // reusable daily salvage, loaded from the per-date ledger
+	DailyDate          string            // the calendar entry this attempt started from, if any
 
 	// Last is why the last drive failed, shown in the bay with the parts to
 	// blame (LastCells) until the player changes the design it was about.
@@ -123,39 +123,35 @@ func (s *Session) SpareCredits() int {
 	return p.Cost
 }
 
-// CanAdd enforces the credit budget, the mission kit and the lander's part
-// and power limits.
+// CanAdd is a placement affordance, not a stock or credit balance. The
+// one Navcam is an architectural requirement; all other parts are unlimited.
 func (s *Session) CanAdd(k Kind) int {
-	budget := s.Budget()
-	if p, ok := PartOf(k); ok {
-		budget += p.Cost * max(0, s.Stock[k]-countPart(s.Design, k))
-	}
-	n := CanAdd(s.Design, k, budget)
-	if !s.Level.Offers(k) {
+	if _, ok := PartOf(k); !ok {
 		return 0
 	}
-	if limit := s.Level.PartLimit(k); limit >= 0 && k != KMast {
-		n = min(n, max(0, limit-countPart(s.Design, k)))
-	}
-	if m := s.Level.MaxParts; m > 0 {
-		n = min(n, max(0, m-len(s.Design.Cells)))
-	}
-	if p, ok := PartOf(k); ok && p.Motor && s.Level.MaxMotor > 0 {
-		n = min(n, max(0, s.Level.MaxMotor-motorCount(s.Design)))
-	}
-	return n
+	return GridW * GridH
+}
+func (s *Session) Fits() bool { return true }
+func (s *Session) Problems() []string {
+	errs := s.Design.Validate(int(^uint(0) >> 1))
+	return append(errs, PayloadProblems(s.Level, s.Design)...)
 }
 
-func (s *Session) Fits() bool { return s.Design.Cost() <= s.Budget() }
-
-func (s *Session) Problems() []string {
-	errs := s.Design.Validate(s.Budget())
-	return append(errs, RuleProblems(s.Level.LevelDef, s.Design)...)
+// PayloadProblems is shared by build/launch and the authoritative replay gate.
+func PayloadProblems(l *Level, d Design) []string {
+	n := countPart(d, KFlagPayload)
+	if l.FlagRequired && n != 1 {
+		return []string{"Load the flag payload above a frame"}
+	}
+	if !l.FlagRequired && n != 0 {
+		return []string{"Remove the flag payload: this mission does not need it"}
+	}
+	return nil
 }
 
 // SubmitReview sends the labels like SubmitLabels, then one "review" event
 // with every label of the strip, so the host can keep the whole review with
-// its photos (named with stamp, see reviewScene).
+// its photos (named with stamp by the archived review prototype).
 func (s *Session) SubmitReview(h engine.Host, stamp string) {
 	s.SubmitLabels(h)
 	type label struct {

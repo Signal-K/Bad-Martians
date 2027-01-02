@@ -34,6 +34,8 @@ type RunClaim struct {
 // already shipped objective rules. Progress.RulesVersion stays at 2 so
 // historical earned objectives and rewards are not migrated again.
 const FrozenRunVersion = 3
+const FlagRunVersion = 7
+const UnlimitedRunVersion = 6
 
 // RunVersionFor is the version a new client sends for its authoritative level.
 func RunVersionFor(level int) int {
@@ -41,10 +43,10 @@ func RunVersionFor(level int) int {
 		return TrainingRunVersion
 	}
 	switch level {
-	case 135, 138, 141:
-		return FrozenRunVersion
+	case 131:
+		return FlagRunVersion
 	default:
-		return RulesVersion
+		return UnlimitedRunVersion
 	}
 }
 
@@ -60,6 +62,21 @@ func runClaimLevel(level, version int) (*Level, string) {
 	// exact older, public, authored traction for the version already queued.
 	// Every other aspect of the claim still passes the same strict verifier.
 	// We do not accept arbitrary versions or downgrade future unopened courses.
+	if TrainingTrialFor(level) == nil && level != 131 {
+		switch level {
+		case 135, 138, 141:
+			if version == FrozenRunVersion {
+				return l, ""
+			}
+		default:
+			if version == RulesVersion {
+				return l, ""
+			}
+		}
+	}
+	if level == 131 {
+		return nil, "the flag mission requires rules version 7, a loaded payload and an explicit flag action"
+	}
 	if level == 135 && version == RulesVersion {
 		old := l.LevelDef
 		old.Traction = 0.6
@@ -121,8 +138,13 @@ func CheckRun(c RunClaim) string {
 	if d.Cost() != c.Cost {
 		return fmt.Sprintf("design costs %d, claimed %d", d.Cost(), c.Cost)
 	}
-	if probs := RuleProblems(l.LevelDef, d); len(probs) > 0 {
+	if probs := PayloadProblems(l, d); len(probs) > 0 {
 		return "illegal design: " + probs[0]
+	}
+	if c.RulesVersion < UnlimitedRunVersion {
+		if probs := RuleProblems(l.LevelDef, d); len(probs) > 0 {
+			return "illegal design: " + probs[0]
+		}
 	}
 	if c.Won {
 		run, err := Replay(l, d, c.Inputs)

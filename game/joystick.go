@@ -16,11 +16,13 @@ type Stick struct {
 	Grab  float64 // how far from Home a press still takes the stick, px
 	Block func(p engine.Vec2) bool
 
-	X, Y   float64
-	active bool
-	id     int          // the finger holding the stick
-	seen   map[int]bool // fingers down on the last update, to spot new presses
-	knob   engine.Vec2  // offset from Home
+	X, Y           float64
+	active         bool
+	id             int          // the finger holding the stick
+	seen           map[int]bool // fingers down on the last update, to spot new presses
+	knob           engine.Vec2  // raw touch offset from Home
+	keyKnob        engine.Vec2  // visual offset for the effective mixed/key input
+	keyboardActive bool
 }
 
 const stickDead = 0.12
@@ -64,6 +66,45 @@ func (s *Stick) Update(o *engine.GameObject, _ float64) {
 	s.X, s.Y = ax(d.X), ax(-d.Y)
 }
 
+// DriveInput is the same axis-by-axis keyboard override the run has always
+// used. Resolve it once for physics, input recording and joystick feedback.
+// Raw touch state is separate so releasing a key immediately returns control
+// and the drawing to the current touch (or neutral). Opposite keys keep the
+// established left/down precedence.
+func (s *Stick) DriveInput(in engine.Input) (th, lean float64) {
+	th, lean = s.X, s.Y
+	s.keyboardActive = in.Left || in.Right || in.Up || in.DownKey
+	if in.Right {
+		th = 1
+	}
+	if in.Left {
+		th = -1
+	}
+	if in.Up {
+		lean = 1
+	}
+	if in.DownKey {
+		lean = -1
+	}
+	// A diagonal reports both effective axes at full strength, but its visual
+	// knob is constrained to the circular rim just like the touch knob.
+	s.keyKnob = engine.V(th*s.R, -lean*s.R)
+	if l := s.keyKnob.Len(); l > s.R {
+		s.keyKnob = s.keyKnob.Mul(s.R / l)
+	}
+	return
+}
+func (s *Stick) visualKnob() engine.Vec2 {
+	if s.keyboardActive {
+		return s.keyKnob
+	}
+	return s.knob
+}
+func (s *Stick) reset() {
+	s.active, s.keyboardActive = false, false
+	s.X, s.Y, s.knob, s.keyKnob = 0, 0, engine.Vec2{}, engine.Vec2{}
+}
+
 // Held reports whether a finger or the mouse holds the stick.
 func (s *Stick) Held() bool { return s.active }
 
@@ -76,7 +117,7 @@ func (s *Stick) Box() engine.Rect {
 func (s *Stick) Draw(_ *engine.GameObject, _ engine.Camera, r engine.Renderer) {
 	c := s.Home
 	a := uint8(150)
-	if s.active {
+	if s.active || s.keyboardActive {
 		a = 230
 	}
 	rr := s.R + 14
@@ -93,7 +134,7 @@ func (s *Stick) Draw(_ *engine.GameObject, _ engine.Camera, r engine.Renderer) {
 	tri(-1, 0, colInk.Alpha(a))
 	tri(0, -1, colChipLt.Alpha(a))
 	tri(0, 1, colChipLt.Alpha(a))
-	k := c.Add(s.knob)
+	k := c.Add(s.visualKnob())
 	r.Circle(k, 30, colInk.Alpha(a), true)
 	r.Circle(k, 30, colNeon.Alpha(a), false)
 	r.Circle(k, 18, colPanel2.Alpha(a), true)

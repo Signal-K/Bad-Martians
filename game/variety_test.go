@@ -99,15 +99,12 @@ func TestMissionKitRules(t *testing.T) {
 	}
 	ses := NewSession(&Level{LevelDef: def})
 	ses.Design = ok
-	if ses.CanAdd(KFrame) != 0 || ses.CanAdd(KMotor) != 0 || ses.CanAdd(KGripMotor) != 0 {
-		t.Fatalf("tray should stop at kit: frame %d motor %d grip %d", ses.CanAdd(KFrame), ses.CanAdd(KMotor), ses.CanAdd(KGripMotor))
+	if ses.CanAdd(KFrame) == 0 || ses.CanAdd(KMotor) == 0 || ses.CanAdd(KGripMotor) == 0 {
+		t.Fatal("legacy kit blocked gameplay")
 	}
-	ses.Design = Design{}
-	if got := ses.CanAdd(KFrame); got != 2 {
-		t.Fatalf("frame kit count %d, want 2", got)
-	}
-	if got := ses.CanAdd(KWheel); got != 1 {
-		t.Fatalf("wheel kit count %d, want 1", got)
+	ses.Design = tooMany
+	if len(ses.Problems()) != 0 {
+		t.Fatal(ses.Problems())
 	}
 }
 
@@ -125,8 +122,12 @@ func TestLanderRules(t *testing.T) {
 	}
 	ses := NewSession(&Level{LevelDef: def})
 	ses.Design = ok
-	if ses.CanAdd(KFrame) != 0 || ses.CanAdd(KMotor) != 0 {
-		t.Fatalf("tray should be capped: frame %d motor %d", ses.CanAdd(KFrame), ses.CanAdd(KMotor))
+	if ses.CanAdd(KFrame) == 0 || ses.CanAdd(KMotor) == 0 {
+		t.Fatal("legacy limits blocked gameplay")
+	}
+	ses.Design = d
+	if len(ses.Problems()) != 0 {
+		t.Fatal(ses.Problems())
 	}
 	if RuleLine(def) == "" || RuleLine(LevelDef{}) != "" {
 		t.Fatal("rule line")

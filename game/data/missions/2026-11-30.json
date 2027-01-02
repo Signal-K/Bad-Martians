@@ -1,7 +1,7 @@
 {
   "date": "2026-11-30",
   "title": "Gully crossing",
-  "story": "A flash-melt carved a gully across the survey route.",
+  "story": "Drive to the finish. Collect all 3 marked samples for the survey star.",
   "reward": {
     "credits": 4,
     "free_retry": 1
@@ -11,7 +11,7 @@
     "physics_version": 1,
     "id": 111,
     "name": "Gully",
-    "blurb": "One gap. Keep your wheelbase long.",
+    "blurb": "100 m course. 3 survey samples along the route.",
     "theme": {
       "biome": "plains"
     },
