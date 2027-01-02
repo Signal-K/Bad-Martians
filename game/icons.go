@@ -27,11 +27,12 @@ const (
 	IconStarIco Icon = "star"
 	IconRetry   Icon = "retry"
 	IconCamera  Icon = "camera"
+	IconFlag    Icon = "flag"
 )
 
 // AllIcons is the full set, for the style sheet and tests.
 var AllIcons = []Icon{IconWheel, IconMotor, IconFrame, IconMast, IconErase, IconCredit, IconBack,
-	IconRight, IconLeft, IconClock, IconSample, IconReview, IconGear, IconRover, IconMass, IconStarIco, IconRetry, IconCamera}
+	IconRight, IconLeft, IconClock, IconSample, IconReview, IconGear, IconRover, IconMass, IconStarIco, IconRetry, IconCamera, IconFlag}
 
 func partIcon(k Kind) Icon {
 	switch k {
@@ -41,6 +42,8 @@ func partIcon(k Kind) Icon {
 		return IconMotor
 	case KMast:
 		return IconMast
+	case KFlagPayload:
+		return IconFlag
 	case KFrame:
 		return IconFrame
 	}
@@ -84,6 +87,9 @@ func drawIcon(r engine.Renderer, ic Icon, cx, cy, s float64, c engine.Color) {
 		r.Line(p(-0.22, 0.42), p(0.22, 0.42), lw, c)
 		r.Rect(cx-s*0.26, cy-s*0.38, s*0.52, s*0.3, c, false)
 		r.Circle(p(0.06, -0.23), s*0.07, c, true)
+	case IconFlag:
+		r.Line(p(-.2, .42), p(-.2, -.42), lw, c)
+		r.Poly([]engine.Vec2{p(-.2, -.42), p(.37, -.2), p(-.2, .02)}, c)
 	case IconErase:
 		r.Line(p(-0.3, -0.3), p(0.3, 0.3), lw*1.3, c)
 		r.Line(p(0.3, -0.3), p(-0.3, 0.3), lw*1.3, c)

@@ -234,7 +234,7 @@ var goldenTerrain = map[int]uint64{
 // A rover whose motor wheel never touches the ground goes nowhere: after a few
 // seconds of trying the Restart offer appears, and scrapping it fails the run
 // and costs an expedition the parts.
-func TestStuckRoverOffersRestartAndScrapCostsParts(t *testing.T) {
+func TestStuckRoverOffersRestartWithoutPartLoss(t *testing.T) {
 	d := Design{Cells: []Cell{{0, 0, KFrame}, {1, 0, KFrame}, {2, 0, KFrame}, {1, 1, KMotor}, {2, 1, KMast}}}
 	if errs := d.Validate(99); len(errs) > 0 {
 		t.Fatal(errs)
@@ -270,8 +270,8 @@ func TestStuckRoverOffersRestartAndScrapCostsParts(t *testing.T) {
 	e := NewExpedition()
 	before := e.Credits
 	e.Finish(false, d, 0, 0, 0)
-	if e.Credits != before-d.Cost() {
-		t.Fatalf("expedition kept the scrapped parts: %d -> %d", before, e.Credits)
+	if e.Credits != before || designKey(e.Rover) != designKey(d) || e.Over() {
+		t.Fatalf("expedition lost the scrapped design: %d -> %d", before, e.Credits)
 	}
 }
 

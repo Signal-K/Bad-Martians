@@ -295,9 +295,7 @@ func mapScene(g *engine.Game, _ any) *engine.Scene {
 		r.Text("HAPHAZARD MARTIANS", 24, 8, 26, colInk, engine.AlignLeft)
 		_, won := campaignMapProgress(prog)
 		r.Text(fmt.Sprintf("%d/%d levels completed", won, len(LevelDefs)), ScreenW-24, 40, sizeSmall, colMuted, engine.AlignRight)
-		if prog.FreeRetries > 0 {
-			r.Text(fmt.Sprintf("Free retries: %d", prog.FreeRetries), ScreenW-24, 10, sizeSmall, colGood, engine.AlignRight)
-		}
+
 	})
 
 	// the chapter panel, on the bottom edge

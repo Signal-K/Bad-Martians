@@ -123,34 +123,30 @@ func (s *Session) SpareCredits() int {
 	return p.Cost
 }
 
-// CanAdd enforces the credit budget, the mission kit and the lander's part
-// and power limits.
+// CanAdd is a placement affordance, not a stock or credit balance. The
+// one Navcam is an architectural requirement; all other parts are unlimited.
 func (s *Session) CanAdd(k Kind) int {
-	budget := s.Budget()
-	if p, ok := PartOf(k); ok {
-		budget += p.Cost * max(0, s.Stock[k]-countPart(s.Design, k))
-	}
-	n := CanAdd(s.Design, k, budget)
-	if !s.Level.Offers(k) {
+	if _, ok := PartOf(k); !ok {
 		return 0
 	}
-	if limit := s.Level.PartLimit(k); limit >= 0 && k != KMast {
-		n = min(n, max(0, limit-countPart(s.Design, k)))
-	}
-	if m := s.Level.MaxParts; m > 0 {
-		n = min(n, max(0, m-len(s.Design.Cells)))
-	}
-	if p, ok := PartOf(k); ok && p.Motor && s.Level.MaxMotor > 0 {
-		n = min(n, max(0, s.Level.MaxMotor-motorCount(s.Design)))
-	}
-	return n
+	return GridW * GridH
+}
+func (s *Session) Fits() bool { return true }
+func (s *Session) Problems() []string {
+	errs := s.Design.Validate(int(^uint(0) >> 1))
+	return append(errs, PayloadProblems(s.Level, s.Design)...)
 }
 
-func (s *Session) Fits() bool { return s.Design.Cost() <= s.Budget() }
-
-func (s *Session) Problems() []string {
-	errs := s.Design.Validate(s.Budget())
-	return append(errs, RuleProblems(s.Level.LevelDef, s.Design)...)
+// PayloadProblems is shared by build/launch and the authoritative replay gate.
+func PayloadProblems(l *Level, d Design) []string {
+	n := countPart(d, KFlagPayload)
+	if l.FlagRequired && n != 1 {
+		return []string{"Load the flag payload above a frame"}
+	}
+	if !l.FlagRequired && n != 0 {
+		return []string{"Remove the flag payload: this mission does not need it"}
+	}
+	return nil
 }
 
 // SubmitReview sends the labels like SubmitLabels, then one "review" event

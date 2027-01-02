@@ -62,7 +62,11 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 		roverShadows(r, cam, t, run.Rover)
 		gb := cam.ToScreen(engine.V(lvl.GoalX, t.HeightAt(lvl.GoalX)))
 		r.Line(gb, gb.Add(engine.V(0, -4*cam.Zoom)), 4, colInk)
-		r.Poly([]engine.Vec2{gb.Add(engine.V(2, -4*cam.Zoom)), gb.Add(engine.V(2+1.6*cam.Zoom, -3.5*cam.Zoom)), gb.Add(engine.V(2, -3*cam.Zoom))}, colMars)
+		if !lvl.FlagRequired || run.FlagPlanted {
+			r.Poly([]engine.Vec2{gb.Add(engine.V(2, -4*cam.Zoom)), gb.Add(engine.V(2+1.6*cam.Zoom, -3.5*cam.Zoom)), gb.Add(engine.V(2, -3*cam.Zoom))}, colMars)
+		} else {
+			r.Circle(gb.Add(engine.V(0, -3*cam.Zoom)), 14, colNeon, false)
+		}
 		for i, sm := range lvl.Samples {
 			if run.Got[i] {
 				continue
@@ -103,7 +107,7 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 		// the rover's name, and whether it is still clean enough to salvage from
 		state, sc := "no damage", colGood
 		if run.Damaged() {
-			state, sc = "scraped: no salvage", colWarn
+			state, sc = "scraped", colWarn
 		}
 		name := runName()
 		r.Text(name, 146, 62, sizeSmall, colInk, engine.AlignLeft)
@@ -228,13 +232,11 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 			return
 		}
 		p := 0.5 + 0.5*sinf(run.Time*6)
-		msg := "Restart scraps this rover."
+		msg := "Restart keeps your design."
 		if TrainingTrialFor(lvl.ID) != nil {
 			msg = "Restart costs nothing in training."
 		}
-		if ses.Exp != nil {
-			msg = fmt.Sprintf("Restart scraps this rover: %d parts lost.", ses.Design.Cost())
-		}
+
 		w := textW(msg, sizeSmall) + 28
 		r.Rect(ScreenW/2-w/2, ScreenH-142, w, 30, colPanel.Alpha(230), true)
 		r.Text(msg, ScreenW/2, ScreenH-137, sizeSmall, colInk, engine.AlignCenter)
@@ -272,6 +274,28 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 		}
 	})
 
+	var flag *Button
+	if lvl.FlagRequired {
+		flag = AddButton(s, ScreenW-230, ScreenH-115, 206, 66, "Plant flag", func() {
+			if run.PlantFlag() {
+				inputs.PlantFlag()
+			}
+		}).Pin(1, 1)
+		flag.Primary = true
+		flag.Disabled = true
+		AddDrawAt(s, 19, 1, 1, func(_ engine.Camera, r engine.Renderer) {
+			msg, col := "Flag loaded · drive to summit", colMuted
+			if !run.FlagLoaded && !run.FlagPlanted {
+				msg, col = "Flag missing · return to bay", colWarn
+			}
+			if run.FlagPlanted {
+				msg, col = "Flag planted", colGood
+			} else if run.CanPlantFlag() {
+				msg, col = "At summit · plant flag to continue", colNeon
+			}
+			r.Text(msg, ScreenW-24, ScreenH-138, sizeSmall, col, engine.AlignRight)
+		})
+	}
 	// tutorial: the last step is learning to drive
 	if tut := ses.Tut; tut != nil && !tut.Done {
 		clock := 0.0
@@ -310,10 +334,19 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 				Track(g.Host, EvTutorialDone, map[string]any{"skipped": false})
 			}
 		}
-		th, lean = inputs.Next(th, lean)
+		// Waiting for the summit interaction need not fill the run log.
+		if !run.CanPlantFlag() {
+			th, lean = inputs.Next(th, lean)
+		}
 		flash = max(0, flash-dt/1.6)
 		run.Lean = lean
 		run.Step(dt, th)
+		if flag != nil {
+			flag.Disabled = !run.CanPlantFlag()
+			if run.FlagPlanted {
+				flag.Label = "Flag planted"
+			}
+		}
 		warning.Update(th != 0 && run.stuckFor > 0, dt)
 		rec.Observe(run)
 		run.Debris(dt)

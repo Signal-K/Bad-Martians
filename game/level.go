@@ -190,12 +190,13 @@ func (d LevelDef) KitParts() []Kind {
 
 type Level struct {
 	LevelDef
-	Terrain  *physics.Terrain
-	Segments []Segment
-	Samples  []engine.Vec2
-	StartX   float64
-	GoalX    float64
-	Gaps     [][2]float64 // crevasse spans, x0..x1
+	FlagRequired bool // Year's End objective; explicit action required
+	Terrain      *physics.Terrain
+	Segments     []Segment
+	Samples      []engine.Vec2
+	StartX       float64
+	GoalX        float64
+	Gaps         [][2]float64 // crevasse spans, x0..x1
 }
 
 const (
@@ -225,7 +226,7 @@ func smooth(t float64) float64 {
 // BuildLevel deterministically generates a level from its definition.
 func BuildLevel(def LevelDef) *Level {
 	r := newRng(def.Seed)
-	L := &Level{LevelDef: def, StartX: 0, GoalX: def.Length}
+	L := &Level{LevelDef: def, StartX: 0, GoalX: def.Length, FlagRequired: def.ID == 131}
 
 	// Segments: 8 stretches, first/last safe.
 	const nSeg = 8

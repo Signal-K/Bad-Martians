@@ -114,10 +114,24 @@ func drawPart(rd engine.Renderer, k Kind, c engine.Vec2, z, angle float64) {
 		if k == KGripMotor {
 			rd.Circle(c, p.Radius*z*0.7, p.Color, false)
 		}
+	case p.Kind == KFlagPayload:
+		drawFlagRack(rd, c, z, true)
 	case p.Kind == KMast:
 		drawMast(rd, c, z)
 	default:
 		drawNode(rd, c, z)
+	}
+}
+
+// drawFlagRack shows the loaded orange pennant, or the empty mounting bracket
+// after deploying. The rack is a real mass-bearing physics part.
+func drawFlagRack(r engine.Renderer, c engine.Vec2, z float64, loaded bool) {
+	r.Rect(c.X-.27*z, c.Y-.13*z, .54*z, .26*z, colIron, true)
+	r.Rect(c.X-.25*z, c.Y-.1*z, .5*z, .15*z, colSteelLt, true)
+	if loaded {
+		top := c.Add(engine.V(0, -.65*z))
+		r.Line(c, top, .075*z, colSteelLt)
+		r.Poly([]engine.Vec2{top, top.Add(engine.V(.47*z, .15*z)), top.Add(engine.V(0, .35*z))}, colMars)
 	}
 }
 

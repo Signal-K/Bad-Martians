@@ -126,7 +126,8 @@
     for (const [date, amount] of Object.entries(b.daily_credit_grants || {})) {
       out.daily_credit_grants[date] = Math.max(Number(amount) || 0, Number(out.daily_credit_grants[date]) || 0);
     }
-    out.daily_credits = Object.values(out.daily_credit_grants).reduce((sum, amount) => sum + (Number(amount) || 0), 0);
+    out.daily_credits = Math.max(Number(a.daily_credits) || 0, Number(b.daily_credits) || 0, Object.values(out.daily_credit_grants).reduce((sum, amount) => sum + (Number(amount) || 0), 0));
+    out.free_retries = Math.max(Number(a.free_retries) || 0, Number(b.free_retries) || 0);
     out.unlocked_parts = Array.from(new Set([...(a.unlocked_parts || []), ...(b.unlocked_parts || [])]));
     return out;
   }
@@ -631,7 +632,7 @@
     if (!Array.isArray(cells) || !cells.length || cells.length > 60 ||
         cells.some(c => !Number.isInteger(c.X) || !Number.isInteger(c.Y) ||
           c.X<0 || c.X>11 || c.Y<0 || c.Y>4 ||
-          !['frame','wheel','motor','grip_motor','mast'].includes(c.K))) return;
+          !['frame','wheel','motor','grip_motor','mast','flag_payload'].includes(c.K))) return;
     const canvas = document.createElement('canvas');
     canvas.width=720; canvas.height=960;
     canvas.setAttribute('role','img');
@@ -657,7 +658,9 @@
     }
     for(const c of cells){
       const [x,y]=point(c);
-      if(c.K==='mast') {
+      if(c.K==='flag_payload') {
+ rect(x-.27*z,y-.13*z,.54*z,.26*z,'#394c5d');line(x,y,x,y-.65*z,'#dedfe0',.075*z);ctx.fillStyle='#f6944c';ctx.beginPath();ctx.moveTo(x,y-.65*z);ctx.lineTo(x+.47*z,y-.50*z);ctx.lineTo(x,y-.30*z);ctx.closePath();ctx.fill();
+ } else if(c.K==='mast') {
         rect(x-.14*z,y-.3*z,.28*z,.63*z,'#394c5d');rect(x-.30*z,y-.48*z,.6*z,.22*z,'#7ecadf');
         circle(x-.14*z,y-.37*z,.07*z,'#172638');circle(x+.14*z,y-.37*z,.07*z,'#172638');
       } else if(c.K==='frame'){

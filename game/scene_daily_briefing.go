@@ -128,12 +128,13 @@ func drawDailyMissionProfile(r engine.Renderer, def LevelDef) {
 
 func dailyObjective(d LevelDef) string {
 	n := len(BuildLevel(d).Samples)
+	if d.ID == 131 {
+		return fmt.Sprintf("Mount a flag payload above a frame. Drive to the summit marker, tap Plant flag, then reach the finish. Collect %d samples for the survey star.", n)
+	}
 	goal := fmt.Sprintf("Reach the finish. Collect %d samples for the survey star.", n)
 	if d.StuntsRequired > 0 {
 		return fmt.Sprintf("Reach the finish with %d stunts. Collect %d samples.", d.StuntsRequired, n)
 	}
-	if d.ID >= 139 && d.ID <= 145 {
-		return d.Blurb + " " + goal
-	}
+
 	return goal
 }

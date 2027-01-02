@@ -32,9 +32,9 @@ func replaceTrainingPart(k Kind) Design { d := StarterDesign(); d.Set(0, 0, k); 
 func gripTrainingDesign() Design        { d := StarterDesign(); d.Set(3, 0, KGripMotor); return d }
 
 var TrainingTrials = []TrainingTrial{
-	{"One motor", "One driven wheel pushes; the other rolls freely. Fewer motors cost less.", "Try on firm, gentle terrain.", StarterDesign(), trainingLevel(821, "One motor", false)},
-	{"Two motors", "Both wheels drive. Extra motor torque costs credits and adds mass.", "Try when a single motor struggles to pull the rover.", replaceTrainingPart(KMotor), trainingLevel(822, "Two motors", false)},
-	{"Grip motor", "A grip motor adds traction at contact, but weighs and costs more.", "Try on low-friction courses.", gripTrainingDesign(), trainingLevel(823, "Grip motor", false)},
+	{"One motor", "One driven wheel pushes; the other rolls freely. Fewer motors reduce mass.", "Try on firm, gentle terrain.", StarterDesign(), trainingLevel(821, "One motor", false)},
+	{"Two motors", "Both wheels drive. Extra motor torque adds mass.", "Try when a single motor struggles to pull the rover.", replaceTrainingPart(KMotor), trainingLevel(822, "Two motors", false)},
+	{"Grip motor", "A grip motor adds traction at contact, but weighs more.", "Try on low-friction courses.", gripTrainingDesign(), trainingLevel(823, "Grip motor", false)},
 	{"Wide chassis", "A long straight row can fold at its joints. A second row makes rigid triangles.", "Try across uneven terrain or gaps.", design(Cell{0, 0, KWheel}, Cell{1, 0, KFrame}, Cell{2, 0, KFrame}, Cell{3, 0, KFrame}, Cell{4, 0, KMotor}, Cell{1, 1, KFrame}, Cell{2, 1, KMast}, Cell{3, 1, KFrame}), trainingLevel(824, "Wide chassis", false)},
 	{"High mast", "Extra height raises the mast and adds mass high above the wheels.", "Try when high samples matter; be careful with tipping.", design(Cell{0, 0, KWheel}, Cell{1, 0, KFrame}, Cell{2, 0, KFrame}, Cell{3, 0, KMotor}, Cell{1, 1, KFrame}, Cell{2, 1, KFrame}, Cell{2, 2, KFrame}, Cell{2, 3, KMast}), trainingLevel(825, "High mast", false)},
 	{"Low-grip slope", "Now take the grip motor onto a slippery bank. Ease off and regain momentum if wheels slip.", "Compare this run to your flat grip-motor run.", gripTrainingDesign(), trainingLevel(826, "Low-grip slope", true)},
@@ -136,7 +136,7 @@ func trainingDrillsScene(g *engine.Game, arg any) *engine.Scene {
 		if st := p.TrainingTrials[selected]; st.Best > 0 {
 			r.Text(fmt.Sprintf("Your best %.1fs · peak %.1f m/s", st.Best, st.TopSpeed), 706, 276, sizeSmall, colGood, engine.AlignCenter)
 		}
-		r.Text(fmt.Sprintf("%d credits · %d parts", t.Design.Cost(), len(t.Design.Cells)), 706, 297, sizeSmall, colMuted, engine.AlignCenter)
+		r.Text(fmt.Sprintf("%d parts", len(t.Design.Cells)), 706, 297, sizeSmall, colMuted, engine.AlignCenter)
 		y := 314.0
 		for _, line := range wrapText(t.Teach, sizeBody, 414) {
 			r.Text(line, 498, y, sizeBody, colInk, engine.AlignLeft)

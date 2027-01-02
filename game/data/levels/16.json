@@ -3,7 +3,7 @@
   "physics_version": 1,
   "id": 16,
   "name": "Knife Ridge",
-  "blurb": "Steep sandy rock, and a bay four columns wide.",
+  "blurb": "Steep sandy rock. Test the rover on the climb.",
   "theme": {
     "biome": "ridge"
   },

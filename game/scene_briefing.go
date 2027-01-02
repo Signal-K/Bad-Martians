@@ -14,15 +14,15 @@ func briefingScene(g *engine.Game, arg any) *engine.Scene {
 	addBackdrop(s)
 	AddDraw(s, 2, func(_ engine.Camera, r engine.Renderer) {
 		r.Text("Expedition briefing", 28, 16, sizeTitle, colInk, engine.AlignLeft)
-		r.Text(fmt.Sprintf("Stage %d of %d · one budget. Progress saves after each attempt.", e.Index+1, len(ExpeditionLevels)),
+		r.Text(fmt.Sprintf("Stage %d of %d · unlimited parts. Progress saves after each attempt.", e.Index+1, len(ExpeditionLevels)),
 			28, 54, sizeBody, colMuted, engine.AlignLeft)
 
-		drawPanel(r, 28, 116, 500, 330, "Your budget")
-		r.Text(fmt.Sprintf("%d credits", e.Credits), 52, 158, 38, colNeon, engine.AlignLeft)
+		drawPanel(r, 28, 116, 500, 330, "Your rover")
+		r.Text("Unlimited parts", 52, 158, 38, colNeon, engine.AlignLeft)
 		for i, ln := range []string{
-			"One budget for every stage.",
-			"A crash costs the rover's full value.",
-			"Finish under par for +2 credits.",
+			"Build freely at every stage.",
+			"Retry without losing parts.",
+			"Drive all three stages.",
 		} {
 			r.Text(ln, 52, 230+float64(i)*32, sizeSmall, colMuted, engine.AlignLeft)
 		}

@@ -20,9 +20,9 @@ type trainingLesson struct {
 
 var trainingLessons = []trainingLesson{
 	{"motor-count", "Motor count", "One change: spare free wheel becomes a motor.", "Which build gains more distance in the first 3 seconds?", 821, 822,
-		[2]string{"One motor", "Two motors"}, 1, "Two driven wheels push. In this flat test they cover 6.5 m vs 2.9 m, at a higher part cost."},
-	{"grip-upgrade", "Wheel grip", "One change: swap the driven wheel only.", "On loose ground, which upgrade trades weight and cost for grip?", 821, 823,
-		[2]string{"Grip motor", "Standard motor"}, 0, "Grip motor has a 1.5 friction factor vs 1.0, but costs more and is heavier. Flat times alone don't prove slope performance."},
+		[2]string{"One motor", "Two motors"}, 1, "Two driven wheels push. In this flat test they cover 6.5 m vs 2.9 m, with greater mass."},
+	{"grip-upgrade", "Wheel grip", "One change: swap the driven wheel only.", "On loose ground, which upgrade trades weight for grip?", 821, 823,
+		[2]string{"Grip motor", "Standard motor"}, 0, "Grip motor has a 1.5 friction factor vs 1.0, but is heavier. Flat times alone don't prove slope performance."},
 	{"chassis-layout", "Chassis layout", "Two different builds, not a one-part experiment.", "If the route risks tipping, which design keeps the mast closer to the base?", 824, 825,
 		[2]string{"High mast", "Wide chassis"}, 1, "The wider braced design has the camera lower. A tall mast lifts mass up; neither flat time proves stability on a slope."},
 }
@@ -170,21 +170,21 @@ func drawLessonCard(r engine.Renderer, rect lessonRect, id int, mark string, l l
 	r.Text(mark+" · "+tr.Title, rect.x+16, rect.y+10, l.cardTitle, colInk, engine.AlignLeft)
 	if l.tall {
 		drawTrainingRover(r, tr.Design, rect.x+184, rect.y+355, 56)
-		r.Text(fmt.Sprintf("Cost %d · mass %.1f", tr.Design.Cost(), mass), rect.x+365, rect.y+83, l.cardMetric, colInk, engine.AlignLeft)
+		r.Text(fmt.Sprintf("Mass %.1f", mass), rect.x+365, rect.y+83, l.cardMetric, colInk, engine.AlignLeft)
 		r.Text(fmt.Sprintf("Motors %d · grip %.1f", motors, grip), rect.x+365, rect.y+146, l.cardMetric, colInk, engine.AlignLeft)
 		r.Text(fmt.Sprintf("3s drive  %.1f m", ref.AccelDistance), rect.x+365, rect.y+209, l.cardMetric, colGood, engine.AlignLeft)
 		r.Text(fmt.Sprintf("2s release  %.1f m", ref.ReleaseDistance), rect.x+365, rect.y+272, l.cardMetric, colGood, engine.AlignLeft)
 		r.Text(fmt.Sprintf("Run %.1fs · peak %.1fm/s", ref.Finish, ref.Peak), rect.x+365, rect.y+335, l.cardMetric, colNeon, engine.AlignLeft)
 	} else if l.portrait {
 		drawTrainingRover(r, tr.Design, rect.x+181, rect.y+253, 43)
-		r.Text(fmt.Sprintf("Cost %d · mass %.1f", tr.Design.Cost(), mass), rect.x+370, rect.y+62, l.cardMetric, colInk, engine.AlignLeft)
+		r.Text(fmt.Sprintf("Mass %.1f", mass), rect.x+370, rect.y+62, l.cardMetric, colInk, engine.AlignLeft)
 		r.Text(fmt.Sprintf("%d motor(s) · driven grip %.1f", motors, grip), rect.x+370, rect.y+108, l.cardMetric, colInk, engine.AlignLeft)
 		r.Text(fmt.Sprintf("3s drive  %.1f m", ref.AccelDistance), rect.x+370, rect.y+154, l.cardMetric, colGood, engine.AlignLeft)
 		r.Text(fmt.Sprintf("2s release  %.1f m", ref.ReleaseDistance), rect.x+370, rect.y+197, l.cardMetric, colGood, engine.AlignLeft)
 		r.Text(fmt.Sprintf("Full drive  %.1fs · peak %.1fm/s", ref.Finish, ref.Peak), rect.x+370, rect.y+239, l.cardMetric, colNeon, engine.AlignLeft)
 	} else {
 		drawTrainingRover(r, tr.Design, rect.x+rect.w/2, rect.y+122, 20)
-		r.Text(fmt.Sprintf("Cost %d · mass %.1f · %d motor(s) · grip %.1f", tr.Design.Cost(), mass, motors, grip), rect.x+16, rect.y+124, l.cardMetric, colInk, engine.AlignLeft)
+		r.Text(fmt.Sprintf("Mass %.1f · %d motor(s) · grip %.1f", mass, motors, grip), rect.x+16, rect.y+124, l.cardMetric, colInk, engine.AlignLeft)
 		r.Text(fmt.Sprintf("3s drive %.1fm · 2s release %.1fm", ref.AccelDistance, ref.ReleaseDistance), rect.x+16, rect.y+148, l.cardMetric, colGood, engine.AlignLeft)
 		r.Text(fmt.Sprintf("Full drive %.1fs · peak %.1fm/s", ref.Finish, ref.Peak), rect.x+16, rect.y+172, l.cardMetric, colNeon, engine.AlignLeft)
 	}

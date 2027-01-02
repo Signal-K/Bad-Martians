@@ -242,7 +242,7 @@ func TestDailyCalendarCompletionGrantStatesPersist(t *testing.T) {
 	Today = func() string { return "2026-12-22" }
 	h.g.Load(SceneDaily, dailyCalendarDate(m.Date))
 	h.frames(1, engine.Input{})
-	if text := sceneText(h); !strings.Contains(text, "First clear earned +6 credits.") || !strings.Contains(text, "2 base + 4 day bonus = 6 credits") {
+	if text := sceneText(h); !strings.Contains(text, "Completed on time") || LoadProgress(h.h).DailyCreditGrants[m.Date] != 6 {
 		t.Fatalf("saved on-date reward lost after reload/next day: %s", text)
 	}
 	// Catch-up grants are exactly the base and stay green when viewed later.
@@ -256,7 +256,7 @@ func TestDailyCalendarCompletionGrantStatesPersist(t *testing.T) {
 	p.Save(h.h)
 	h.g.Load(SceneDaily, dailyCalendarDate(m2.Date))
 	h.frames(1, engine.Input{})
-	if text := sceneText(h); !strings.Contains(text, "First clear earned +2 credits.") {
+	if text := sceneText(h); !strings.Contains(text, "Completed late") || LoadProgress(h.h).DailyCreditGrants[m2.Date] != dailyBaseCredits {
 		t.Fatalf("catch-up reward state missing: %s", text)
 	}
 }
@@ -280,7 +280,7 @@ func TestDailyClearRewardsOnlyOnScheduleDay(t *testing.T) {
 		date             string
 		credits, retries int
 		color            string
-	}{{"2026-12-11", 6, 1, "gold"}, {"2026-12-10", 2, 0, "green"}} {
+	}{{"2026-12-11", 0, 0, "gold"}, {"2026-12-10", 0, 0, "green"}} {
 		t.Run(tc.date, func(t *testing.T) {
 			old := Today
 			Today = func() string { return "2026-12-11" }
@@ -316,7 +316,7 @@ func TestDailyClearRewardsOnlyOnScheduleDay(t *testing.T) {
 			if p.DailyCompletions[m.Date] != first || dailyDot(p, m, Today()) != want {
 				t.Fatal("replay changed first clear date or calendar marker")
 			}
-			if tc.color != "gold" && (p.FreeRetries != 0 || p.DailyCredits != dailyBaseCredits) {
+			if tc.color != "gold" && (p.FreeRetries != 0 || p.DailyCredits != 0) {
 				t.Fatal("past clear base currency/extras mismatch")
 			}
 		})
@@ -467,7 +467,7 @@ func TestDailyMissionBoundaryRotationAndReloadStability(t *testing.T) {
 		t.Fatalf("same date changed after re-resolving: %+v then %+v", before, again)
 	}
 	authored, ok := DailyMissionFor("2026-12-11")
-	if !ok || authored.Title != "Rescue" {
+	if !ok || authored.Title != "Rocky survey" {
 		t.Fatalf("Dec 11 must resolve to its authored mission: %+v %v", authored, ok)
 	}
 	if _, ok := DailyMissionFor("2027-01-04"); ok {
@@ -498,7 +498,7 @@ func TestDailyCompletedDotAndReplayAgreeAfterDateRollover(t *testing.T) {
 		}
 		h.g.Load(SceneDaily, dailyCalendarDate(m.Date))
 		h.frames(2, engine.Input{})
-		if text := sceneText(h); !strings.Contains(text, "Completed") || !strings.Contains(text, "First clear earned +6 credits.") {
+		if text := sceneText(h); !strings.Contains(text, "Completed") || !strings.Contains(text, "Completed on time") {
 			t.Fatalf("inconsistent completed state: %s", text)
 		}
 		found := false
@@ -537,26 +537,17 @@ func TestDailyRoverSavedFromRunAndRestored(t *testing.T) {
 	}
 }
 
-func TestDailyUndamagedSalvageEntersInventoryOnce(t *testing.T) {
-	old := Today
-	Today = func() string { return "2026-12-23" } // replay yesterday, no same-day unlocks
-	t.Cleanup(func() { Today = old })
+func TestDailyNoNewSalvageOnReplay(t *testing.T) {
 	h := newHarness(t)
 	m, _ := DailyMissionFor("2026-12-22")
 	for _, damaged := range []bool{true, false, false} {
-		ses := newDailySession(h.h, m)
-		ses.Design = Design{Cells: []Cell{{0, 0, KGripMotor}, {1, 0, KFrame}, {1, 1, KMast}}}
-		h.g.Load(SceneResult, &ResultArg{Session: ses, Outcome: Won, Stars: 2, Damaged: damaged})
-		h.frames(1, engine.Input{})
+		s := newDailySession(h.h, m)
+		s.Design = StarterDesign()
+		h.g.Load(SceneResult, &ResultArg{Session: s, Outcome: Won, Stars: 2, Damaged: damaged})
+		h.frames(2, engine.Input{})
 		p := LoadProgress(h.h)
-		if p.DailyCredits != dailyBaseCredits {
-			t.Fatalf("salvage/replay changed daily credits: %d", p.DailyCredits)
-		}
-		if damaged && p.DailySalvage[m.Date] != "" {
-			t.Fatal("damaged rover produced salvage")
-		}
-		if !damaged && (p.DailySalvage[m.Date] != KGripMotor || !p.HasPart(KGripMotor) || len(p.DailySalvage) != 1) {
-			t.Fatalf("daily salvage not durably awarded exactly once: %+v", p.DailySalvage)
+		if p.DailyCredits != 0 || len(p.DailySalvage) != 0 {
+			t.Fatal("obsolete reward awarded")
 		}
 	}
 }

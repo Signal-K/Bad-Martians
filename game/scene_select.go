@@ -243,9 +243,7 @@ func menuScene(g *engine.Game, arg any) *engine.Scene {
 		r.Rect(viewL(), rtTop-1, viewR()-viewL(), 2, colInk.Alpha(60), true)
 		r.Text(ch.Name, 92, 6, 26, colInk, engine.AlignLeft)
 		r.Text(fmt.Sprintf("%d/%d levels completed", ch.Done(prog), len(defs)), 93, 40, sizeSmall, colMuted, engine.AlignLeft)
-		if prog.FreeRetries > 0 {
-			r.Text(fmt.Sprintf("Free retries: %d", prog.FreeRetries), ScreenW-24, 10, sizeSmall, colGood, engine.AlignRight)
-		}
+
 		d := defs[sel]
 		r.Text(fmt.Sprintf("Obstacles %.0f%% · difficulty %.0f%%", 100*d.Obstacle(), 100*d.Difficulty()), ScreenW-24, 40, sizeSmall, colMuted, engine.AlignRight)
 	})
@@ -261,14 +259,7 @@ func menuScene(g *engine.Game, arg any) *engine.Scene {
 		r.Text(fmt.Sprintf("Mission %d", d.ID), 24, rtBottom+12, sizeSmall, colNeon, engine.AlignLeft)
 		r.Text(d.Name, 24, rtBottom+30, 24, colInk, engine.AlignLeft)
 		r.Text(d.Blurb, 24, rtBottom+62, sizeSmall, colMuted, engine.AlignLeft)
-		meta := fmt.Sprintf("%.0f m · par %.0fs · %d credits", d.Length, d.Par, d.Credits)
-		if rl := RuleLine(d); rl != "" {
-			meta += " · " + rl
-		}
-		r.Text(meta, 24, rtBottom+82, sizeSmall, colChipLt, engine.AlignLeft)
-		if kl := KitLine(d); kl != "" {
-			r.Text(kl, 24, rtBottom+100, sizeSmall, colMuted, engine.AlignLeft)
-		}
+		r.Text(fmt.Sprintf("%.0f m · par %.0fs · unlimited parts", d.Length, d.Par), 24, rtBottom+82, sizeSmall, colChipLt, engine.AlignLeft)
 		status := "Not completed"
 		if lp.Stars > 0 {
 			status = "Completed"

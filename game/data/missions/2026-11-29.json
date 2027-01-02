@@ -1,7 +1,7 @@
 {
   "date": "2026-11-29",
-  "title": "Five parts",
-  "story": "The parts bin is nearly empty. Make five count.",
+  "title": "Open workshop",
+  "story": "Drive to the finish. Collect all 3 marked samples for the survey star.",
   "reward": {
     "credits": 4,
     "free_retry": 1
@@ -11,7 +11,7 @@
     "physics_version": 1,
     "id": 110,
     "name": "Short Bin",
-    "blurb": "Five parts only. Rocky in the middle.",
+    "blurb": "95 m course. 3 survey samples along the route.",
     "theme": {
       "biome": "plains"
     },

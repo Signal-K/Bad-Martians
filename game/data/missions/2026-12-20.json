@@ -1,7 +1,7 @@
 {
   "date": "2026-12-20",
   "title": "Year's end",
-  "story": "Plant the flag on the highest ridge we've reached.",
+  "story": "Load a flag payload above a frame. Drive to the summit marker, plant your flag, then cross the finish.",
   "reward": {
     "credits": 4,
     "free_retry": 1
@@ -11,7 +11,7 @@
     "physics_version": 1,
     "id": 131,
     "name": "Year's End",
-    "blurb": "The steepest ridge of the month.",
+    "blurb": "130 m course. 3 survey samples along the route.",
     "theme": {
       "biome": "ridge"
     },

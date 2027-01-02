@@ -3,7 +3,7 @@
   "physics_version": 1,
   "id": 10,
   "name": "Scree Slope",
-  "blurb": "Loose rock on a long climb, and power for three motors.",
+  "blurb": "Loose rock on a long climb. Extra grip may help.",
   "theme": {
     "biome": "boulders"
   },

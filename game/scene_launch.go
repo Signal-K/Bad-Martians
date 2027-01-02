@@ -32,12 +32,9 @@ func launchScene(g *engine.Game, arg any) *engine.Scene {
 		drawPanel(r, 96, 124, 768, 300, "Rover")
 		// what is going out with it
 		y := 300.0
-		r.Text(fmt.Sprintf("%d parts · cost %d of %d credits", len(ses.Design.Cells), ses.Design.Cost()-ses.StockValue(), ses.Budget()-ses.StockValue()), 120, y, sizeBody, colInk, engine.AlignLeft)
-		if ses.Spare != "" {
-			r.Text(fmt.Sprintf("Salvaged %s from last mission: +%d credits", partName(ses.Spare), ses.SpareCredits()), 120, y+28, sizeSmall, colGood, engine.AlignLeft)
-		}
-		if ses.Level.ID != LevelDefs[0].ID { // salvage is a rule for later missions
-			r.Text("Finish without scraping a frame or the mast to salvage a part.", 120, y+54, sizeSmall, colMuted, engine.AlignLeft)
+		r.Text(fmt.Sprintf("%d parts · unlimited", len(ses.Design.Cells)), 120, y, sizeBody, colInk, engine.AlignLeft)
+		if lvl.FlagRequired && len(ses.Problems()) == 0 {
+			r.Text("Flag payload loaded", 120, y+30, sizeSmall, colGood, engine.AlignLeft)
 		}
 		r.Text("Tap the name to type it. Shuffle for another.", 120, y+78, sizeSmall, colMuted, engine.AlignLeft)
 	})
@@ -78,6 +75,9 @@ func launchScene(g *engine.Game, arg any) *engine.Scene {
 	shuffle.Icon = IconGear
 
 	launch := func() {
+		if len(ses.Problems()) > 0 {
+			return
+		}
 		n := CleanName(string(name))
 		if n == "" {
 			return
@@ -94,6 +94,7 @@ func launchScene(g *engine.Game, arg any) *engine.Scene {
 	})
 	goBtn := AddButton(s, 730, 470, 206, 60, "Send it out", launch)
 	goBtn.Primary, goBtn.Icon = true, IconRight
+	goBtn.Disabled = len(ses.Problems()) > 0
 
 	// first-time players: one line of coaching, pointing at the launch button
 	if tut := ses.Tut; tut != nil && !tut.Done {
@@ -124,7 +125,7 @@ func launchScene(g *engine.Game, arg any) *engine.Scene {
 		if in.Backspace && len(name) > 0 {
 			name, editing = name[:len(name)-1], true
 		}
-		goBtn.Disabled = CleanName(string(name)) == ""
+		goBtn.Disabled = CleanName(string(name)) == "" || len(ses.Problems()) > 0
 		if in.Enter && !goBtn.Disabled {
 			launch()
 		}
