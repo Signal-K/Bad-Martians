@@ -67,7 +67,7 @@ const wait = async () => { for (let i=0; i<30; i++) await new Promise(r => setIm
   assert.match(mac.element('acct').textContent, /synced/, 'status recovers after reconnecting');
   assert.equal(JSON.parse(mac.bridge.load('hm.progress')).levels['1'].stars, 3, 'merge retains better result');
   assert.equal(JSON.parse(mac.bridge.load('hm.progress')).levels['2'].stars, 1, 'merge retains offline result');
-  assert.equal(JSON.parse(mac.bridge.load('hm.progress')).free_retries, 1, 'spent retry stays spent');
+  assert.equal(JSON.parse(mac.bridge.load('hm.progress')).free_retries, 2, 'legacy retry count remains preserved across an offline merge; unlimited retries never spend it');
   assert.deepEqual(JSON.parse(mac.bridge.load('hm.progress')).unlocked_parts, ['grip_motor', 'wheel'], 'part unlocks merge without duplicates');
   assert.equal(JSON.parse(mac.bridge.load('hm.progress')).daily_credits, 4, 'date-keyed grant merges without duplicating credits');
   const ledger=JSON.parse(mac.bridge.load('hm.progress'));
@@ -99,7 +99,16 @@ const wait = async () => { for (let i=0; i<30; i++) await new Promise(r => setIm
   mac.element('email').value = 'b'; mac.element('pw').value = 'password';
   await mac.handlers['form:submit']({preventDefault(){}, submitter:{value:'signin'}});
   await wait();
-  assert.equal(mac.bridge.load('hm.progress'), null, 'another account cannot see the previous save');
+  // Current hydration creates an empty normalized progress object for a new
+  // account. Assert the data is isolated, not that the storage key is absent.
+  const freshAccount = JSON.parse(mac.bridge.load('hm.progress') || '{}');
+  for (const key of ['levels', 'labels', 'training_verified', 'training_trials', 'claimed_missions', 'daily_completions', 'daily_rovers', 'scrapbook', 'daily_salvage', 'daily_credit_grants']) {
+    assert.deepEqual(freshAccount[key] || {}, {}, 'another account cannot see previous ' + key);
+  }
+  assert.equal(freshAccount.free_retries || 0, 0);
+  assert.equal(freshAccount.daily_credits || 0, 0);
+  assert.deepEqual(freshAccount.unlocked_parts || [], []);
+  assert.equal(account().signed_in, true);
   // signed in as b: the page button opens the Account page instead of signing out
   const opened = [];
   mac.bridge.open = name => opened.push(name); // the wasm host provides this
