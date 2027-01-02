@@ -1,3 +1,6 @@
+//go:build ignore
+
+// Historical standalone regeneration example; run explicitly with its pinned TakeOn toolchain.
 package main
 import(
  "encoding/json"
