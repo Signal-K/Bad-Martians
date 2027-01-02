@@ -75,7 +75,26 @@ def compile_level(level,identity,registry):
  for key,l in [('gaps',gaps),('features',features),('ramps',ramps)]:
   if l:world[key]=l
  d['world']=world;d['markers']={'samples':samples};return d
-def compile_all(root):
+def same_data(a,b):
+ # Preserve exact old lexical numeric types only after proving semantic
+ # equality with the SSJSON payload. Booleans never equal numeric 0/1.
+ if type(a) in (int,float) and type(b) in (int,float):return a==b
+ if type(a)!=type(b):return False
+ if isinstance(a,dict):return set(a)==set(b) and all(same_data(a[k],b[k]) for k in a)
+ if isinstance(a,list):return len(a)==len(b) and all(same_data(x,y) for x,y in zip(a,b))
+ return a==b
+def read_authoring_levels(root,ids):
+ directory=root/'content/levels'
+ mirrors=list(directory.glob('*.json'));sources=list(directory.glob('*.ssjson'))
+ if {p.stem for p in mirrors}!=set(ids):fail('expected exactly 23 named compatibility files')
+ if not sources:return None # exact old checkout compatibility
+ if {p.stem for p in sources}!=set(ids):fail('expected exactly 23 authoritative SSJSON files')
+ try:
+  data=json.loads(subprocess.check_output(['node',str(root/'scripts/read-ssjson-levels.mjs'),str(root)],text=True),object_pairs_hook=unique)
+ except (subprocess.CalledProcessError,OSError,json.JSONDecodeError) as error:fail('shared SSJSON parser failed: '+str(error))
+ if set(data)!=set(ids):fail('SSJSON level IDs changed')
+ return data
+def compile_all(root,*,allow_mirror_update=False,mirror_updates=None):
  identity_path=root/'takeon/level-identity.json'
  if hashlib.sha256(identity_path.read_bytes()).hexdigest()!=IDENTITY_SHA:fail('campaign identity/legacy parts metadata is frozen')
  identity=read(identity_path);registry_path=root/'takeon/registry.json'
@@ -83,17 +102,31 @@ def compile_all(root):
  registry=read(registry_path)
  ids=[f'hm-{i:02}' for i in range(1,24)]
  if set(identity)!=set(ids):fail('campaign IDs changed')
- files=list((root/'content/levels').glob('*.json'))
- if {p.stem for p in files}!=set(ids):fail('expected exactly 23 named campaign files')
- out={}
+ sources=read_authoring_levels(root,ids);out={}
  for i,n in enumerate(ids,1):
-  l=read(root/'content/levels'/f'{n}.json')
-  if l.get('id')!=n:fail('file identity mismatch')
-  out[f'{i:02}.json']=compile_level(l,identity,registry)
+  mirror=read(root/'content/levels'/f'{n}.json')
+  if mirror.get('id')!=n:fail('file identity mismatch')
+  if sources is None:
+   out[f'{i:02}.json']=compile_level(mirror,identity,registry);continue
+  authored=sources[n]
+  # Always compile the authoritative SSJSON through the actual domain
+  # compiler, even if the compatibility mirror looks equivalent.
+  compiled=compile_level(authored,identity,registry)
+  if same_data(mirror,authored):
+   # Original Python compiler preserved lexical 1.0 vs 1. Reuse that
+   # representation only after both independently compiled data agree.
+   legacy=compile_level(mirror,identity,registry)
+   if not same_data(compiled,legacy):fail('SSJSON compiled runtime differs from mirror: '+n)
+   compiled=legacy
+  else:
+   if not allow_mirror_update:fail('generated JSON mirror drift: '+n+'; compile --write with real validator')
+   if mirror_updates is None:fail('mirror update destination required')
+   mirror_updates[n]=authored
+  out[f'{i:02}.json']=compiled
  return out
 def main():
  p=argparse.ArgumentParser();g=p.add_mutually_exclusive_group(required=True);g.add_argument('--check',action='store_true');g.add_argument('--write',action='store_true');p.add_argument('--root',type=Path,default=ROOT);p.add_argument('--validator',type=Path);a=p.parse_args()
- root=a.root.resolve();out=compile_all(root);target=root/'game/data/levels'
+ root=a.root.resolve();mirror_updates={};out=compile_all(root,allow_mirror_update=a.write,mirror_updates=mirror_updates);target=root/'game/data/levels'
  if {f.name for f in target.glob('*.json')}!=set(out):fail('existing campaign ID set changed')
  changed=[n for n,d in out.items() if read(target/n)!=d]
  if a.write:
@@ -104,6 +137,9 @@ def main():
    subprocess.run([str(a.validator.resolve()),'-dir',str(temp)],check=True)
   for n in changed:
    dest=target/n; tmp=target/(n+'.tmp');tmp.write_text(encode(out[n]));tmp.replace(dest)
+  # Only after the actual native validator passes, regenerate mirrors.
+  for n,d in mirror_updates.items():
+   dest=root/'content/levels'/f'{n}.json';tmp=dest.with_suffix('.json.tmp');tmp.write_text(encode(d));tmp.replace(dest)
  elif changed:fail('generated levels differ: '+', '.join(changed)+'; compile with real validator first')
  print('PASS: 23 linked TakeOn levels; '+('updated '+str(len(changed)) if a.write else 'all compiled content equals embedded runtime documents'))
 if __name__=='__main__':main()

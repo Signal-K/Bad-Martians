@@ -1,0 +1,85 @@
+# KES-589: authoritative campaign level wrapper; legacy runtime unchanged.
+# The .json companion is a generated compatibility mirror for the old TakeOn scanner.
+{
+  "$format": "ssjson/0.1",
+  "id": "hm-23",
+  "kind": "level",
+  "runtime": {
+    "id": "hm-23",
+    "sceneId": "moon-rover-course",
+    "actions": [
+      {
+        "operation": "configure-course",
+        "parameters": {
+          "length": 150,
+          "seed": 623,
+          "hill": 2.6,
+          "traction": 0.9,
+          "par": 50,
+          "gravity": 0,
+          "hasGravity": false
+        }
+      },
+      {
+        "operation": "material-mix",
+        "parameters": {
+          "material": "bedrock",
+          "weight": 2
+        }
+      },
+      {
+        "operation": "material-mix",
+        "parameters": {
+          "material": "big_rock",
+          "weight": 1
+        }
+      },
+      {
+        "operation": "material-mix",
+        "parameters": {
+          "material": "soil",
+          "weight": 4
+        }
+      },
+      {
+        "operation": "gap",
+        "parameters": {
+          "at": 0.25,
+          "width": 3
+        }
+      },
+      {
+        "operation": "gap",
+        "parameters": {
+          "at": 0.8,
+          "width": 3
+        }
+      },
+      {
+        "operation": "sample",
+        "parameters": {
+          "at": 0.3,
+          "height": 1.0
+        }
+      },
+      {
+        "operation": "sample",
+        "parameters": {
+          "at": 0.55,
+          "height": 1.2
+        }
+      },
+      {
+        "operation": "sample",
+        "parameters": {
+          "at": 0.8,
+          "height": 1.0
+        }
+      },
+      {
+        "operation": "finish-level",
+        "parameters": {}
+      }
+    ]
+  }
+}

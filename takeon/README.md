@@ -12,7 +12,7 @@ remain frozen for compatibility; the current unlimited parts runtime is unchange
   six conceptual, non-measured HM location anchors. `content/scenes/` defines six
   course templates, style and camera references. The HM renderer remains native
   Go; these declarations do not replace the runtime art/physics.
-- `content/levels/hm-01.json`…`hm-23.json` are the editable TakeOn Level/Action
+- `content/levels/hm-01.ssjson`…`hm-23.ssjson` are the authoritative editable SSJSON TakeOn Level/Action
   files. Course configuration (length, seed, hill, traction, par), materials,
   gaps, features, ramps and sample markers become the existing HM LevelDef.
   Fixed action order and allowlist prevent arbitrary execution. Finish is the
@@ -60,3 +60,35 @@ and no production service worker. Return explicit started/validated/error
 messages with source digest, never auto-submit a run or write to the campaign.
 Only a verified guest build, not synthetic Canvas art, should represent game
 playability; existing editor wireframe is not that runtime bridge.
+
+## SSJSON 0.1 (KES-589)
+
+The 23 authored campaign level files now use the exact shared TakeOn
+`@takeon/ssjson` 0.1.0 parser pinned to revision
+361e9d49604f6628f6ababa120c6cbd11c4e807b (SHA256 recorded and checked in
+`scripts/vendor/ssjson/PIN.json`). Node 24 was used for the shared source
+parser; Python continues to own the existing game-specific compile and
+domain validation. The original 23 `.json` authoring files are generated
+compatibility mirrors for the older pinned native Go editor, not independent
+editable source. A JSON-only checkout remains compatible.
+
+```sh
+python3 scripts/compile-takeon-levels.py --check
+python3 scripts/test-takeon-levels.py
+# For an intentional SSJSON level edit, the existing native validator is
+# still mandatory. Build it with the repository's required Go 1.27:
+go build -buildvcs=false -o bin/takeonlevels ./cmd/takeonlevels
+python3 scripts/compile-takeon-levels.py --write --validator bin/takeonlevels
+```
+
+The compiler independently validates the SSJSON payload via the existing
+actual domain compiler and proves the legacy mirror compiles to equal data.
+Equivalent legacy numeric serialization is retained to preserve the exact
+previous Python output bytes (including 1 vs 1.0). Drift fails `--check`;
+mirror updates are only written after the existing native validator has
+accepted proposed generated runtime documents. Exact previous serialized
+compiler hashes are retained in `ssjson-compiled-sha256.json`. All 23 match,
+and embedded `game/data/levels/*.json` remain byte-identical. No Go runtime
+or game mechanics changed. Physical-device/native rebuild is unverified in
+this session. Daily mission runtime files remain unchanged; their published
+SSJSON template is unbound until a dedicated authoring adapter exists.
