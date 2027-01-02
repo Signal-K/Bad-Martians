@@ -21,6 +21,39 @@ var (
 	mapLock   = engine.RGB(151, 139, 142)
 )
 
+// Active Map C owns the selected world, campaign journey and progress.
+// selChapter is the place last picked on the map; -1 picks the one the rover
+// is parked at. It outlives the scene so coming back from a route keeps it.
+var selChapter = -1
+
+// legPoints samples the curved leg of the journey from a to b.
+func legPoints(a, b engine.Vec2) []engine.Vec2 {
+	mid := a.Add(b).Mul(0.5)
+	d := b.Sub(a)
+	ctrl := mid.Add(engine.V(-d.Y, d.X).Mul(0.22))
+	const n = 28
+	pts := make([]engine.Vec2, n+1)
+	for k := 0; k <= n; k++ {
+		t := float64(k) / n
+		u := 1 - t
+		pts[k] = a.Mul(u * u).Add(ctrl.Mul(2 * u * t)).Add(b.Mul(t * t))
+	}
+	return pts
+}
+
+// Both numerator and denominator describe the same authored campaign set.
+// Daily/unknown historic records remain fully intact in Progress and sync.
+func campaignMapProgress(p *Progress) (stars, won int) {
+	for _, d := range LevelDefs {
+		lp := p.Levels[d.ID]
+		stars += lp.Stars
+		if lp.Stars > 0 {
+			won++
+		}
+	}
+	return
+}
+
 type campaignCLayout struct {
 	phone                                     bool
 	h, top, bottom, margin                    float64

@@ -100,13 +100,8 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 			r.Text(runName()+" · Reach the flag", 146, 62, sizeSmall, colInk, engine.AlignLeft)
 			return
 		}
-		for i, got := range run.Got {
-			c := colStarOff
-			if got {
-				c = colChipLt
-			}
-			drawStar(r, 600+float64(i)*26, 30, 10, c)
-		}
+		// Sample progress is not the final Finish/Goal/Par award-star count.
+		r.Text(fmt.Sprintf("Samples %d/%d", run.SamplesGot(), len(run.Got)), 645, 21, sizeSmall, colChipLt, engine.AlignCenter)
 		r.Text(fmt.Sprintf("Par %s", fmtTime(lvl.Par)), 700, 19, sizeSmall, colMuted, engine.AlignLeft)
 		// the rover's name, and whether it is still clean enough to salvage from
 		state, sc := "no damage", colGood
@@ -165,12 +160,12 @@ func runScene(g *engine.Game, arg any) *engine.Scene {
 		Track(g.Host, EvRunAbandoned, p)
 	}
 	ab := AddButton(s, 24, 10, 90, 44, "Abort", func() {
-		if run.Outcome == Running && ses.Editor == nil {
+		if run.Outcome == Running && ses.Preview == nil {
 			abandoned("abort")
 		}
 		ses.NoteFailure(run)
-		if ses.Editor != nil {
-			returnEditorSession(g, ses)
+		if ses.Preview != nil {
+			resetTakeOnPreview(g, ses)
 			return
 		}
 		if TrainingTrialFor(lvl.ID) != nil {

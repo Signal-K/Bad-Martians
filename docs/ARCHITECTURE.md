@@ -82,7 +82,8 @@ and contact shadows. The drive and the rover bay share every one of these.
   (with multiplication-only maths, so they are bit-identical on every platform).
 - **Flow**: menu, then build, run and result. Terrain review is paused while a
   real source-data flow and its design are developed. The placeholder review
-  scene is not registered or offered after a mission. Previously saved labels
+  scene is not registered or offered after a mission; its inactive prototype is
+  quarantined outside the active source. Previously saved labels
   and earned standalone-mission credits are retained.
 - **Build scene** (the rover bay) is a 12×5 grid that stands in the world: the
   Mars sky and the mission's real start terrain sit behind and under it, and
@@ -161,7 +162,7 @@ All use one versioned level document (`game/leveldoc.go`) with
 `schema_version`, `physics_version`, `id`, `name`, `blurb`, `theme`, `rules`,
 `world` and `markers` sections. `ParseLevel` and `MarshalLevel` are the single
 parser and canonical writer; unknown fields are errors, startup validation runs
-inside `go test`, and the editor, import/export and development tool share the
+inside `go test`, and the TakeOn compiler and development tools share the
 same code. `ValidateLevel` is the shared validator: it catches impossible ramps,
 overlapping or out-of-bounds gaps, out-of-bounds features and samples, missing
 objective markers, invalid mixes and unusable parts kits. `LevelHash` hashes the
@@ -183,8 +184,9 @@ A mission wraps a level (id 100 or more) with a `date`, `title`, `story` and a
 mission. A test requires the reference rover to beat every shipped mission, so a
 hand-authored mission that is impossible fails before it ships.
 
-To write an edited level back into the repository, export its JSON from the
-level editor and run:
+Agents author the game-owned TakeOn Level/Action JSON; run the internal
+authoring compiler to update campaign documents. For a canonical level JSON
+from an existing authored document, the development CLI remains available:
 
 ```text
 go run ./cmd/leveltool -in exported-level.json
@@ -195,28 +197,16 @@ go run ./cmd/leveltool -in exported-level.json -update-golden
 to `game/data/levels/NN.json`, optionally refreshes the terrain golden hashes in
 `game/run_test.go`, and runs the balance and golden tests.
 
-## The level editor
+## Internal authoring; player level editor deferred
 
-The level editor (`game/scene_level_editor.go`, `SceneLevelEditor`) is a
-dedicated sandbox scene on `LayoutEditor` with a clean world viewport, a palette
-and scrollable hierarchy on the left, and a scrollable property inspector on the
-right. It edits the same versioned level document and supports:
+Custom levels and a player-facing level editor are deferred to the roadmap.
+The old sandbox scene, its UI tests and exclusive import/export dialogs are
+archived outside active source. The canonical parser, validator, CLI,
+game-owned TakeOn Action JSON and shared isolated TakeOn preview remain.
+Legacy local draft records are not migrated or deleted. Old editor links fall
+back to normal player startup; no campaign or daily data is affected.
 
-- palette adds for ramps, gaps, dunes, craters, banks, quicksand and samples;
-- click selection, multi-select, drag with 1 m snap, pan, zoom and grid/marker
-  layers;
-- copy/paste/delete, undo/redo, typed and cyclic inspector fields;
-- save/open visible drafts (autosave after valid edits), export and import the
-  canonical level JSON;
-- a validation panel that calls `ValidateLevel`;
-- Playtest with a legal rover built from the level's kit, and an instant reset
-  that returns to the editor. Playtest runs do not save progress or emit a
-  leaderboard run.
-
-Level tool buttons follow the same layout regions and minimum touch size as the
-rest of the game.
-
-## The in-game editor
+## The generic developer scene-debug editor
 
 Every scene runs inside an editor that is part of the engine (`engine/editor.go`).
 Open it with F1 or the backtick key, `?edit=1` in the URL, or `haphazard.edit()`

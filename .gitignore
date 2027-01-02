@@ -8,5 +8,3 @@ dist/
 node_modules/
 .wrangler/
 test-results/
-.local-pb/
-.local-pb-tool/

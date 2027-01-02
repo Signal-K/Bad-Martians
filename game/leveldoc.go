@@ -513,3 +513,20 @@ func PlaytestDesign(def LevelDef) (Design, []string) {
 	}
 	return Design{}, first
 }
+
+// cloneDef preserves the authored level and isolates its mutable lists/maps.
+func cloneDef(d LevelDef) LevelDef {
+	c := d
+	c.Mix = d.Mix
+	if d.Kit != nil {
+		c.Kit = make(map[Kind]int, len(d.Kit))
+		for k, n := range d.Kit {
+			c.Kit[k] = n
+		}
+	}
+	c.Gaps = append([]Gap(nil), d.Gaps...)
+	c.Ramps = append([]Ramp(nil), d.Ramps...)
+	c.Features = append([]TerrainFeature(nil), d.Features...)
+	c.SamplePoints = append([]SamplePoint(nil), d.SamplePoints...)
+	return c
+}

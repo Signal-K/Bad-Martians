@@ -40,13 +40,6 @@ var (
 		"bay":   {X: 0, Y: 64, W: ScreenW, H: 356},
 		"tray":  {X: 0, Y: 420, W: ScreenW, H: 120},
 	}}
-	// LayoutEditor: a title/tool band over two equal docks and the landscape.
-	LayoutEditor = engine.Layout{Name: "editor", Regions: map[string]engine.Rect{
-		"top":      {X: 0, Y: 0, W: ScreenW, H: editorHeaderH},
-		"left":     {X: 0, Y: editorHeaderH, W: editorDockW, H: ScreenH - editorHeaderH},
-		"viewport": {X: editorViewX, Y: editorViewY, W: editorViewW, H: editorViewH},
-		"right":    {X: editorViewX + editorViewW, Y: editorHeaderH, W: editorDockW, H: ScreenH - editorHeaderH},
-	}}
 	// LayoutHUD: the world fills the screen; a slim top bar and a control strip.
 	LayoutHUD = engine.Layout{Name: "hud", Regions: map[string]engine.Rect{
 		"hud":      {X: 0, Y: 0, W: ScreenW, H: 64},

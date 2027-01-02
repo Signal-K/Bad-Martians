@@ -266,17 +266,8 @@ func workshopRunHUD(r engine.Renderer, l workshopLayout, run *Run, ses *Session)
 	if TrainingTrialFor(run.Level.ID) != nil {
 		r.Text(fmt.Sprintf("Peak %.1f m/s", run.TopSpeed), x+w, top+47, 11, workshopMuted, engine.AlignRight)
 	} else {
-		if len(run.Got) <= 3 {
-			for i, g := range run.Got {
-				c := colStarOff
-				if g {
-					c = colStar
-				}
-				drawStar(r, x+w-96+float64(i)*21, top+57, 8, c)
-			}
-		} else {
-			r.Text(fmt.Sprintf("%d/%d samples", run.SamplesGot(), len(run.Got)), x+w-48, top+47, 11, workshopMuted, engine.AlignRight)
-		}
+		// Avoid implying that three collected samples guarantee three awards.
+		r.Text(fmt.Sprintf("%d/%d samples", run.SamplesGot(), len(run.Got)), x+w-48, top+47, 11, workshopMuted, engine.AlignRight)
 		r.Text(fmt.Sprintf("Par %.0fs", run.Level.Par), x+w, top+47, 11, workshopMuted, engine.AlignRight)
 	}
 	name := ses.Name

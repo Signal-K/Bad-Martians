@@ -1,10 +1,6 @@
 package game
 
-import (
-	"strings"
-
-	"github.com/signal-k/haphazard-martians/engine"
-)
+import "github.com/signal-k/haphazard-martians/engine"
 
 // Progressive disclosure. Playtest feedback (docs/playtest/feedback-2026-11-26.md)
 // said the game opens with too much text and too many systems before the
@@ -53,12 +49,4 @@ func FirstOpen(h engine.Host) bool {
 // FirstMissionSession is the session a first-time player starts in.
 func FirstMissionSession(h engine.Host) *Session {
 	return NewSessionFor(h, GetLevel(LevelDefs[0].ID))
-}
-
-// firstSentence is s up to and including its first full stop.
-func firstSentence(s string) string {
-	if i := strings.Index(s, ". "); i >= 0 {
-		return s[:i+1]
-	}
-	return s
 }

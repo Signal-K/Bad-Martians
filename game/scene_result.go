@@ -77,7 +77,7 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 	prog := LoadProgress(g.Host)
 	if !ra.Recorded {
 		ra.Recorded = true
-		if ses.Editor == nil {
+		if ses.Preview == nil {
 			if ra.Outcome == Won {
 				cleared := prog.Levels[lvl.ID].Stars > 0
 				before := DisclosureTier(prog)
@@ -161,10 +161,8 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 		bestTime = " · " + fmtTime(t)
 	}
 	grade := GradeFor(lvl, ra)
-	clock := 0.0
-	s.OnUpdate = func(dt float64) { clock += dt }
-	// tally counts a number up when its row's turn comes in the debrief
-	tally := func(row int, v float64) float64 { return v * clamp01((clock-0.2-0.18*float64(row))/0.35) }
+	// The result is already recorded. Display its final values from the first
+	// frame so Next mission never exposes a misleading partial count.
 
 	addBackdrop(s)
 	AddDraw(s, 2, func(_ engine.Camera, r engine.Renderer) {
@@ -195,9 +193,9 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 				n  string
 				v  string
 			}{
-				{IconRover, "Distance", fmt.Sprintf("%.0f m", tally(0, ra.Distance))},
-				{IconRight, "Top speed", fmt.Sprintf("%.1f m/s", tally(1, ra.TopSpeed))},
-				{IconStarIco, "Best jump", fmt.Sprintf("%.1f s", tally(2, ra.MaxAir))},
+				{IconRover, "Distance", fmt.Sprintf("%.0f m", ra.Distance)},
+				{IconRight, "Top speed", fmt.Sprintf("%.1f m/s", ra.TopSpeed)},
+				{IconStarIco, "Best jump", fmt.Sprintf("%.1f s", ra.MaxAir)},
 			} {
 				x := 48 + float64(i)*116
 				r.Rect(x, 146, 108, 74, colPanel, true)
@@ -205,16 +203,10 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 				r.Text(st.n, x+32, 155, 12, colMuted, engine.AlignLeft)
 				r.Text(st.v, x+54, 180, 20, colInk, engine.AlignCenter)
 			}
-			// the grade, stamped once the tally is done
-			gk := clamp01((clock - 1.3) / 0.25)
 			r.Rect(404, 146, 124, 74, colPanel, true)
-			if gk > 0 {
-				gc := grade.Color()
-				sz := 52 * (1.6 - 0.6*gk)
-				r.Text(grade.Letter, 444, 183-sz/2, sz, gc.Alpha(uint8(255*gk)), engine.AlignCenter)
-				drawStars(r, 496, 172, 7, stars)
-				r.Text("grade", 496, 190, 12, colMuted, engine.AlignCenter)
-			}
+			r.Text(grade.Letter, 444, 157, 52, grade.Color(), engine.AlignCenter)
+			drawStars(r, 496, 172, 7, stars)
+			r.Text("grade", 496, 190, 12, colMuted, engine.AlignCenter)
 			goal := fmt.Sprintf("Goal · samples %d/%d", ra.Samples, ra.Total)
 			if lvl.StuntsRequired > 0 {
 				goal = fmt.Sprintf("Goal · stunts %d/%d, samples %d/%d", ra.Stunts.Count(), lvl.StuntsRequired, ra.Samples, ra.Total)
@@ -233,11 +225,11 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 				}
 				drawStar(r, 43, y+8, 5, starCol)
 				r.Text(row.n, 56, y, sizeBody, colInk, engine.AlignLeft)
-				r.Text(fmt.Sprintf("+%.0f", tally(3+i, float64(row.v))), 520, y, sizeBody, colInk, engine.AlignRight)
+				r.Text(fmt.Sprintf("+%d", row.v), 520, y, sizeBody, colInk, engine.AlignRight)
 				r.Line(engine.V(56, y+26), engine.V(520, y+26), 1, colMuted.Alpha(90))
 			}
 			r.Text("Score", 56, 336, 24, colNeon, engine.AlignLeft)
-			r.Text(fmt.Sprintf("%.0f", tally(6, float64(ra.Score.Total()))), 520, 336, 24, colNeon, engine.AlignRight)
+			r.Text(fmt.Sprintf("%d", ra.Score.Total()), 520, 336, 24, colNeon, engine.AlignRight)
 			rover := ra.roverName()
 			parts := fmt.Sprintf("%s · %d parts", rover, len(ses.Design.Cells))
 			r.Text(fmt.Sprintf("Best %d%s   ·   %s", best, bestTime, parts), 56, 380, sizeSmall, colMuted, engine.AlignLeft)
@@ -264,26 +256,22 @@ func resultScene(g *engine.Game, arg any) *engine.Scene {
 	})
 	if ses.DailyDate == "" {
 		addBack(s, func() {
-			if ses.Editor != nil {
-				returnEditorSession(g, ses)
+			if ses.Preview != nil {
+				resetTakeOnPreview(g, ses)
 				return
 			}
 			g.Load(SceneMenu, nil)
 		})
 	}
-	if ses.Editor != nil {
+	if ses.Preview != nil {
 		retry := AddButton(s, 100, 470, 220, 60, "Retry", func() {
 			ns := NewSession(ses.Level)
-			ns.Design, ns.Name, ns.Editor = ses.Design, ses.Name, ses.Editor
+			ns.Design, ns.Name, ns.Preview = ses.Design, ses.Name, ses.Preview
 			g.Load(SceneRun, ns)
 		})
 		retry.Icon, retry.Primary = IconRetry, ra.Outcome != Won
-		editLabel := "Back to editor"
-		if ses.Editor.ExternalPreview {
-			editLabel = "Reset preview"
-		}
-		edit := AddButton(s, 730, 470, 206, 60, editLabel, func() {
-			returnEditorSession(g, ses)
+		edit := AddButton(s, 730, 470, 206, 60, "Reset preview", func() {
+			resetTakeOnPreview(g, ses)
 		})
 		edit.Primary, edit.Icon = true, IconBack
 		return s

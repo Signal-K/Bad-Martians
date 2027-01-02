@@ -33,8 +33,8 @@ type App struct {
 	touchID  int // the finger the pointer follows
 
 	// Browser UI pointer edges are queued so a short tap or rapid drag cannot
-	// lose its press origin between fixed simulation steps. The flight/drive
-	// scenes still use the native Ebitengine multi-touch snapshot unchanged.
+	// lose its press origin between fixed simulation steps. The drive scene
+	// still uses the native Ebitengine multi-touch snapshot for its joystick.
 	pointerEdges   []pointerEdge
 	pointerPos     engine.Vec2 // normalized DOM canvas coordinates
 	pointerHeld    bool
@@ -71,13 +71,9 @@ func (a *App) applyBrowserPointer(in engine.Input) engine.Input {
 	if scene == nil {
 		return in
 	}
-	// The navigation and workshop UI is single-primary-pointer. Leave the drive
-	// joystick's independently tracked Ebitengine touch IDs wholly untouched.
-	if scene.Name != game.SceneMap && scene.Name != game.SceneMenu && scene.Name != game.SceneBuild && scene.Name != game.SceneLaunch {
-		a.pointerEdges = nil
-		a.pointerHeld = false
-		return in
-	}
+	// All canvas buttons, including result and drive actions, need reliable
+	// primary press/release edges. Only replace Pointer and Down: the native
+	// Touches slice preserves the drive joystick's independent touch IDs.
 	if !a.pointerAdapter {
 		return in
 	}

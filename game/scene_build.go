@@ -420,6 +420,13 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 		}
 	})
 
+	// Next mission skips the level trail. Reuse its authored brief in the
+	// existing header on a blank campaign bay, without adding a new screen.
+	campaignBlankBrief := !daily && lesson == nil && ses.Exp == nil
+	campaignBrief := fmt.Sprintf("%s · %.0fm · %d samples · par %.0fs", lvl.Name, lvl.Length, len(lvl.Samples), lvl.Par)
+	if lvl.StuntsRequired > 0 {
+		campaignBrief = fmt.Sprintf("%s · %d stunts", campaignBrief, lvl.StuntsRequired)
+	}
 	emptyHint := "Drag a shape or a part onto the grid."
 	if !showShapes {
 		emptyHint = "Pick a part, then tap the grid."
@@ -483,7 +490,14 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 		case !lastWhy.Empty():
 			status(lastWhy.What, sizeSmall, colWarn)
 		case len(ses.Design.Cells) == 0:
-			status(emptyHint, sizeSmall, colChipLt)
+			msg := emptyHint
+			if campaignBlankBrief {
+				msg = campaignBrief
+				if withHint := msg + " · Tap part, then grid"; textW(withHint, sizeSmall) < testBtn.X-left-14 {
+					msg = withHint
+				}
+			}
+			status(msg, sizeSmall, colChipLt)
 		case len(errs) > 0:
 			status(errs[0], sizeSmall, colWarn)
 		case lesson != nil: // the lesson's one instruction stays up while fixing
@@ -996,8 +1010,14 @@ func buildScene(g *engine.Game, arg any) *engine.Scene {
 		case !lastWhy.Empty():
 			status = lastWhy.Fix
 			statusCol = colWarn
+		case campaignBlankBrief && len(ses.Design.Cells) == 0:
+			status = campaignBrief
 		}
-		workshopText(r, status, l.margin+54, l.top+32, 390-l.margin*2-154, 11, statusCol)
+		statusWidth := 390 - l.margin*2 - 154
+		if !daily && (tut == nil || tut.Done) {
+			statusWidth = 390 - l.margin*2 - 54
+		}
+		workshopText(r, status, l.margin+54, l.top+32, statusWidth, 11, statusCol)
 		if daily {
 			workshopButton(r, l.brief(), "Briefing", IconNone, false, false)
 		} else if tut != nil && !tut.Done {

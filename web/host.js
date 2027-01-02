@@ -699,7 +699,7 @@
     },'image/png');
   }
 
-  // Download a text file produced by the game (the level editor's Export).
+  // Download an exported rover JSON file.
   function downloadText(name, body) {
     const url = URL.createObjectURL(new Blob([body], { type: 'application/json' }));
     const a = document.createElement('a');
@@ -707,49 +707,13 @@
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
 
-  // askImport shows a text area for a level editor JSON document. The same
-  // haphazard.text path delivers it to the game as Replace.
-  function askImport(p) {
-    let d = document.getElementById('importdlg');
-    if (!d) {
-      d = document.createElement('dialog');
-      d.id = 'importdlg';
-      d.className = 'editor-dialog';
-      d.setAttribute('aria-labelledby', 'importtitle');
-      d.innerHTML = '<form id="importform"><h2 id="importtitle">Import level JSON</h2>' +
-        '<p>Paste a level JSON file. This replaces the current draft.</p>' +
-        '<textarea id="importin" aria-label="Level JSON" spellcheck="false" placeholder="Paste level JSON here"></textarea>' +
-        '<div class="row"><button type="button" id="importno">Cancel</button>' +
-        '<button type="submit" class="primary">Import</button></div></form>';
-      document.body.appendChild(d);
-      for (const t of ['keydown', 'keyup', 'keypress']) d.addEventListener(t, (e) => e.stopPropagation());
-      const cancel = () => {
-        d.close();
-        if (window.haphazard.text) window.haphazard.text('');
-      };
-      d.querySelector('#importno').addEventListener('click', cancel);
-      d.addEventListener('cancel', (e) => { e.preventDefault(); cancel(); });
-      d.querySelector('#importform').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const v = d.querySelector('#importin').value;
-        d.close();
-        if (window.haphazard.text) window.haphazard.text(v);
-      });
-    }
-    d.querySelector('#importin').value = p.value || '';
-    d.showModal();
-    d.querySelector('#importin').focus();
-  }
-
   // askText shows a real text box over the game, because a phone only opens its
   // keyboard for one. window.prompt is avoided: embedded pages often block it.
   function askText(p) {
     let d = document.getElementById('askdlg');
-    const cls = p.theme === 'editor' ? 'editor-dialog' : '';
     if (!d) {
       d = document.createElement('dialog');
       d.id = 'askdlg';
-      d.className = cls;
       d.setAttribute('aria-labelledby', 'asktitle');
       d.innerHTML = '<form id="askform"><h2 id="asktitle"></h2>' +
         '<input id="askin" type="text" autocomplete="off" autocapitalize="words" enterkeyhint="done" aria-labelledby="asktitle">' +
@@ -772,7 +736,6 @@
       });
     }
     const input = d.querySelector('#askin');
-    d.className = cls;
     d.querySelector('#asktitle').textContent = p.title || 'Name';
     input.maxLength = p.max || 40;
     d.dataset.orig = p.value || '';
@@ -855,8 +818,6 @@
         } else downloadText(name, body);
         return;
       }
-      if (ev === 'export_level') { downloadText(p.filename || 'level.json', p.body || ''); return; }
-      if (ev === 'import_level') { setTimeout(() => askImport(p), 0); return; }
       if (DEMO) return; // nothing to send to: progress is already saved locally
       if (ev === 'review') { queueReview(p); return; }
       const rec = toRecord(ev, p);

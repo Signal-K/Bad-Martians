@@ -8,7 +8,7 @@ import (
 )
 
 // OpenTakeOnPreview opens a validated existing-level document inside the real
-// editor playtest route. It must run on the game update thread. The caller
+// memory-only playtest route. It must run on the game update thread. The caller
 // must supply a memory-only Host and a validated, isolated draft.
 func OpenTakeOnPreview(g *engine.Game, def LevelDef) error {
 	if errs := ValidateLevel(def); len(errs) > 0 {
@@ -21,17 +21,17 @@ func OpenTakeOnPreview(g *engine.Game, def LevelDef) error {
 	ses := NewSession(BuildLevel(cloneDef(def)))
 	ses.Design = design
 	ses.Name = "TakeOn preview"
-	ses.Editor = &editorArg{Def: cloneDef(def), ExternalPreview: true}
+	ses.Preview = &takeOnPreviewArg{Def: cloneDef(def)}
 	g.Load(SceneRun, ses)
 	return nil
 }
 
-// An external preview never opens a second editor. Reset into the same
-// validated isolated playtest instead; ordinary in-game editor stays unchanged.
-func returnEditorSession(g *engine.Game, ses *Session) {
-	if ses.Editor != nil && ses.Editor.ExternalPreview {
-		_ = OpenTakeOnPreview(g, ses.Editor.Def)
-		return
+// takeOnPreviewArg carries only a validated definition, not player editor state.
+type takeOnPreviewArg struct{ Def LevelDef }
+
+// A TakeOn reset remains in the same isolated, validated playtest.
+func resetTakeOnPreview(g *engine.Game, ses *Session) {
+	if ses.Preview != nil {
+		_ = OpenTakeOnPreview(g, ses.Preview.Def)
 	}
-	g.Load(SceneLevelEditor, ses.Editor.returnArg())
 }

@@ -15,17 +15,17 @@ type Session struct {
 	Level              *Level
 	Labels             map[int]Class // segment index -> player's review label
 	Design             Design
-	emitted            map[int]Class // labels already sent to the host
-	Reward             int           // extra parts credits from a mission's reward
-	Exp                *Expedition   // set when this attempt is part of an expedition
-	Tut                *Tutorial     // first-time guided build and drive; nil when off
-	Name               string        // the rover's name, given at launch
-	Spare              Kind          // part salvaged on the mission before: its credits add to the budget
-	Lesson             int           // 1-based Shape school lesson; 0 outside the school
-	TrainingComparison int           // 1-based comparison lesson for return navigation; never changes physics
-	Editor             *editorArg    // set when this attempt is an editor playtest
-	Stock              map[Kind]int  // reusable daily salvage, loaded from the per-date ledger
-	DailyDate          string        // the calendar entry this attempt started from, if any
+	emitted            map[int]Class     // labels already sent to the host
+	Reward             int               // extra parts credits from a mission's reward
+	Exp                *Expedition       // set when this attempt is part of an expedition
+	Tut                *Tutorial         // first-time guided build and drive; nil when off
+	Name               string            // the rover's name, given at launch
+	Spare              Kind              // part salvaged on the mission before: its credits add to the budget
+	Lesson             int               // 1-based Shape school lesson; 0 outside the school
+	TrainingComparison int               // 1-based comparison lesson for return navigation; never changes physics
+	Preview            *takeOnPreviewArg // isolated agent-authored TakeOn playtest; not player state
+	Stock              map[Kind]int      // reusable daily salvage, loaded from the per-date ledger
+	DailyDate          string            // the calendar entry this attempt started from, if any
 
 	// Last is why the last drive failed, shown in the bay with the parts to
 	// blame (LastCells) until the player changes the design it was about.
@@ -151,7 +151,7 @@ func PayloadProblems(l *Level, d Design) []string {
 
 // SubmitReview sends the labels like SubmitLabels, then one "review" event
 // with every label of the strip, so the host can keep the whole review with
-// its photos (named with stamp, see reviewScene).
+// its photos (named with stamp by the archived review prototype).
 func (s *Session) SubmitReview(h engine.Host, stamp string) {
 	s.SubmitLabels(h)
 	type label struct {
