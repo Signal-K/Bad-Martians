@@ -82,17 +82,32 @@ with tempfile.TemporaryDirectory(prefix='haphazard-pb-') as data:
         request('/api/collections/hm_profiles/records', 'POST', {'user': uid2, 'username': 'ANN_9'.lower()}, token=token2, expected=400)
         request('/api/collections/hm_profiles/records/' + mine['id'], 'PATCH', {'username': 'hijack'}, token=token2, expected=404)
         request('/api/collections/hm_profiles/records/' + mine['id'], 'PATCH', {'username': 'ann_99'}, token=token)
-        # a second win on the same level with a lower score must not lower the best
-        request('/api/collections/hm_runs/records', 'POST', win(uid, 2, '/2QA82QA', 18.7, 1294), token=token)
-        request('/api/collections/hm_runs/records', 'POST', win(uid, 2, '/1AA/1AAGlAA', 20.1, 1265), token=token)
-        # forged: a perfect score with no drive behind it, and a real drive claiming a better score
-        request('/api/collections/hm_runs/records', 'POST', dict(win(uid, 2, '', 5.0, 5000)), token=token, expected=400)
-        request('/api/collections/hm_runs/records', 'POST', dict(win(uid, 2, '/1AA/1AAGlAA', 20.1, 1294)), token=token, expected=400)
+        # Generate current level-2 claims; old fixed inputs no longer match
+        # the recovered terrain/controls. Keep the accepted legacy L1 fixture.
+        # The HTTP server independently replays and validates both honest wins.
+        claims = json.loads(subprocess.check_output(
+            ['go', 'run', './tests/container/replay-fixtures.go'], text=True))
+        def current_win(claim):
+            return {'user': uid, 'level': claim['Level'], 'won': claim['Won'],
+                    'stars': claim['Stars'], 'objectives': claim['Objectives'],
+                    'rules_version': claim['RulesVersion'], 'samples': claim['Samples'],
+                    'time': claim['Time'], 'score': claim['Score'], 'cost': claim['Cost'],
+                    'design': claim['Design'], 'inputs': claim['Inputs']}
+        high, low = map(current_win, claims)
+        assert high['score'] > low['score'] + 5 and high['objectives'] == low['objectives']
+        request('/api/collections/hm_runs/records', 'POST', high, token=token)
+        request('/api/collections/hm_runs/records', 'POST', low, token=token)
+        # Forged: a perfect score without a drive, and honest lower-scoring
+        # inputs claiming the better score. Both must still be rejected.
+        request('/api/collections/hm_runs/records', 'POST',
+                dict(high, inputs='', time=5.0, score=5000), token=token, expected=400)
+        request('/api/collections/hm_runs/records', 'POST',
+                dict(low, score=high['score']), token=token, expected=400)
         request('/api/collections/hm_runs/records', 'POST', {'user': uid, 'level': 1, 'won': False, 'stars': 0, 'objectives': 0, 'rules_version': 2, 'time': 5, 'score': 0, 'cost': 11, 'design': design}, token=token)
         board = request('/api/collections/hm_leaderboard/records?sort=-score')
         assert board['totalItems'] == 1, board
         row = board['items'][0]
-        assert row['username'] == 'ann_99' and row['score'] == 2372 and row['stars'] == 4 and row['missions'] == 2, row
+        assert row['username'] == 'ann_99' and row['score'] == l1['score'] + high['score'] and row['stars'] == l1['stars'] + high['stars'] and row['missions'] == 2, row
         assert 'email' not in row and 'user' not in row
         # a player with no username is not on the board
         request('/api/collections/hm_runs/records', 'POST', win(uid2, 1, '/2QA/2QAk2QA', 24.6, 1078), token=token2)
