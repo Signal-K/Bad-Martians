@@ -1,0 +1,81 @@
+# Exact authored daily source snapshot; original metadata retained.
+{
+  "$format": "ssjson/0.1",
+  "id": "daily-2026-12-29",
+  "kind": "mission",
+  "runtime": {
+    "date": "2026-12-29",
+    "title": "Sand tide",
+    "story": "Drive to the finish. Collect all 2 marked samples for the survey star.",
+    "reward": {
+      "credits": 4,
+      "free_retry": 1
+    },
+    "level": {
+      "schema_version": 1,
+      "physics_version": 1,
+      "id": 140,
+      "name": "Sand tide",
+      "blurb": "120 m course. 2 survey samples along the route.",
+      "theme": {
+        "biome": "dunes"
+      },
+      "rules": {
+        "credits": 36,
+        "par": 27,
+        "parts_kit": {
+          "frame": 10,
+          "wheel": 5,
+          "motor": 4,
+          "grip_motor": 3,
+          "mast": 1
+        }
+      },
+      "world": {
+        "length": 120,
+        "generator": {
+          "seed": 908,
+          "hill": 1.2,
+          "traction": 1.0,
+          "mix": {
+            "sand": 4,
+            "soil": 2,
+            "big_rock": 1
+          }
+        },
+        "features": [
+          {
+            "type": "dune",
+            "at": 0.29,
+            "width": 18,
+            "height": 1.4
+          },
+          {
+            "type": "quicksand",
+            "at": 0.52,
+            "width": 14,
+            "height": 0.45
+          },
+          {
+            "type": "dune",
+            "at": 0.73,
+            "width": 18,
+            "height": 2
+          }
+        ]
+      },
+      "markers": {
+        "samples": [
+          {
+            "at": 0.29,
+            "height": 1.0
+          },
+          {
+            "at": 0.73,
+            "height": 1.0
+          }
+        ]
+      }
+    }
+  }
+}

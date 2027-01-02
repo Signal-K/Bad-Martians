@@ -92,3 +92,21 @@ and embedded `game/data/levels/*.json` remain byte-identical. No Go runtime
 or game mechanics changed. Physical-device/native rebuild is unverified in
 this session. Daily mission runtime files remain unchanged; their published
 SSJSON template is unbound until a dedicated authoring adapter exists.
+
+### Daily mission source catalog (read-only)
+
+`content/daily-missions/` contains all 45 existing dated mission records and
+`content/daily-rotation/` all five authored rotation templates as SSJSON
+snapshots, copied exactly from the Scene Lab catalog. They retain the complete
+legacy source data, including rewards and part metadata, without claiming the
+runtime enforces every legacy field. The dated entries do not invent UTC
+availability; HM's existing runtime chooses local calendar dates. Rotation
+templates are not independently scheduled missions.
+
+Run `node scripts/check-daily-ssjson.mjs` to check the shared parser pin,
+complete one-to-one inventory, source and snapshot bytes, identity, and exact
+semantic equivalence. `takeon/daily-snapshot-catalog.json` records provenance.
+An intentional subsequent edit to daily JSON needs a newly reviewed snapshot
+and catalog; these snapshots are NOT an editable compiler input yet. The
+embedded `game/data/missions/` and `game/data/daily_rotation/` sources and
+existing runtime/build scheduling remain unchanged.

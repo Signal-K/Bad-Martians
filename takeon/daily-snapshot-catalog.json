@@ -1,0 +1,842 @@
+[
+  {
+    "namespace": "hm",
+    "id": "daily-2026-11-08",
+    "path": "content/daily-missions/daily-2026-11-08.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-11"
+    ],
+    "status": "snapshot",
+    "title": "2026-11-08 · Stuck rover",
+    "originPath": "game/data/missions/2026-11-08.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "a03f54a83ef0075cb128e05ab3b1081772b85539beb9f591f2f9f7862a50f41b",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "c2055a12469d8883153107b7a25a22d699211c3a925755f54e53bd8882b0c38b"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-11-21",
+    "path": "content/daily-missions/daily-2026-11-21.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-11"
+    ],
+    "status": "snapshot",
+    "title": "2026-11-21 · Survey stakes",
+    "originPath": "game/data/missions/2026-11-21.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "8bd1280e37983250582b8a7a40e63fe97858882732dfed4d465aec2c6b2d4dbb",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "99a7c2c25f753d59499fe5ddd072e8309201fa3465a29215bd55b3614ff7bf6d"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-11-22",
+    "path": "content/daily-missions/daily-2026-11-22.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-11"
+    ],
+    "status": "snapshot",
+    "title": "2026-11-22 · Boulder survey",
+    "originPath": "game/data/missions/2026-11-22.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "6e2d3ae6e24a2d7608784bcb9716b9ae08b295de5487abc711f0979c7258f428",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "1d92fce3739bff7a4dfde3de0f6b1a5dc7066bef252cf75c94577ab8b0acf158"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-11-23",
+    "path": "content/daily-missions/daily-2026-11-23.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-11"
+    ],
+    "status": "snapshot",
+    "title": "2026-11-23 · Frost run",
+    "originPath": "game/data/missions/2026-11-23.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "168e33fe61d63a8c755ce30cfdf3f5dc0488d23d966ccfc298d66ffea0efa659",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "bebb454c5e77a61f9204cdb6f682de9a6d158b744561d01639c19774577bf9a3"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-11-24",
+    "path": "content/daily-missions/daily-2026-11-24.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-11"
+    ],
+    "status": "snapshot",
+    "title": "2026-11-24 · Crater hop",
+    "originPath": "game/data/missions/2026-11-24.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "022807416bf0b21ac0d6d22b2ffbc0835284b53e6cee2f0dce5dd597d65b2e15",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "57345de882a0cd18415bb7fa96f10f0cc0b089211af371a9f62fe614104b3850"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-11-25",
+    "path": "content/daily-missions/daily-2026-11-25.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-11"
+    ],
+    "status": "snapshot",
+    "title": "2026-11-25 · Narrow valley",
+    "originPath": "game/data/missions/2026-11-25.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "32d240bb34a8c66b0a42faf199215db767c325cb7076326e053778d93fe89d18",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "3840f280e1b32ef65b03bb3da67b37ebf297725e8506e3ade082502d719f113e"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-11-26",
+    "path": "content/daily-missions/daily-2026-11-26.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-11"
+    ],
+    "status": "snapshot",
+    "title": "2026-11-26 · Drift watch",
+    "originPath": "game/data/missions/2026-11-26.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "eb105482ecf90fe5a78b994972b1e6bd27014c7868a8c8be37efaf62f90e4893",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "74edc8a85dd66ab5edd9da7e3b05126078b476fdb1c475ea50bfa934ed226f72"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-11-27",
+    "path": "content/daily-missions/daily-2026-11-27.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-11"
+    ],
+    "status": "snapshot",
+    "title": "2026-11-27 · Ridge mail",
+    "originPath": "game/data/missions/2026-11-27.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "685fe121ebe4d3896b24a733d4fcb747466f67abe7b2400a00ccafc98656e269",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "37c38cee2d0a1e93a2dec62c25551aad9b5860148b732386c58115456d55545d"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-11-28",
+    "path": "content/daily-missions/daily-2026-11-28.ssjson",
+    "category": [
+      "Daily missions",
+      "Phobos",
+      "2026-11"
+    ],
+    "status": "snapshot",
+    "title": "2026-11-28 · Moon errand",
+    "originPath": "game/data/missions/2026-11-28.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "d1645b40889c1c032403546026d5a0cdd00f50db19c10ffefd4d083bfc9c8a87",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "0a585b3c94246e1df7851dc89821682090c5f2a960b300bae81ceddde1c9b2c9"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-11-29",
+    "path": "content/daily-missions/daily-2026-11-29.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-11"
+    ],
+    "status": "snapshot",
+    "title": "2026-11-29 · Open workshop",
+    "originPath": "game/data/missions/2026-11-29.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "1c76d75d8ce383184c16e78fa45c40b8058e96c3a5220d489edeed2bf586513a",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "45ccfad6174bb06ab5a316e5e381f835f3407cdc26004ed3aaf3a397c81477a6"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-11-30",
+    "path": "content/daily-missions/daily-2026-11-30.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-11"
+    ],
+    "status": "snapshot",
+    "title": "2026-11-30 · Gully crossing",
+    "originPath": "game/data/missions/2026-11-30.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "a7c5d8b76ce9e738b6ecf9f09dc82f827fae59754a5ea6e345c1e345f867a33d",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "1764b5d18eb92c096f6d2a048a211830ec8fca05154d2081076dd8b486d9e272"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-01",
+    "path": "content/daily-missions/daily-2026-12-01.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-01 · Boulder garden",
+    "originPath": "game/data/missions/2026-12-01.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "98c0fda2de1ece64e355238661fa780c16c82563505c5b3ea0adf422cd89e359",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "73eb5b0d93f2f9ae521a633ab95d2ec89623eb68706a060ff71638f261f5c794"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-02",
+    "path": "content/daily-missions/daily-2026-12-02.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-02 · Glaze",
+    "originPath": "game/data/missions/2026-12-02.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "188a271621542f4aa15a9b42dcfc8828b7812a874bbba61fc6b99c7f296e4a01",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "9827e9fe5e01f39cef72eed1bafd56c6319cd95a2647d832b23189180dc71790"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-03",
+    "path": "content/daily-missions/daily-2026-12-03.ssjson",
+    "category": [
+      "Daily missions",
+      "Deimos",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-03 · Deimos dawn",
+    "originPath": "game/data/missions/2026-12-03.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "2c001f91a42db32e2762604625d7b6481848d4f6b47dff5149a851b322419252",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "6d118e72d0dc5f48cb6f87bf0cadbb725ea3689768902a31a47df0b2962002a5"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-04",
+    "path": "content/daily-missions/daily-2026-12-04.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-04 · Motor workshop",
+    "originPath": "game/data/missions/2026-12-04.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "89e01066109b2e182af8643ff6de4667829bcb2087b0606a676124d600e089c6",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "cadd80a445786be6f2191dc9deda0b9da459d331e877087f630de0e2f4dae365"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-05",
+    "path": "content/daily-missions/daily-2026-12-05.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-05 · Steep delivery",
+    "originPath": "game/data/missions/2026-12-05.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "1a51a6e4c83e2924ed67938eca5a353501adceb4c203bac529a65f181ea7749e",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "fbffbc67287550db0c5c755c7bb7ef7f8815f4041d837aa3d3f7fc1359e316b8"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-06",
+    "path": "content/daily-missions/daily-2026-12-06.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-06 · Crater floor",
+    "originPath": "game/data/missions/2026-12-06.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "97583e3338406b3b01d8e5513ee659228fb5be6908c42ebfe790969d2b2abc9e",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "b38b174f13ca564b927cb3f77947e5d03656d56fed9e6fa661d92dd43ff360a4"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-07",
+    "path": "content/daily-missions/daily-2026-12-07.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-07 · Storm front",
+    "originPath": "game/data/missions/2026-12-07.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "2743988bc2e294f91015d39489dd69c7344c19d2e42a7c9546b55fad7214bdb0",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "3dea0fb0d52d504f1e71c259ed29cb925ea5493a06802dd0cc1fcd41f674b945"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-08",
+    "path": "content/daily-missions/daily-2026-12-08.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-08 · Crate trail",
+    "originPath": "game/data/missions/2026-12-08.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "a5a34244e8c47639d3752d75fc29bddba738009f0f30fd9b090a8d0f441d6bdb",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "917aca0185ec786dbae9f94edd05b0caf8daba369b9bed53737f506850cde4c4"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-09",
+    "path": "content/daily-missions/daily-2026-12-09.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-09 · Twin gullies",
+    "originPath": "game/data/missions/2026-12-09.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "47c66f086049f404e11c7f796a90ac393b4370e5abda0286fd6a4a40d0abce10",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "c16be509715a330543a3dee7258c7803b56cd61aa9196eb8baff34d77a1e288b"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-10",
+    "path": "content/daily-missions/daily-2026-12-10.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-10 · Ice shelf",
+    "originPath": "game/data/missions/2026-12-10.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "5877eb8e5da49f246bcb66c27143afd02bca2bfda58cd6e65429a56d95265683",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "fc1ae380950df6c1f5f4060404dee08845dcca4cc01ff5f75f280b9aab798fc9"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-11",
+    "path": "content/daily-missions/daily-2026-12-11.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-11 · Rocky survey",
+    "originPath": "game/data/missions/2026-12-11.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "3b344765e23ab78d066e57a9ba4b998aaae55d73e09ba0923896dc3a8ff728f4",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "22e7efff5a3e449e50420b8f20045c6228e00c377bd3dcd1b9a3ac4e870c8457"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-12",
+    "path": "content/daily-missions/daily-2026-12-12.ssjson",
+    "category": [
+      "Daily missions",
+      "Phobos",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-12 · Phobos loop",
+    "originPath": "game/data/missions/2026-12-12.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "900ce597e619334df7a650b4d435802946a353c6e3ef93e39eb48a7a8cb8f804",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "9b79c83de117d68c85b726ee1939cf487c4ce084d60c97d4ad4aa5a5cbeb1c55"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-13",
+    "path": "content/daily-missions/daily-2026-12-13.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-13 · Long haul",
+    "originPath": "game/data/missions/2026-12-13.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "7a45ca33dfab2d29788f91536445b6bc4e062b521d0dcef62dbc6379b80195dc",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "594c9fb55ec65c1c1fddd584bd3934bbb69abc58def61d2e0f6340a168fe4be0"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-14",
+    "path": "content/daily-missions/daily-2026-12-14.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-14 · Sand ramp",
+    "originPath": "game/data/missions/2026-12-14.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "93bcdafefeef955fd73f41e4cf591c7a234bbff751b4e242668552fbf25a37e5",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "23d1d6641a53db41b43c9aecc6f8e888cfc838f894193b9cc0fe17001c08f6af"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-15",
+    "path": "content/daily-missions/daily-2026-12-15.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-15 · Solstice",
+    "originPath": "game/data/missions/2026-12-15.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "b007415e560741db598eed309eb0234ce1c5d95698f96721bca4f0e6c081c7b2",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "94f702a36f129a2c118aed7102cb73894013ce4ab103d161b1387f7e4f7b5fcb"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-16",
+    "path": "content/daily-missions/daily-2026-12-16.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-16 · Crater chain",
+    "originPath": "game/data/missions/2026-12-16.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "92e8199582f3dd462039f49d7263865753bc921cb912d3d58957247bebd65012",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "805f79bd2bfbad6a7e892d0448d64df6aafbafed84034f0e14a0d80b09ac252f"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-17",
+    "path": "content/daily-missions/daily-2026-12-17.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-17 · Rock field",
+    "originPath": "game/data/missions/2026-12-17.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "4a2c846606f8093ebd58711ce76d5d085c2ae91a350a98acb7fcc0c8cb342d33",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "3e22ac7eeaecd407722c6963840d4fb077b570f26731a25ea1226b9ca09425cf"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-18",
+    "path": "content/daily-missions/daily-2026-12-18.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-18 · Frozen gully",
+    "originPath": "game/data/missions/2026-12-18.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "9aa81cb1c91e39c106dc0313d5d6b98e25d8636fca5f4afcafbab4f47eb94aca",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "e2fd9425560366610d399042f05125e19c9ab3365c138839c5d5e4fae4296b15"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-19",
+    "path": "content/daily-missions/daily-2026-12-19.ssjson",
+    "category": [
+      "Daily missions",
+      "Deimos",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-19 · Deimos drift",
+    "originPath": "game/data/missions/2026-12-19.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "b5eb1f694e7c02762b4ba26937225ea2169c0abe58b25bbe87186a7f8c30e21a",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "c7d0e92bb0fc59d85d907770369d778d0fe022fe0781dcee3f41f57892e55b8b"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-20",
+    "path": "content/daily-missions/daily-2026-12-20.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-20 · Year's end",
+    "originPath": "game/data/missions/2026-12-20.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "c033fe31e484f7e1976570818a4d874ee3133bf9328b2db040502d7cf803f3fc",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "9032a544e144cc494e84542a1776e7336ed548868637d04eaaea1abc75aa0190"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-21",
+    "path": "content/daily-missions/daily-2026-12-21.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-21 · Kicker Flats",
+    "originPath": "game/data/missions/2026-12-21.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "e50c42730391fa6d36425b37c38a45b38c1adc79824910b8e0af5db32bdbd047",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "f0e034fa19805099b22c4dad291d838602099ca0e6408b9363616913e202b3b6"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-22",
+    "path": "content/daily-missions/daily-2026-12-22.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-22 · Long night",
+    "originPath": "game/data/missions/2026-12-22.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "d3133acbe19f56ab7df9d23f025491806331aab204c909fba88587997a4a0d9e",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "1dd349ddd445147af8cc1355b92f6d9251722334a3ceef12f095976c35abb3e6"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-23",
+    "path": "content/daily-missions/daily-2026-12-23.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-23 · Dust devil",
+    "originPath": "game/data/missions/2026-12-23.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "5c2c6b01390d635bd5b0f90a80180693435ce2d87447947156fa080a6f67039a",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "c2e7e96ba4a0f56d314802e636b73a421affc3ee606ed70c5dc83fd4f4c204b1"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-24",
+    "path": "content/daily-missions/daily-2026-12-24.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-24 · Frozen track",
+    "originPath": "game/data/missions/2026-12-24.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "e2a6c35a507fea321bf126a929c287891866cfc8668306a7f299b673b7ccd84d",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "1c296669e0a651e3394bafb9ca99e223550794269b733e7802147b59959ca014"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-25",
+    "path": "content/daily-missions/daily-2026-12-25.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-25 · Twin ledges",
+    "originPath": "game/data/missions/2026-12-25.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "c1d3b35cb747d940bc1f0cdd137c308482288d7b4a3d103e9866def3820721cd",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "756bbb2424c127904b81c13737dc64307acf6bf4c01d8cec2e9be9ad187c693c"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-26",
+    "path": "content/daily-missions/daily-2026-12-26.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-26 · Scree line",
+    "originPath": "game/data/missions/2026-12-26.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "d75eb08346878a07d7106ce23d8971019b2d44356960d92274034019856caf7c",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "e89527c3faa518a8c630dd65dfaf0e7942534459be5078e6c26c1cdc3540f389"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-27",
+    "path": "content/daily-missions/daily-2026-12-27.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-27 · Whiteout",
+    "originPath": "game/data/missions/2026-12-27.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "a3786e01a048f3819feee3452517c88c187c0226e95a1237411d3e58882d5c38",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "6dea9213e0add8bf63d4eb3784c12b459e01c8fe3a3a340274848d0c6e2af77b"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-28",
+    "path": "content/daily-missions/daily-2026-12-28.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-28 · Rille relay",
+    "originPath": "game/data/missions/2026-12-28.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "83737948856b29bdaa381d7c5bcbe7898f37480014baf14366e7a1e39241c830",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "58761e7bdc7c736c9e80462d3ac74cd0e64efd5ac9f0dabd4408483d4e30b9b2"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-29",
+    "path": "content/daily-missions/daily-2026-12-29.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-29 · Sand tide",
+    "originPath": "game/data/missions/2026-12-29.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "33d647f990c2c202cc5b9f68fe93c1802c716386daff9e743faf92ec24fb7bc5",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "71a6d97cd980253f2d9eb9cbcab9fe0fa042dd293e6b9bef81afe54724fc0091"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-30",
+    "path": "content/daily-missions/daily-2026-12-30.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-30 · Brine cores",
+    "originPath": "game/data/missions/2026-12-30.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "389accf36cb1bc8e9c7f091cafd4b0073b7bfa4bde413ab33e0c550a4c8ba29b",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "9428fcf1aacaa58b1674f8a7127f618b994db8a80302d099db1c6d11fda0bf87"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2026-12-31",
+    "path": "content/daily-missions/daily-2026-12-31.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2026-12"
+    ],
+    "status": "snapshot",
+    "title": "2026-12-31 · Midnight ridge",
+    "originPath": "game/data/missions/2026-12-31.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "a2dee9ac3a2b2397bafc99f667c55f0513b2bacb6a9242f125d67b7491990cae",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "7214c5d23220c1718fdbb9a2a062bb0dc0705afe8ae5dcc7b99c59a319317510"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2027-01-01",
+    "path": "content/daily-missions/daily-2027-01-01.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2027-01"
+    ],
+    "status": "snapshot",
+    "title": "2027-01-01 · Morning slopes",
+    "originPath": "game/data/missions/2027-01-01.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "835382af62caf6c1f3a91a962e931b3d54ac15147a8cf8378f1d87a54873758f",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "d87b692afebe2a004b05e907dcd3cdb78e6f917882f902f0458f860c631cf4d0"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2027-01-02",
+    "path": "content/daily-missions/daily-2027-01-02.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2027-01"
+    ],
+    "status": "snapshot",
+    "title": "2027-01-02 · Meteor census",
+    "originPath": "game/data/missions/2027-01-02.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "bbccb59bec5e9eeb0e8c25c35c6aedde91216a01a5577dcb437e2d1766efe317",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "12ea9b0ad97b4d7e871103fa17bfc6edabb7b1305aca10f5ab410caf1589f7ec"
+  },
+  {
+    "namespace": "hm",
+    "id": "daily-2027-01-03",
+    "path": "content/daily-missions/daily-2027-01-03.ssjson",
+    "category": [
+      "Daily missions",
+      "Mars",
+      "2027-01"
+    ],
+    "status": "snapshot",
+    "title": "2027-01-03 · Basalt steps",
+    "originPath": "game/data/missions/2027-01-03.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "012636af3a04f8d6281af0d3c401ea56381bc3d5006009732bc940647b1aa0fd",
+    "description": "Existing authored daily mission. Read-only snapshot, not a scheduled edit or playable editor adapter. Legacy rewards/part metadata is retained verbatim, not proof of runtime enforcement.",
+    "snapshotSha256": "c32ddff1a0e3172cee442c35f04f64ab4ded5a91a54168b43a966a188b2daa68"
+  },
+  {
+    "namespace": "hm",
+    "id": "rotation-01-heavy-world",
+    "path": "content/daily-rotation/rotation-01-heavy-world.ssjson",
+    "category": [
+      "Daily missions",
+      "Rotation source templates"
+    ],
+    "status": "snapshot",
+    "originPath": "game/data/daily_rotation/01-heavy-world.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "50e2cda4dd6bc3b3557eb34e94d9e66d6fcaea08daa1f08523ce87459d2a3443",
+    "description": "Existing generator input; not an independently playable daily mission. Read-only snapshot.",
+    "snapshotSha256": "0b065bd074d5351d4f7d3c921c3088dd6bf714ecee61add650f48581a341175f"
+  },
+  {
+    "namespace": "hm",
+    "id": "rotation-02-four-stunts",
+    "path": "content/daily-rotation/rotation-02-four-stunts.ssjson",
+    "category": [
+      "Daily missions",
+      "Rotation source templates"
+    ],
+    "status": "snapshot",
+    "originPath": "game/data/daily_rotation/02-four-stunts.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "c2ea723a4acb3a0101452e8fc28486834f60549440d8fb4d34f92e6ff471fe0b",
+    "description": "Existing generator input; not an independently playable daily mission. Read-only snapshot.",
+    "snapshotSha256": "acdb7e1dd729d202bd2d1b2b85526e9b56c09210d2bca4ebff11373b8b632419"
+  },
+  {
+    "namespace": "hm",
+    "id": "rotation-03-crater-field",
+    "path": "content/daily-rotation/rotation-03-crater-field.ssjson",
+    "category": [
+      "Daily missions",
+      "Rotation source templates"
+    ],
+    "status": "snapshot",
+    "originPath": "game/data/daily_rotation/03-crater-field.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "75debd53512a90699930e40112b85a61c7df7eae2b7333e095526be9a076aa55",
+    "description": "Existing generator input; not an independently playable daily mission. Read-only snapshot.",
+    "snapshotSha256": "1779e9177cb1cb16b0509a4bd2ffad826ed484bbf5a71e9aa765b3d9f712dcc6"
+  },
+  {
+    "namespace": "hm",
+    "id": "rotation-04-soft-sand",
+    "path": "content/daily-rotation/rotation-04-soft-sand.ssjson",
+    "category": [
+      "Daily missions",
+      "Rotation source templates"
+    ],
+    "status": "snapshot",
+    "originPath": "game/data/daily_rotation/04-soft-sand.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "93d1efa4463b9d937dbafcf592919cdf706dcb7daa047c750d370d7b4ca3d2bf",
+    "description": "Existing generator input; not an independently playable daily mission. Read-only snapshot.",
+    "snapshotSha256": "a6fde21bbcdff699d8e8d37de395f610eeab3f79ca3ebc048f784f4153b36a21"
+  },
+  {
+    "namespace": "hm",
+    "id": "rotation-05-jumps-and-banks",
+    "path": "content/daily-rotation/rotation-05-jumps-and-banks.ssjson",
+    "category": [
+      "Daily missions",
+      "Rotation source templates"
+    ],
+    "status": "snapshot",
+    "originPath": "game/data/daily_rotation/05-jumps-and-banks.json",
+    "originCommit": "be14ae5880bfb70b1f5851288a47803fcd9c7365",
+    "sourceSha256": "b6fec1f7965e3ab7614b429199e9a166c67131eb0edb37788166ec3694a40def",
+    "description": "Existing generator input; not an independently playable daily mission. Read-only snapshot.",
+    "snapshotSha256": "7aada9d6ca1e7096f9a0578259eca2938bdb5f1c8a50fc505a79009f68946e32"
+  }
+]

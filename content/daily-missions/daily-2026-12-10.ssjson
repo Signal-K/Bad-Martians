@@ -1,0 +1,64 @@
+# Exact authored daily source snapshot; original metadata retained.
+{
+  "$format": "ssjson/0.1",
+  "id": "daily-2026-12-10",
+  "kind": "mission",
+  "runtime": {
+    "date": "2026-12-10",
+    "title": "Ice shelf",
+    "story": "Drive to the finish. Collect all 3 marked samples for the survey star.",
+    "reward": {
+      "credits": 4,
+      "free_retry": 1
+    },
+    "level": {
+      "schema_version": 1,
+      "physics_version": 1,
+      "id": 121,
+      "name": "Ice Shelf",
+      "blurb": "110 m course. 3 survey samples along the route.",
+      "theme": {
+        "biome": "ice"
+      },
+      "rules": {
+        "credits": 28,
+        "par": 21,
+        "parts_kit": {
+          "frame": 10,
+          "wheel": 5,
+          "motor": 4,
+          "grip_motor": 3,
+          "mast": 1
+        }
+      },
+      "world": {
+        "length": 110,
+        "generator": {
+          "seed": 830,
+          "hill": 2.2,
+          "traction": 0.6,
+          "mix": {
+            "bedrock": 3,
+            "soil": 2
+          }
+        }
+      },
+      "markers": {
+        "samples": [
+          {
+            "at": 0.3,
+            "height": 1.0
+          },
+          {
+            "at": 0.55,
+            "height": 1.2
+          },
+          {
+            "at": 0.8,
+            "height": 1.0
+          }
+        ]
+      }
+    }
+  }
+}
